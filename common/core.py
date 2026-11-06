@@ -223,6 +223,7 @@ class TradingSignal:
     trending_data: TrendingData | None = None
     market_indices: dict[str, Any] | None = None
     ml_confidence: float | None = None
+    regime_unknown: bool = False
     threshold_used: float | None = None
     threshold_regime: str | None = None
     expiry_time: datetime | None = None

@@ -134,6 +134,8 @@ _POSITIONS_UPDATED_AT = "ALTER TABLE positions ADD COLUMN updated_at TEXT NOT NU
 
 _ENTRY_QUOTE_VOLUME = "ALTER TABLE signal_resolutions ADD COLUMN entry_quote_volume REAL"
 
+_HMM_STATE = "ALTER TABLE signal_resolutions ADD COLUMN hmm_state TEXT"
+
 _RESOLUTION_COLUMNS = (
     "signal_id, symbol, timeframe, side, entry, stop, target, created_at_utc, "
     "exit_at_utc, exit_price, exit_reason, candles_used, resolver_version"
@@ -154,6 +156,7 @@ class PaperLedger:
             if "duplicate column name" not in str(exc).lower():
                 raise
         await self._ensure_entry_quote_volume(connection)
+        await self._ensure_hmm_state(connection)
         await connection.commit()
         return connection
 
@@ -163,6 +166,13 @@ class PaperLedger:
         if "entry_quote_volume" in columns:
             return
         await connection.execute(_ENTRY_QUOTE_VOLUME)
+
+    async def _ensure_hmm_state(self, connection: aiosqlite.Connection) -> None:
+        cursor = await connection.execute("PRAGMA table_info(signal_resolutions)")
+        columns = {str(row[1]) for row in await cursor.fetchall()}
+        if "hmm_state" in columns:
+            return
+        await connection.execute(_HMM_STATE)
 
     async def initialize(self) -> None:
         connection = await self._connect()
@@ -216,14 +226,16 @@ class PaperLedger:
             await connection.close()
         return equity
 
-    async def record_resolution(self, resolution: ResolutionRecord) -> bool:
+    async def record_resolution(
+        self, resolution: ResolutionRecord, hmm_state: str | None = None
+    ) -> bool:
         connection = await self._connect()
         try:
             await connection.execute(
                 "INSERT INTO signal_resolutions(signal_id, symbol, timeframe, side, entry, stop, "
                 "target, created_at_utc, exit_at_utc, exit_price, exit_reason, candles_used, "
-                "resolver_version, recorded_at_utc, entry_quote_volume) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "resolver_version, recorded_at_utc, entry_quote_volume, hmm_state) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     resolution.signal_id,
                     resolution.symbol,
@@ -244,6 +256,7 @@ class PaperLedger:
                     None
                     if getattr(resolution, "entry_quote_volume", None) is None
                     else float(resolution.entry_quote_volume),
+                    None if not hmm_state else str(hmm_state),
                 ),
             )
             await connection.commit()

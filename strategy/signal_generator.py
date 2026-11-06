@@ -58,12 +58,14 @@ class SignalGenerator:
         config_manager: ConfigManager,
         trace_recorder: PredictionTraceRecorder | None = None,
         feature_store: Any | None = None,
+        regime_model: Any | None = None,
     ):
         self.data_provider = data_provider
         self.model_manager = model_manager
         self.config_manager = config_manager
         self.trace_recorder = trace_recorder
         self.feature_store = feature_store
+        self.regime_model = regime_model
 
         history_path = self.config_manager.get(
             "indicator_history_path", "runs/indicator_history.db"
@@ -128,7 +130,7 @@ class SignalGenerator:
                 f"Data quality check failed for {symbol}-{timeframe}: {quality_msg}"
             )
 
-        market_regime = detect_market_regime(data)
+        market_regime = self._resolve_regime(symbol, timeframe, data)
         market_context = self.market_analyzer.analyze_market_condition(data)
 
         last_indicator_results = await self.feature_engineer.get_last_indicator_results(
@@ -252,6 +254,7 @@ class SignalGenerator:
                 "volume_ratio": market_context.volume_ratio,
             },
             market_context=market_context.__dict__,
+            regime_unknown=bool(market_regime.get("hmm_unknown", False)),
             dynamic_levels=levels,
             analysis_timestamp=analysis_timestamp,
             fundamental_analysis=external_data.get("fundamental"),
@@ -450,6 +453,19 @@ class SignalGenerator:
         if score < -threshold:
             return SignalType.SELL
         return SignalType.HOLD
+
+    def _resolve_regime(self, symbol: str, timeframe: str, data: pd.DataFrame) -> dict[str, Any]:
+        heuristic = detect_market_regime(data)
+        model = self.regime_model
+        if model is None or model.mode == "heuristic":
+            return heuristic
+        try:
+            return model.resolve(data, heuristic, symbol, timeframe)
+        except Exception as exc:
+            logger.warning(f"Regime model unavailable for {symbol}-{timeframe}: {exc}")
+            resolved = dict(heuristic)
+            resolved["hmm_unknown"] = True
+            return resolved
 
     def adjust_weights_by_regime(
         self, base_weights: dict[str, float], market_regime: dict[str, Any]

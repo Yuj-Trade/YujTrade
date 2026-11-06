@@ -36,6 +36,7 @@ from strategy.multi_timeframe import MultiTimeframeAnalyzer
 from strategy.prediction_trace import PredictionTraceRecorder
 from strategy.signal_generator import SignalGenerator
 from strategy.signal_ranking import SignalRanking
+from strategy.regime_model import RegimeService
 from strategy.signal_tracker import OpenSignal, SignalTracker, make_signal_id
 from trading.execution import ExchangeAdapter, ExecutionEngine
 from trading.ledger import PaperLedger
@@ -114,6 +115,17 @@ def _utc_moment(value: Any) -> datetime | None:
     return moment.astimezone(UTC)
 
 
+def _regime_multiplier(signal: TradingSignal, regime: Any | None) -> float:
+    if regime is None or regime.mode == "heuristic":
+        return 1.0
+    multiplier = 1.0
+    if bool(getattr(signal, "regime_unknown", False)):
+        multiplier *= float(getattr(regime, "unknown_size_multiplier", 1.0))
+    if regime.mode == "hmm":
+        multiplier *= float(regime.multiplier_for(signal.symbol, signal.timeframe))
+    return multiplier
+
+
 def _kelly_inputs(signal: TradingSignal, meta_label: Any | None) -> tuple[float, float]:
     win_rate = 0.5
     payoff = 2.0
@@ -134,6 +146,7 @@ def size_signal_for(
     risk_manager: Any,
     portfolio_risk: Any | None = None,
     meta_label: Any | None = None,
+    regime_multiplier: float = 1.0,
 ) -> tuple[float, str]:
     entry = float(signal.entry_price or 0.0)
     if entry <= 0:
@@ -153,6 +166,8 @@ def size_signal_for(
     if not decision.allowed or decision.position_size <= 0:
         return 0.0, str(decision.reason or "risk_rejected")
     size = float(decision.position_size)
+    if regime_multiplier != 1.0:
+        size *= float(regime_multiplier)
     if portfolio_risk is None or portfolio_risk.config.mode == "off":
         return size, "ok"
     side_sign = 1.0 if signal.signal_type == SignalType.BUY else -1.0
@@ -390,6 +405,7 @@ class TradingService(ModelDataProvider):
             config_manager=self.config_manager,
             trace_recorder=self.trace_recorder,
             feature_store=feature_store,
+            regime_model=self.regime_model,
         )
 
         self.multi_tf_analyzer = MultiTimeframeAnalyzer(
@@ -435,6 +451,7 @@ class TradingService(ModelDataProvider):
                 "feature_store_path", ConfigManager.DEFAULT_CONFIG["feature_store_path"]
             ),
         )
+        self.regime_model = RegimeService(self.config_manager)
         self.performance_ledger = PaperLedger()
         self._performance_ledger_enabled = bool(
             self.config_manager.get("performance_ledger_enabled", False)
@@ -1000,7 +1017,11 @@ class TradingService(ModelDataProvider):
             entry_quote_volume=resolution.entry_quote_volume,
         )
         try:
-            return await ledger.record_resolution(record)
+            hmm_state = None
+            regime = getattr(self, "regime_model", None)
+            if regime is not None and regime.mode == "hmm":
+                hmm_state = regime.last_state(symbol, timeframe) or None
+            return await ledger.record_resolution(record, hmm_state)
         except Exception as e:
             logger.error(f"Performance ledger write failed for {signal_id}: {e}")
             return False
@@ -1097,6 +1118,7 @@ class TradingService(ModelDataProvider):
             self.risk_manager,
             self.portfolio_risk,
             self.meta_label_service,
+            _regime_multiplier(signal, self.regime_model),
         )
 
     def meta_label_metrics(self) -> list[Any]:
