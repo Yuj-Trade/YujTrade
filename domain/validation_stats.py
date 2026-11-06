@@ -1,0 +1,163 @@
+import math
+from collections.abc import Sequence
+from itertools import combinations
+from statistics import NormalDist
+
+EULER_MASCHERONI = 0.5772156649
+
+
+def _mean(values: Sequence[float]) -> float:
+    if not values:
+        raise ValueError("values must not be empty")
+    return math.fsum(values) / len(values)
+
+
+def _moment(values: Sequence[float], order: int) -> float:
+    center = _mean(values)
+    return math.fsum((value - center) ** order for value in values) / len(values)
+
+
+def _finite(values: Sequence[float]) -> list[float]:
+    result: list[float] = []
+    for value in values:
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("returns must be finite")
+        result.append(number)
+    return result
+
+
+def sharpe(returns: Sequence[float]) -> float:
+    values = _finite(returns)
+    if len(values) < 2:
+        return 0.0
+    mean = _mean(values)
+    variance = _moment(values, 2) * len(values) / (len(values) - 1)
+    if variance <= 0.0:
+        return 0.0
+    value = mean / math.sqrt(variance)
+    return value if math.isfinite(value) else 0.0
+
+
+def skewness(returns: Sequence[float]) -> float:
+    values = _finite(returns)
+    if len(values) < 2:
+        return 0.0
+    second = _moment(values, 2)
+    if second <= 0.0:
+        return 0.0
+    return _moment(values, 3) / second**1.5
+
+
+def kurtosis(returns: Sequence[float]) -> float:
+    values = _finite(returns)
+    if len(values) < 2:
+        return 0.0
+    second = _moment(values, 2)
+    if second <= 0.0:
+        return 0.0
+    return _moment(values, 4) / second**2
+
+
+def expected_max_sharpe(n_trials: float, variance_of_sharpes: float) -> float:
+    trials = int(n_trials)
+    if trials <= 1:
+        return 0.0
+    variance = float(variance_of_sharpes)
+    if not math.isfinite(variance) or variance < 0.0:
+        raise ValueError("variance_of_sharpes must be finite and non-negative")
+    normal = NormalDist()
+    first = (1.0 - EULER_MASCHERONI) * normal.inv_cdf(1.0 - 1.0 / trials)
+    second = EULER_MASCHERONI * normal.inv_cdf(1.0 - 1.0 / (trials * math.e))
+    value = math.sqrt(variance) * (first + second)
+    return value if math.isfinite(value) else 0.0
+
+
+def deflated_sharpe(
+    sr: float,
+    n_obs: int,
+    skew: float,
+    kurt: float,
+    sr_benchmark: float,
+) -> float:
+    observed = float(sr)
+    benchmark = float(sr_benchmark)
+    if not math.isfinite(observed) or not math.isfinite(benchmark):
+        raise ValueError("sharpe values must be finite")
+    observations = int(n_obs)
+    if observations < 2:
+        return 0.0
+    denominator = 1.0 - skew * observed + ((kurt - 1.0) / 4.0) * observed**2
+    if denominator <= 0.0:
+        return 0.0
+    value = NormalDist().cdf(
+        (observed - benchmark) * math.sqrt(observations - 1) / math.sqrt(denominator)
+    )
+    return min(1.0, max(0.0, value))
+
+
+def _matrix(returns_matrix: Sequence[Sequence[float]]) -> list[list[float]]:
+    rows = [_finite(row) for row in returns_matrix]
+    if not rows:
+        raise ValueError("returns_matrix must not be empty")
+    width = len(rows[0])
+    if width == 0:
+        raise ValueError("returns_matrix must have at least one configuration")
+    for row in rows:
+        if len(row) != width:
+            raise ValueError("returns_matrix rows must have equal length")
+    return rows
+
+
+def _blocks(rows: list[list[float]], splits: int) -> list[list[int]]:
+    base = len(rows) // splits
+    if base < 1 or base * splits != len(rows):
+        raise ValueError("returns_matrix length must divide evenly into splits")
+    result: list[list[int]] = []
+    for index in range(splits):
+        start = index * base
+        result.append(list(range(start, start + base)))
+    return result
+
+
+def _logit(rank: int, configurations: int) -> float:
+    omega = min(1.0 - 1e-12, max(1e-12, rank / (configurations + 1.0)))
+    return math.log(omega / (1.0 - omega))
+
+
+def pbo_cscv(returns_matrix: Sequence[Sequence[float]], splits: int) -> float:
+    rows = _matrix(returns_matrix)
+    groups = int(splits)
+    if groups < 4 or groups % 2 != 0:
+        raise ValueError("splits must be even and at least four")
+    if groups > len(rows):
+        raise ValueError("splits must not exceed the number of observations")
+    blocks = _blocks(rows, groups)
+    configurations = len(rows[0])
+    if configurations < 2:
+        raise ValueError("pbo_cscv needs at least two configurations")
+    half = groups // 2
+    failures = 0
+    paths = 0
+    for sample_indices in combinations(range(groups), half):
+        sample = set(sample_indices)
+        out_of_sample = [index for index in range(groups) if index not in sample]
+        in_sample_sharpes: list[float] = []
+        out_of_sample_sharpes: list[float] = []
+        for configuration in range(configurations):
+            in_sample = [value for index in sample for value in (rows[index][configuration],)]
+            out_of_sample_values = [
+                value for index in out_of_sample for value in (rows[index][configuration],)
+            ]
+            in_sample_sharpes.append(sharpe(in_sample))
+            out_of_sample_sharpes.append(sharpe(out_of_sample_values))
+        best = max(range(configurations), key=lambda index: in_sample_sharpes[index])
+        rank = 1 + sum(
+            1 for value in out_of_sample_sharpes if value > out_of_sample_sharpes[best]
+        )
+        if _logit(rank, configurations) <= 0.0:
+            failures += 1
+        paths += 1
+    if paths == 0:
+        raise ValueError("no combinations were evaluated")
+    return failures / paths

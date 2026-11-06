@@ -5,9 +5,32 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from config.settings import ConfigManager
+from domain.cpcv import cpcv_splits
+from domain.validation_stats import deflated_sharpe, kurtosis, sharpe, skewness
+
+WALK_FORWARD_SCHEME = "walk_forward"
+CPCV_SCHEME = "cpcv"
+
+
+def _scheme_defaults() -> Any:
+    config = ConfigManager.DEFAULT_CONFIG
+    return config
+
+
+def _scheme_setting(name: str) -> Any:
+    return _scheme_defaults()[name]
+
 
 @dataclass(frozen=True)
 class Fold:
+    index: int
+    train: Sequence[object]
+    test: Sequence[object]
+
+
+@dataclass(frozen=True)
+class CPCVPath:
     index: int
     train: Sequence[object]
     test: Sequence[object]
@@ -79,12 +102,31 @@ class WalkForwardValidator:
         label_horizon: int = 1,
         warmup_bars: int = 0,
         sequence_length: int = 0,
+        validation_scheme: str = WALK_FORWARD_SCHEME,
+        cpcv_groups: int = 0,
+        cpcv_test_groups: int = 0,
+        cpcv_embargo_pct: float = -1.0,
     ) -> None:
         self.folds = folds
         self.min_train_fraction = min_train_fraction
         self.label_horizon = label_horizon
         self.warmup_bars = warmup_bars
         self.sequence_length = sequence_length
+        scheme = str(validation_scheme).strip().lower()
+        if scheme not in (WALK_FORWARD_SCHEME, CPCV_SCHEME):
+            raise ValueError("validation_scheme must be walk_forward or cpcv")
+        self.validation_scheme = scheme
+        self.cpcv_groups = (
+            int(cpcv_groups) if cpcv_groups else int(_scheme_setting("cpcv_groups"))
+        )
+        self.cpcv_test_groups = (
+            int(cpcv_test_groups) if cpcv_test_groups else int(_scheme_setting("cpcv_test_groups"))
+        )
+        self.cpcv_embargo_pct = (
+            float(cpcv_embargo_pct)
+            if cpcv_embargo_pct >= 0.0
+            else float(_scheme_setting("cpcv_embargo_pct"))
+        )
 
     def split(self, data: Sequence[object]) -> list[Fold]:
         size = len(data)
@@ -111,3 +153,53 @@ class WalkForwardValidator:
                 test = data[test_start : min(test_end, size)]
             result.append(Fold(index, train, test))
         return result
+
+    def cpcv_paths(self, data: Sequence[object]) -> list["CPCVPath"]:
+        size = len(data)
+        splits = cpcv_splits(
+            size,
+            self.cpcv_groups,
+            self.cpcv_test_groups,
+            self.label_horizon,
+            self.cpcv_embargo_pct,
+        )
+        result: list[CPCVPath] = []
+        for index, (train_indices, test_indices) in enumerate(splits):
+            if hasattr(data, "iloc"):
+                train = data.iloc[list(train_indices)]
+                test = data.iloc[list(test_indices)]
+            else:
+                train = [data[position] for position in train_indices]
+                test = [data[position] for position in test_indices]
+            result.append(CPCVPath(index, train, test))
+        return result
+
+
+def cpcv_report(
+    path_series: Sequence[Sequence[float]],
+    n_obs: int | None = None,
+) -> dict[str, Any]:
+    series = [list(row) for row in path_series]
+    if not series:
+        raise ValueError("cpcv_report needs at least one path")
+    sharpes = [sharpe(row) for row in series]
+    ordered = sorted(sharpes)
+    middle = len(ordered) // 2
+    median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2.0
+    longest = max(series, key=len)
+    observations = int(n_obs) if n_obs else len(longest)
+    report: dict[str, Any] = {
+        "paths": len(series),
+        "path_sharpes": sharpes,
+        "median_path_sharpe": median,
+        "best_path_sharpe": ordered[-1],
+        "worst_path_sharpe": ordered[0],
+        "deflated_sharpe": deflated_sharpe(
+            median,
+            observations,
+            skewness(longest),
+            kurtosis(longest),
+            0.0,
+        ),
+    }
+    return report
