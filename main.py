@@ -182,6 +182,26 @@ class MainApp:
             except Exception as exc:
                 logger.opt(exception=True).error(f"Exchange reconciliation tick failed: {exc}")
 
+    async def _orderbook_recorder_loop(self, config_manager) -> None:
+        recorder = getattr(self.trading_service, "orderbook_recorder", None)
+        if recorder is None:
+            from trading.orderbook_recorder import OrderbookRecorder
+
+            recorder = OrderbookRecorder(self.market_data_provider, config_manager)
+        while not self.shutdown_event.is_set():
+            try:
+                await recorder.snapshot_once()
+            except Exception as exc:
+                logger.opt(exception=True).error(f"Order book recorder tick failed: {exc}")
+            interval = float(config_manager.get("orderbook_snapshot_interval_seconds", 300))
+            try:
+                await asyncio.wait_for(self.shutdown_event.wait(), timeout=interval)
+            except TimeoutError:
+                pass
+            if self.shutdown_event.is_set():
+                break
+        recorder.close()
+
     async def _paper_resolution_loop(self, config_manager) -> None:
         interval = float(config_manager.get("outcome_watch_interval_minutes", 15)) * 60.0
         while not self.shutdown_event.is_set():
@@ -294,6 +314,11 @@ class MainApp:
                     self.background_tasks_manager.create_task(
                         self._paper_resolution_loop(config_manager),
                         name="PaperResolution",
+                    )
+                if bool(config_manager.get("orderbook_recorder_enabled", False)):
+                    self.background_tasks_manager.create_task(
+                        self._orderbook_recorder_loop(config_manager),
+                        name="OrderbookRecorder",
                     )
             else:
                 logger.warning("Telegram bot not started due to missing token or admin chat ID.")

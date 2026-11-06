@@ -94,6 +94,19 @@ BEFORE DELETE ON paper_positions_opened
 BEGIN
     SELECT RAISE(ABORT, 'paper_positions_opened is append-only');
 END;
+CREATE TABLE IF NOT EXISTS fill_estimates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    side TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    estimated_price REAL NOT NULL,
+    estimated_slippage REAL NOT NULL,
+    fill_price REAL,
+    realized_slippage REAL,
+    book_available INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS paper_positions_closed (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     position_id TEXT NOT NULL UNIQUE,
@@ -434,6 +447,89 @@ class PaperLedger:
                 }
             )
         return result
+
+    async def record_fill_estimate(
+        self,
+        order_id: str,
+        symbol: str,
+        side: str,
+        quantity: float,
+        estimated_price: float,
+        estimated_slippage: float,
+        book_available: int = 0,
+    ) -> bool:
+        connection = await self._connect()
+        try:
+            await connection.execute(
+                "INSERT INTO fill_estimates(order_id, symbol, side, quantity, estimated_price, "
+                "estimated_slippage, fill_price, realized_slippage, book_available, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    str(order_id),
+                    str(symbol),
+                    str(side),
+                    float(quantity),
+                    float(estimated_price),
+                    float(estimated_slippage),
+                    None,
+                    None,
+                    int(book_available),
+                    datetime.now(UTC).isoformat(),
+                ),
+            )
+            await connection.commit()
+            return True
+        except aiosqlite.Error as exc:
+            logger.debug(f"Fill estimate write failed for {order_id}: {exc}")
+            return False
+        finally:
+            await connection.close()
+
+    async def settle_fill_estimate(
+        self, order_id: str, fill_price: float, realized_slippage: float
+    ) -> bool:
+        connection = await self._connect()
+        try:
+            cursor = await connection.execute(
+                "UPDATE fill_estimates SET fill_price = ?, realized_slippage = ? "
+                "WHERE order_id = ? AND fill_price IS NULL",
+                (float(fill_price), float(realized_slippage), str(order_id)),
+            )
+            await connection.commit()
+            return int(cursor.rowcount or 0) > 0
+        except aiosqlite.Error as exc:
+            logger.debug(f"Fill estimate settle failed for {order_id}: {exc}")
+            return False
+        finally:
+            await connection.close()
+
+    async def load_fill_estimates(self, limit: int = 200) -> list[dict[str, Any]]:
+        connection = await self._connect()
+        try:
+            cursor = await connection.execute(
+                "SELECT order_id, symbol, side, quantity, estimated_price, estimated_slippage, "
+                "fill_price, realized_slippage, book_available, created_at "
+                "FROM fill_estimates ORDER BY created_at DESC, id DESC LIMIT ?",
+                (int(limit),),
+            )
+            rows = await cursor.fetchall()
+        finally:
+            await connection.close()
+        return [
+            {
+                "order_id": str(row[0]),
+                "symbol": str(row[1]),
+                "side": str(row[2]),
+                "quantity": float(row[3]),
+                "estimated_price": float(row[4]),
+                "estimated_slippage": float(row[5]),
+                "fill_price": None if row[6] is None else float(row[6]),
+                "realized_slippage": None if row[7] is None else float(row[7]),
+                "book_available": int(row[8]),
+                "created_at": str(row[9]),
+            }
+            for row in rows
+        ]
 
     async def load_resolutions(
         self, start_utc: datetime, end_utc: datetime

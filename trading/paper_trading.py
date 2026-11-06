@@ -13,7 +13,14 @@ from common.core import (
     TradingSignal,
 )
 from config.logger import logger
-from domain.costs import CostProfile, fee_rate, fill_fraction, legacy_report_profile
+from domain.costs import (
+    CostProfile,
+    ExecutionCostV3,
+    fee_rate,
+    fill_fraction,
+    legacy_report_profile,
+)
+from domain.execution_model import walk_book
 from domain.outcome import resolve_signal_outcome
 from trading.portfolio import PortfolioManager
 from trading.risk_manager import RiskManager
@@ -28,14 +35,17 @@ class PaperTradingEngine:
         fee_rate: float,
         slippage_rate: float,
         cost_profile: CostProfile | None = None,
+        execution_cost: ExecutionCostV3 | None = None,
     ):
         self.portfolio = portfolio or PortfolioManager()
         self.risk_manager = risk_manager or RiskManager()
         self.fee_rate = fee_rate
         self.slippage_rate = slippage_rate
         self.cost_profile = cost_profile or legacy_report_profile(fee_rate, slippage_rate)
+        self.execution_cost = execution_cost
         self.orders: dict[str, Order] = {}
         self.trade_history: list[dict] = []
+        self.fill_estimates: list[dict] = []
 
     def _legacy_profile(self) -> bool:
         return self.cost_profile.version == "legacy-report-v1"
@@ -104,6 +114,7 @@ class PaperTradingEngine:
         stop_loss: float = 0.0,
         take_profit: float = 0.0,
         candle_quote_volume: float | None = None,
+        order_book: dict | None = None,
     ) -> Position | None:
         order = self.orders.get(order_id)
         if order is None or order.status not in (
@@ -167,7 +178,55 @@ class PaperTradingEngine:
                 "fill_fraction": ratio,
             }
         )
+        self._record_fill_estimate(order, market_price, ratio, order_book)
         return position
+
+    def _record_fill_estimate(
+        self,
+        order: Order,
+        market_price: float,
+        ratio: float,
+        order_book: dict | None,
+    ) -> None:
+        if self.execution_cost is None:
+            return
+        profile = self.cost_profile
+        estimated_slippage = (
+            profile.entry_slippage_rate if profile.entry_liquidity == "taker" else 0.0
+        )
+        estimated_price = self._entry_price(market_price, order.side)
+        book_available = 0
+        if order_book is not None:
+            book_available = 1
+            side = "buy" if order.side == OrderSide.BUY else "sell"
+            levels = order_book.get("asks") if side == "buy" else order_book.get("bids")
+            fill = walk_book(levels or [], side, order.quantity)
+            if fill.filled > 0.0:
+                estimated_price = fill.avg_price
+                estimated_slippage = fill.slippage_fraction
+        self.fill_estimates.append(
+            {
+                "order_id": order.order_id,
+                "symbol": order.symbol,
+                "side": order.side.value,
+                "quantity": order.quantity * ratio,
+                "estimated_price": estimated_price,
+                "estimated_slippage": estimated_slippage,
+                "fill_price": order.average_fill_price,
+                "realized_slippage": self._slippage_fraction(
+                    order.average_fill_price, market_price, order.side
+                ),
+                "book_available": book_available,
+            }
+        )
+
+    @staticmethod
+    def _slippage_fraction(price: float, market_price: float, side: OrderSide) -> float:
+        if market_price <= 0.0:
+            return 0.0
+        if side == OrderSide.BUY:
+            return (price - market_price) / market_price
+        return (market_price - price) / market_price
 
     def update_positions(self, prices: dict[str, float]) -> list[dict]:
         closed: list[dict] = []

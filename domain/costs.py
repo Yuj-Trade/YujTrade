@@ -4,6 +4,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from domain.execution_model import funding_payment, square_root_impact
+
+EXECUTION_MODEL_V3 = "execution-model-v3"
+
 LIQUIDITY_LABELS: frozenset[str] = frozenset({"maker", "taker"})
 EXIT_REASONS: frozenset[str] = frozenset({"target", "stop", "expired"})
 LEGACY_REPORT_VERSION = "legacy-report-v1"
@@ -229,6 +233,55 @@ def fill_fraction(notional: float, quote_volume: float, max_volume_participation
     if not 0.0 < participation <= 1.0:
         raise ValueError("max_volume_participation must lie in (0, 1]")
     return min(1.0, participation * volume / notional)
+
+
+@dataclass(frozen=True)
+class ExecutionCostV3:
+    profile: CostProfile
+    impact_coefficient_k: float = 1.0
+    funding_accrual_enabled: bool = True
+
+    def __post_init__(self) -> None:
+        coefficient = _finite(
+            self.impact_coefficient_k, "impact_coefficient_k"
+        )
+        if coefficient < 0.0:
+            raise ValueError("impact_coefficient_k must be non-negative")
+
+    def impact_fraction(self, quantity: float, adv: float, daily_vol: float) -> float:
+        value = square_root_impact(
+            quantity, adv, daily_vol, self.impact_coefficient_k
+        )
+        return 0.0 if value is None else value
+
+    def funding_fraction(self, side: str, holding_hours: float) -> float:
+        if not self.funding_accrual_enabled:
+            return 0.0
+        return funding_payment(
+            1.0,
+            side,
+            self.profile.funding_rate_per_period,
+            holding_hours,
+            self.profile.funding_period_hours,
+        )
+
+    def cost_per_unit(
+        self,
+        entry: float,
+        exit_price: float,
+        exit_reason: str,
+        holding_hours: float,
+        quantity: float,
+        adv: float,
+        daily_vol: float,
+        side: str,
+    ) -> float:
+        base = cost_per_unit(
+            entry, exit_price, exit_reason, holding_hours, self.profile
+        )
+        impact = self.impact_fraction(quantity, adv, daily_vol)
+        funding = self.funding_fraction(side, holding_hours)
+        return base + (impact + funding) * entry
 
 
 def first_candle_quote_volume(

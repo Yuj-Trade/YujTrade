@@ -20,7 +20,7 @@ from config.logger import logger
 from config.profile_schema import chained_getter
 from config.settings import ConfigManager
 from data.data_provider import MarketDataProvider
-from domain.costs import CostProfile, cost_profile_from_config
+from domain.costs import CostProfile, ExecutionCostV3, cost_profile_from_config
 from domain.gates import normalize_confidence, quality_gate_reason
 from domain.outcome import (
     Resolution,
@@ -276,6 +276,31 @@ def _build_feature_store(config_manager: ConfigManager):
     )
 
 
+def _build_execution_cost(config_manager: ConfigManager) -> ExecutionCostV3 | None:
+    version = str(config_manager.get("execution_model_version", "v2")).strip().lower()
+    if version != "v3":
+        return None
+    defaults = ConfigManager.DEFAULT_CONFIG["paper_cost_model"]
+    profile = cost_profile_from_config(
+        config_manager.get("paper_cost_model"), defaults
+    )
+    return ExecutionCostV3(
+        profile=profile,
+        impact_coefficient_k=float(config_manager.get("impact_coefficient_k", 1.0)),
+        funding_accrual_enabled=bool(
+            config_manager.get("funding_accrual_enabled", True)
+        ),
+    )
+
+
+def _build_orderbook_recorder(config_manager: ConfigManager, provider: Any) -> Any | None:
+    if not bool(config_manager.get("orderbook_recorder_enabled", False)):
+        return None
+    from trading.orderbook_recorder import OrderbookRecorder
+
+    return OrderbookRecorder(provider, config_manager)
+
+
 async def create_trading_stack(
     config_manager: ConfigManager | None = None,
     resource_manager: ResourceManager | None = None,
@@ -306,6 +331,7 @@ async def create_trading_stack(
         exchange_service=_build_exchange_service(config_manager),
         feature_store=_build_feature_store(config_manager),
         portfolio_risk=PortfolioRiskService(config_manager, market_data_provider),
+        orderbook_recorder=_build_orderbook_recorder(config_manager, market_data_provider),
     )
     await trading_service.initialize()
 
@@ -324,6 +350,7 @@ class TradingService(ModelDataProvider):
         exchange_service: Any | None = None,
         feature_store: Any | None = None,
         portfolio_risk: Any | None = None,
+        orderbook_recorder: Any | None = None,
     ):
         self.market_data_provider = market_data_provider
         self.config_manager = config_manager
@@ -390,12 +417,14 @@ class TradingService(ModelDataProvider):
                 )
             ),
             cost_profile=build_cost_profile(self.config_manager),
+            execution_cost=_build_execution_cost(self.config_manager),
         )
         self.execution_engine = ExecutionEngine(
             adapter=ExchangeAdapter(
                 dry_run=bool(self.config_manager.get("execution_dry_run", True))
             )
         )
+        self.orderbook_recorder = orderbook_recorder
         self.signal_tracker = SignalTracker(
             ttl_days=int(self.config_manager.get("signal_history_ttl_days", 30)),
             max_entries=int(self.config_manager.get("signal_history_max_entries", 5000)),
@@ -1079,6 +1108,42 @@ class TradingService(ModelDataProvider):
             return None
         return await service.view(service.execution_key())
 
+    async def _latest_order_book(self, symbol: str) -> dict | None:
+        recorder = self.orderbook_recorder
+        if recorder is None:
+            return None
+        try:
+            return await recorder.latest(symbol)
+        except Exception as exc:
+            logger.debug(f"Order book lookup failed for {symbol}: {exc}")
+            return None
+
+    async def _flush_fill_estimates(self) -> None:
+        engine = self.paper_engine
+        ledger = self.performance_ledger
+        if engine is None or ledger is None:
+            return
+        pending = list(getattr(engine, "fill_estimates", []) or [])
+        if not pending:
+            return
+        for estimate in pending:
+            await ledger.record_fill_estimate(
+                estimate["order_id"],
+                estimate["symbol"],
+                estimate["side"],
+                estimate["quantity"],
+                estimate["estimated_price"],
+                estimate["estimated_slippage"],
+                estimate["book_available"],
+            )
+            fill_price = estimate.get("fill_price")
+            realized = estimate.get("realized_slippage")
+            if fill_price is not None and realized is not None:
+                await ledger.settle_fill_estimate(
+                    estimate["order_id"], float(fill_price), float(realized)
+                )
+        engine.fill_estimates.clear()
+
     async def _apply_portfolio_ranking(
         self, ranked_signals: list[TradingSignal]
     ) -> list[TradingSignal]:
@@ -1153,9 +1218,12 @@ class TradingService(ModelDataProvider):
             signal.stop_loss,
             signal.exit_price,
             candle_quote_volume=volume * market_price,
+            order_book=await self._latest_order_book(signal.symbol),
         )
         if position is None:
+            await self._flush_fill_estimates()
             return {"ok": False, "reason": "unfilled"}
+        await self._flush_fill_estimates()
         order_id = await ledger.append_order(
             signal_id, signal.symbol, order.side.value, order.filled_quantity
         )
