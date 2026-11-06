@@ -61,7 +61,22 @@ def _number(value: float | None, suffix: str = "") -> str:
     return f"{value:.2f}{suffix}"
 
 
-def _performance_report_lines(report: PerformanceReport) -> str:
+def _meta_label_lines(metrics: Any) -> str:
+    fits = metrics if isinstance(metrics, list) else []
+    if not fits:
+        return ""
+    brier = sum(float(item.brier) for item in fits) / len(fits)
+    bins = sum(len(item.bins) for item in fits)
+    methods = sorted({str(item.calibration_method) for item in fits})
+    return (
+        f"\nMeta-label Brier: {brier:.4f} | "
+        f"Reliability bins: {bins} | "
+        f"Calibration: {','.join(methods) if methods else 'none'} | "
+        f"Models: {len(fits)}"
+    )
+
+
+def _performance_report_lines(report: PerformanceReport, meta_label_metrics: Any = None) -> str:
     drawdown = report.max_drawdown
     return (
         f"Trades: {report.total_resolved} | Status: {report.status}\n"
@@ -72,6 +87,7 @@ def _performance_report_lines(report: PerformanceReport) -> str:
         f"Sharpe: {_number(report.sharpe)} | Sortino: {_number(report.sortino)}\n"
         f"No data: {report.exit_counts.get('no_data', 0)} | "
         f"Data hash: {report.data_hash[:8]}"
+        f"{_meta_label_lines(meta_label_metrics)}"
     )
 
 
@@ -361,7 +377,9 @@ class TelegramBotHandler:
         except Exception as e:
             logger.opt(exception=True).debug(f"Performance report unavailable: {e}")
         if report is not None:
-            text = f"{text}\n{_performance_report_lines(report)}"
+            meta_label_metrics = getattr(self.trading_service, "meta_label_metrics", None)
+            metrics = meta_label_metrics() if callable(meta_label_metrics) else None
+            text = f"{text}\n{_performance_report_lines(report, metrics)}"
         await update.message.reply_text(escape_markdown_v2(text), parse_mode=ParseMode.MARKDOWN_V2)
 
     async def risk_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):

@@ -39,6 +39,7 @@ from strategy.signal_ranking import SignalRanking
 from strategy.signal_tracker import OpenSignal, SignalTracker, make_signal_id
 from trading.execution import ExchangeAdapter, ExecutionEngine
 from trading.ledger import PaperLedger
+from trading.meta_label_service import MetaLabelService
 from trading.paper_trading import PaperTradingEngine
 from trading.portfolio import PortfolioManager
 from trading.portfolio_risk_service import (
@@ -113,11 +114,26 @@ def _utc_moment(value: Any) -> datetime | None:
     return moment.astimezone(UTC)
 
 
+def _kelly_inputs(signal: TradingSignal, meta_label: Any | None) -> tuple[float, float]:
+    win_rate = 0.5
+    payoff = 2.0
+    if meta_label is None or getattr(meta_label, "mode", "off") != "enforce":
+        return win_rate, payoff
+    probability = meta_label.probability(signal)
+    if probability is None:
+        return win_rate, payoff
+    ratio = float(signal.risk_reward_ratio or 2.0)
+    if ratio <= 0.0:
+        ratio = 2.0
+    return float(probability), ratio
+
+
 def size_signal_for(
     signal: TradingSignal,
     portfolio: Any,
     risk_manager: Any,
     portfolio_risk: Any | None = None,
+    meta_label: Any | None = None,
 ) -> tuple[float, str]:
     entry = float(signal.entry_price or 0.0)
     if entry <= 0:
@@ -130,7 +146,10 @@ def size_signal_for(
     except Exception as exc:
         logger.warning(f"Portfolio sizing inputs unavailable for {signal.symbol}: {exc}")
         return 0.0, "portfolio_unavailable"
-    decision = risk_manager.evaluate(signal, equity, exposure, open_count)
+    win_rate, payoff = _kelly_inputs(signal, meta_label)
+    decision = risk_manager.evaluate(
+        signal, equity, exposure, open_count, win_rate=win_rate, payoff=payoff
+    )
     if not decision.allowed or decision.position_size <= 0:
         return 0.0, str(decision.reason or "risk_rejected")
     size = float(decision.position_size)
@@ -381,6 +400,12 @@ class TradingService(ModelDataProvider):
             ttl_days=int(self.config_manager.get("signal_history_ttl_days", 30)),
             max_entries=int(self.config_manager.get("signal_history_max_entries", 5000)),
         )
+        self.meta_label_service = MetaLabelService(
+            self.config_manager,
+            self.config_manager.get(
+                "feature_store_path", ConfigManager.DEFAULT_CONFIG["feature_store_path"]
+            ),
+        )
         self.performance_ledger = PaperLedger()
         self._performance_ledger_enabled = bool(
             self.config_manager.get("performance_ledger_enabled", False)
@@ -591,6 +616,50 @@ class TradingService(ModelDataProvider):
     def _profile_get(self):
         return chained_getter(self.config_manager, LONG_TERM_CONFIG.get)
 
+    async def _apply_meta_label_ranking(
+        self, ranked_signals: list[TradingSignal]
+    ) -> list[TradingSignal]:
+        service = self.meta_label_service
+        if service is None or service.mode == "off" or not ranked_signals:
+            return ranked_signals
+        await service.prime(ranked_signals)
+        if service.mode == "shadow":
+            for signal in ranked_signals:
+                probability = service.probability(signal)
+                if probability is None:
+                    continue
+                logger.info(
+                    "meta_label_shadow: "
+                    f"symbol={signal.symbol} timeframe={signal.timeframe} "
+                    f"probability={probability:.4f} threshold={service.threshold:.4f} "
+                    f"would_drop={probability < service.threshold}"
+                )
+            return ranked_signals
+        kept: list[TradingSignal] = []
+        dropped: list[TradingSignal] = []
+        for signal in ranked_signals:
+            probability = service.probability(signal)
+            model_ready = service.has_model(signal.symbol, signal.timeframe)
+            if not model_ready or probability is None:
+                dropped.append(signal)
+                logger.warning(
+                    "meta_label_reject: "
+                    f"symbol={signal.symbol} timeframe={signal.timeframe} reason=meta:unavailable"
+                )
+                continue
+            if probability < service.threshold:
+                dropped.append(signal)
+                logger.info(
+                    "meta_label_reject: "
+                    f"symbol={signal.symbol} timeframe={signal.timeframe} "
+                    f"reason=meta:low_probability probability={probability:.4f}"
+                )
+                continue
+            kept.append(signal)
+        if not kept:
+            logger.warning("meta_label_reject: every candidate dropped in enforce ranking")
+        return kept
+
     def _analysis_timeframes(self) -> list[str]:
         focus_timeframes = self._profile_get()("focus_timeframes", ["1d", "1w", "1M"])
         all_timeframes = self.config_manager.get("timeframes", [])
@@ -630,6 +699,8 @@ class TradingService(ModelDataProvider):
         ranked_signals = SignalRanking.rank_signals(signals)
 
         ranked_signals = await self._apply_portfolio_ranking(ranked_signals)
+
+        ranked_signals = await self._apply_meta_label_ranking(ranked_signals)
 
         per_tf_cap = self.config_manager.get("max_signals_per_timeframe", 1)
         try:
@@ -991,7 +1062,16 @@ class TradingService(ModelDataProvider):
         )
 
     def size_signal(self, signal: TradingSignal) -> tuple[float, str]:
-        return size_signal_for(signal, self.portfolio, self.risk_manager, self.portfolio_risk)
+        return size_signal_for(
+            signal,
+            self.portfolio,
+            self.risk_manager,
+            self.portfolio_risk,
+            self.meta_label_service,
+        )
+
+    def meta_label_metrics(self) -> list[Any]:
+        return list(getattr(self.meta_label_service, "cached_fits", list)())
 
     async def ensure_portfolio_risk_view(self) -> Any:
         service = self.portfolio_risk

@@ -244,6 +244,33 @@ class PaperLedger:
         finally:
             await connection.close()
 
+    async def load_labeled_resolutions(self) -> list[dict[str, Any]]:
+        connection = await self._connect()
+        try:
+            cursor = await connection.execute(
+                "SELECT signal_id, symbol, timeframe, side, created_at_utc, exit_reason, "
+                "entry, stop, target FROM signal_resolutions "
+                "WHERE exit_reason IN ('target', 'stop') "
+                "ORDER BY created_at_utc, signal_id"
+            )
+            rows = await cursor.fetchall()
+        finally:
+            await connection.close()
+        return [
+            {
+                "signal_id": str(row[0]),
+                "symbol": str(row[1]),
+                "timeframe": str(row[2]),
+                "side": str(row[3]),
+                "created_at_utc": str(row[4]),
+                "exit_reason": str(row[5]),
+                "entry": float(row[6]),
+                "stop": float(row[7]),
+                "target": float(row[8]),
+            }
+            for row in rows
+        ]
+
     async def has_resolution(self, signal_id: str) -> bool:
         connection = await self._connect()
         try:
