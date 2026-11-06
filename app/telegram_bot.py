@@ -1,5 +1,6 @@
 import asyncio
 import hmac
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -40,6 +41,22 @@ def _quick_timeframes(config_manager: Any) -> list[str]:
 
 
 TELEGRAM_SEND_ATTEMPTS = 3
+
+_ANY_TOOL = {
+    "name": "answer_question",
+    "description": (
+        "Answer an operator question, optionally after calling a read-only tool."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "answer": {"type": "string"},
+            "tool": {"type": "string"},
+            "arguments": {"type": "object"},
+        },
+        "required": [],
+    },
+}
 
 _INVALID_EXCHANGE = object()
 
@@ -153,6 +170,8 @@ class TelegramBotHandler:
         self.application.add_handler(CommandHandler("risk", self.risk_command))
         self.application.add_handler(CommandHandler("portfolio", self.portfolio_command))
         self.application.add_handler(CommandHandler("health", self.health_command))
+        self.application.add_handler(CommandHandler("explain", self.explain_command))
+        self.application.add_handler(CommandHandler("ask", self.ask_command))
         self.application.add_handler(CommandHandler("exchanges", self.exchanges_command))
         self.application.add_handler(
             CommandHandler("exchange_status", self.exchange_status_command)
@@ -479,6 +498,151 @@ class TelegramBotHandler:
             )
         except (TimedOut, NetworkError) as exc:
             logger.warning(f"Telegram reply skipped, transport unavailable: {exc}")
+
+    def _llm_client(self):
+        client = getattr(self.trading_service, "llm_client", None)
+        if client is None:
+            return None
+        return client if getattr(client, "available", False) else None
+
+    async def _llm_reply(self, update: Update, text: str) -> None:
+        await update.message.reply_text(
+            escape_markdown_v2(text), parse_mode=ParseMode.MARKDOWN_V2
+        )
+
+    async def explain_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._is_admin(update, context):
+            return
+        client = self._llm_client()
+        if client is None:
+            await self._llm_reply(update, "LLM analysis is disabled.")
+            return
+        args = context.args or []
+        if not args:
+            await self._llm_reply(update, "Usage: /explain <signal_id>")
+            return
+        signal_id = args[0]
+        fields = await self._signal_fields(signal_id)
+        if not fields:
+            await self._llm_reply(update, f"No stored signal fields for {signal_id}.")
+            return
+        tool = {
+            "name": "explain_signal",
+            "description": "Explain a stored trading signal from its recorded fields only.",
+            "input_schema": {
+                "type": "object",
+                "properties": {"summary": {"type": "string"}},
+                "required": ["summary"],
+            },
+        }
+        system = (
+            "You explain a trading signal using only the provided fields. Never add "
+            "prices, news, predictions or external facts."
+        )
+        user_text = f"<signal_fields>{json.dumps(fields, sort_keys=True)}</signal_fields>"
+        try:
+            response = await asyncio.to_thread(
+                client.call_tool, system, user_text, tool, 1024
+            )
+        except Exception as exc:
+            logger.opt(exception=True).debug(f"Explain call failed: {exc}")
+            response = None
+        summary = response.get("summary") if isinstance(response, dict) else None
+        if not isinstance(summary, str) or not summary:
+            await self._llm_reply(update, "Signal explanation unavailable.")
+            return
+        await self._llm_reply(update, summary)
+
+    async def _signal_fields(self, signal_id: str) -> dict:
+        tracker = getattr(self.trading_service, "signal_tracker", None)
+        history = getattr(tracker, "history", None) or {}
+        entry = history.get(signal_id)
+        if not isinstance(entry, dict):
+            return {}
+        details = entry.get("details")
+        if not isinstance(details, dict):
+            return {}
+        return {
+            "signal_id": signal_id,
+            "symbol": details.get("symbol"),
+            "timeframe": details.get("timeframe"),
+            "signal_type": details.get("signal_type"),
+            "confidence": details.get("confidence"),
+            "entry": details.get("entry"),
+            "stop": details.get("stop"),
+            "target": details.get("target"),
+            "created_at": details.get("created_at"),
+            "candle_time": details.get("candle_time"),
+            "outcome": entry.get("outcome"),
+        }
+
+    async def ask_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._is_admin(update, context):
+            return
+        client = self._llm_client()
+        if client is None:
+            await self._llm_reply(update, "LLM analysis is disabled.")
+            return
+        question = " ".join(context.args or []).strip()
+        if not question:
+            await self._llm_reply(update, "Usage: /ask <question>")
+            return
+        answer = await self._ask_loop(client, question)
+        if not answer:
+            await self._llm_reply(update, "No answer available.")
+            return
+        await self._llm_reply(update, answer)
+
+    async def _ask_loop(self, client, question: str) -> str:
+        system = (
+            "You answer operator questions about this trading bot. Use the provided "
+            "tools to read stored data. Never invent numbers. Never place orders."
+        )
+        transcript = f"<question>{question}</question>"
+        for _ in range(4):
+            response = await asyncio.to_thread(
+                client.call_tool, system, transcript, _ANY_TOOL, 1024
+            )
+            if not isinstance(response, dict):
+                return ""
+            payload = response.get("answer")
+            if isinstance(payload, str) and payload:
+                return payload
+            name = response.get("tool")
+            arguments = response.get("arguments")
+            if not isinstance(name, str) or not isinstance(arguments, dict):
+                return ""
+            result = await self._run_ask_tool(name, arguments)
+            transcript = (
+                f"{transcript}<tool_result>{json.dumps(result, sort_keys=True)}</tool_result>"
+            )
+        return ""
+
+    async def _run_ask_tool(self, name: str, arguments: dict) -> dict:
+        if name == "get_signal":
+            signal_id = str(arguments.get("signal_id") or "")
+            if not signal_id:
+                return {"error": "missing signal_id"}
+            return await self._signal_fields(signal_id)
+        if name == "get_performance_summary":
+            tracker = getattr(self.trading_service, "signal_tracker", None)
+            summary = tracker.get_performance_summary() if tracker is not None else {}
+            return summary if isinstance(summary, dict) else {}
+        if name == "list_open_positions":
+            portfolio = getattr(self.trading_service, "portfolio", None)
+            positions = getattr(portfolio, "positions", None) or {}
+            return {
+                "positions": [
+                    {
+                        "symbol": position.symbol,
+                        "side": position.side.value,
+                        "quantity": position.quantity,
+                        "entry_price": position.entry_price,
+                    }
+                    for position in positions.values()
+                ]
+            }
+        return {"error": f"unknown tool {name}"}
 
     async def exchanges_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not await self._is_admin(update, context):

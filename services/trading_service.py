@@ -6,6 +6,8 @@ from typing import Any
 
 import pandas as pd
 
+from analysis.event_extractor import EventExtractor
+from analysis.llm_client import LlmClient
 from application import performance_report
 from application.gate_config import build_gate_config
 from application.learning_alerts import AlertBuffer
@@ -18,7 +20,7 @@ from common.exceptions import InvalidSymbolError
 from common.rate_limit import configure_rate_limits
 from config.logger import logger
 from config.profile_schema import chained_getter
-from config.settings import ConfigManager
+from config.settings import ConfigManager, SecretsManager
 from data.data_provider import MarketDataProvider
 from domain.costs import CostProfile, ExecutionCostV3, cost_profile_from_config
 from domain.gates import normalize_confidence, quality_gate_reason
@@ -38,6 +40,7 @@ from strategy.signal_generator import SignalGenerator
 from strategy.signal_ranking import SignalRanking
 from strategy.regime_model import RegimeService
 from strategy.signal_tracker import OpenSignal, SignalTracker, make_signal_id
+from trading.event_veto import EventVetoService
 from trading.execution import ExchangeAdapter, ExecutionEngine
 from trading.ledger import PaperLedger
 from trading.meta_label_service import MetaLabelService
@@ -147,6 +150,7 @@ def size_signal_for(
     portfolio_risk: Any | None = None,
     meta_label: Any | None = None,
     regime_multiplier: float = 1.0,
+    event_veto: Any | None = None,
 ) -> tuple[float, str]:
     entry = float(signal.entry_price or 0.0)
     if entry <= 0:
@@ -168,6 +172,10 @@ def size_signal_for(
     size = float(decision.position_size)
     if regime_multiplier != 1.0:
         size *= float(regime_multiplier)
+    if event_veto is not None and getattr(event_veto, "mode", "off") == "enforce":
+        base = signal.symbol.split("/")[0].upper()
+        if base in event_veto.snapshot():
+            return 0.0, "llm:event_veto"
     if portfolio_risk is None or portfolio_risk.config.mode == "off":
         return size, "ok"
     side_sign = 1.0 if signal.signal_type == SignalType.BUY else -1.0
@@ -452,6 +460,12 @@ class TradingService(ModelDataProvider):
             ),
         )
         self.regime_model = RegimeService(self.config_manager)
+        self.event_veto = EventVetoService(
+            self.config_manager,
+            [str(symbol) for symbol in self.config_manager.get("symbols", [])],
+        )
+        self.llm_client = LlmClient(SecretsManager(), self.config_manager)
+        self.event_extractor = EventExtractor(self.llm_client, self.config_manager)
         self.performance_ledger = PaperLedger()
         self._performance_ledger_enabled = bool(
             self.config_manager.get("performance_ledger_enabled", False)
@@ -662,6 +676,41 @@ class TradingService(ModelDataProvider):
     def _profile_get(self):
         return chained_getter(self.config_manager, LONG_TERM_CONFIG.get)
 
+    async def _apply_event_veto(
+        self, ranked_signals: list[TradingSignal]
+    ) -> list[TradingSignal]:
+        service = self.event_veto
+        if service is None or service.mode == "off" or not ranked_signals:
+            return ranked_signals
+        try:
+            blocked = await service.blocked_assets()
+        except Exception as exc:
+            logger.warning(f"Event veto lookup failed: {exc}")
+            return ranked_signals
+        if not blocked:
+            service.remember({})
+            return ranked_signals
+        service.remember(blocked)
+        kept: list[TradingSignal] = []
+        for signal in ranked_signals:
+            base = signal.symbol.split("/")[0].upper()
+            if base in blocked:
+                if service.mode == "shadow":
+                    logger.info(
+                        "event_veto_shadow: "
+                        f"symbol={signal.symbol} timeframe={signal.timeframe} "
+                        f"event={blocked[base]}"
+                    )
+                else:
+                    logger.info(
+                        "event_veto_reject: "
+                        f"symbol={signal.symbol} timeframe={signal.timeframe} "
+                        f"reason=llm:event_veto event={blocked[base]}"
+                    )
+                continue
+            kept.append(signal)
+        return kept
+
     async def _apply_meta_label_ranking(
         self, ranked_signals: list[TradingSignal]
     ) -> list[TradingSignal]:
@@ -747,6 +796,8 @@ class TradingService(ModelDataProvider):
         ranked_signals = await self._apply_portfolio_ranking(ranked_signals)
 
         ranked_signals = await self._apply_meta_label_ranking(ranked_signals)
+
+        ranked_signals = await self._apply_event_veto(ranked_signals)
 
         per_tf_cap = self.config_manager.get("max_signals_per_timeframe", 1)
         try:
@@ -1119,6 +1170,7 @@ class TradingService(ModelDataProvider):
             self.portfolio_risk,
             self.meta_label_service,
             _regime_multiplier(signal, self.regime_model),
+            self.event_veto,
         )
 
     def meta_label_metrics(self) -> list[Any]:

@@ -1,5 +1,6 @@
 absl-py
 aiodns
+anthropic==0.40.0
 aiohappyeyeballs
 aiohttp==3.14.4
 aiosignal
