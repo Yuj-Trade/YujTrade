@@ -3,6 +3,45 @@
 All notable changes to this project are documented here.
 This project follows Semantic Versioning.
 
+## [4.1.0] - 2026-11-06
+
+Release label `4.1.0` (annotated tag `v4.1.0`); `app_version` in
+`ConfigManager.DEFAULT_CONFIG` stays `6.0.5`. Adds correlation-aware portfolio
+risk, ships in mode `off`, and aligns the documentation with the code.
+
+### Added
+
+- `domain/portfolio_risk.py` (stdlib only, `mypy domain` strict): correlation,
+  average-linkage clustering, HRP weights, book series, CVaR95, effective bets,
+  the marginal-scale solver, the correlation penalty and the budget factor.
+- `analysis/portfolio_covariance.py`: `build_portfolio_risk_view` over the
+  existing `1d` OHLCV path — inner-joined timestamps, minimum overlap with no
+  zero fill, log returns, Ledoit-Wolf covariance.
+- `trading/portfolio_risk_service.py`: `PortfolioRiskConfig`,
+  `build_portfolio_risk_config` with bounds validation, and
+  `PortfolioRiskService` with cycle and daily memoization.
+- `PortfolioManager.signed_weights` (LONG positive, SHORT negative).
+- `SignalRanking.select_diversified`; `rank_signals` is unchanged.
+- `PortfolioRiskUnavailable` in `common/exceptions.py`.
+- Eleven operator-only config keys in `ConfigManager.DEFAULT_CONFIG`
+  (`portfolio_risk_mode` and the ten caps), absent from the profile schema.
+- Documentation: `docs/adr/ADR-0014-portfolio-correlation-risk.md`,
+  `docs/architecture.md` section, `docs/runbook.md` section 19, README key
+  table and risk section, `docs/open_issues.md` entry, implementation log.
+
+### Changed
+
+- `services/trading_service.py`: `create_trading_stack()` builds the
+  `PortfolioRiskService`; the ranking step and `size_signal_for` gained the
+  optional portfolio risk check; `app/telegram_bot.py` reports the mode in
+  `/risk` and builds the daily view before `/paper`.
+
+### Security
+
+- Mode `off` keeps the release byte-identical to `6.0.5`; `shadow` and
+  `enforce` are operator decisions recorded in `config.json`, never in a
+  tracked file.
+
 ## [6.0.5] - 2026-11-06
 
 Minor release. Adds the Telegram Profile menu for managing exchange API keys,

@@ -14,15 +14,15 @@ Layer map:
 
 | Path | Role |
 |---|---|
-| `domain/` | Pure decision logic, stdlib only (`outcome`, `sizing`, `levels`, `gates`, `types`, `signal_id`). No I/O, no dependencies on other layers. Import contract enforced by `tests/unit/test_architecture.py`. |
+| `domain/` | Pure decision logic, stdlib only (`outcome`, `sizing`, `levels`, `gates`, `types`, `signal_id`, `portfolio_risk`). No I/O, no dependencies on other layers. Import contract enforced by `tests/unit/test_architecture.py`. |
 | `application/` | Orchestration over `domain` only (`decide.py`, `snapshot.py`). |
 | `data/` | `MarketDataProvider`, `DataValidator`; `data/sources/` fetchers (binance, coingecko, yfinance, alphavantage, cryptopanic, coindesk, defillama, messari, news, marketindices, alternativeme) on `base_fetcher.py`. |
 | `features/` | `feature_engineering.py`; `features/indicators/` (trend, momentum, volatility, volume, cycle, custom). |
 | `modeling/` | `ModelManager`, model definitions (`models.py`), artifact registry (`artifacts.py`), optuna optimization (`optimization.py`). |
 | `backtesting/` | Deterministic event-loop simulator (`simulator.py`, entry at next open, stop-first, gap-aware exits), `WalkForwardValidator` + `HoldoutGuard` (`walk_forward.py`), Monte Carlo (`montecarlo.py`), causal `historical_signals.py`. |
-| `trading/` | Paper execution (`paper_trading.py`, `execution.py`, `orders.py`), risk (`risk_manager.py`, `margin.py`), append-only paper ledger (`ledger.py`, unique `signal_id`). |
-| `strategy/` | `signal_generator`, `multi_timeframe`, `signal_ranking`, `signal_tracker` (ML calibration lives here). |
-| `analysis/` | `market_analyzer`, `correlation`, `scoring`. |
+| `trading/` | Paper execution (`paper_trading.py`, `execution.py`, `orders.py`), risk (`risk_manager.py`, `margin.py`), correlation-aware portfolio risk (`portfolio_risk_service.py`), append-only paper ledger (`ledger.py`, unique `signal_id`). |
+| `strategy/` | `signal_generator`, `multi_timeframe`, `signal_ranking` (`select_diversified`), `signal_tracker` (ML calibration lives here). |
+| `analysis/` | `market_analyzer`, `correlation`, `scoring`, `portfolio_covariance` (Ledoit-Wolf covariance for the risk view). |
 | `services/` | `trading_service.py` — `create_trading_stack()` is the only composition root. |
 | `common/` | Shared models (`core.py`), `constants.py` (timeframes, symbols, `LONG_TERM_CONFIG`), cache, exceptions, utils. |
 | `config/` | `settings.py` (`SecretsManager`, `ConfigManager`), `logger.py` (loguru). |
@@ -104,6 +104,24 @@ decrypted via `KeyEncryptor` (see `scripts/encrypt_keys.py`):
 | `feature_store_min_rows` | `500` | Minimum labelled rows before store-based training |
 | `model_learning.training_source` | `"ohlcv"` | `"ohlcv"` or `"feature_store"` |
 | `model_learning.alert_drift_cooldown_hours` | `24` | Minimum hours between drift alerts for one key |
+| `portfolio_risk_mode` | `"off"` | Correlation-aware portfolio risk: `off`, `shadow` (log only) or `enforce` |
+| `portfolio_corr_lookback_days` | `180` | Daily candles requested per symbol for the covariance |
+| `portfolio_corr_min_overlap_days` | `60` | Common bars a symbol needs to stay in the risk view |
+| `portfolio_cluster_corr_threshold` | `0.7` | Correlation that merges two symbols into one cluster |
+| `max_cluster_exposure_pct` | `25.0` | Exposure cap for one correlation cluster |
+| `max_daily_portfolio_vol_pct` | `2.5` | Daily portfolio volatility budget |
+| `max_portfolio_cvar95_pct` | `4.0` | Historical CVaR95 cap for the book |
+| `min_effective_bets` | `2.0` | Minimum effective bets after adding a candidate |
+| `correlation_penalty_weight` | `0.5` | Ranking penalty weight for same-direction correlation |
+| `risk_budget_bonus_weight` | `0.1` | Ranking bonus weight from the HRP risk budget |
+| `min_portfolio_scale` | `0.25` | Smallest accepted scale factor in `enforce` |
+
+The eleven portfolio-risk keys above are operator-only safety caps: they are
+absent from `config/profile_schema.py`, so the Telegram profile cannot change
+them, and they are validated on read (an out-of-range value raises
+`ValueError` and the stack refuses to start). The mode ships `off`; see
+`docs/runbook.md` section 19 for the shadow-then-enforce rollout and
+`docs/adr/ADR-0014-portfolio-correlation-risk.md` for the decisions.
 
 `paper_cost_model` (`version`, `maker_fee_rate`, `taker_fee_rate`,
 `entry_liquidity`, `target_exit_liquidity`, `stop_exit_liquidity`,
@@ -185,6 +203,31 @@ Risk model: fixed fractional + volatility cap + Kelly ceiling, portfolio
 exposure limits, daily/weekly/drawdown halts (`LONG_TERM_CONFIG` in
 `common/constants.py`: per-timeframe `min_confidence_threshold`, `min_risk_reward_ratio`
 2.8, `max_signals_per_run` 3).
+
+## Portfolio correlation risk (ships `off`)
+
+On top of the per-trade checks, the engine can measure the book as one
+portfolio. `analysis/portfolio_covariance.py` builds a `PortfolioRiskView`
+(daily log returns on inner-joined timestamps, Ledoit-Wolf covariance) from the
+existing `1d` OHLCV path, `domain/portfolio_risk.py` computes clusters, the
+HRP risk budget, book volatility, CVaR95 and effective bets, and
+`trading/portfolio_risk_service.py` applies them after `RiskManager.evaluate`.
+
+- `portfolio_risk_mode = off` (the default) is byte-identical to the previous
+  release: every emitted signal and every size is unchanged.
+- `shadow` logs `portfolio_risk_shadow` — the scale `k`, the binding check and
+  `would_reject` — and changes nothing.
+- `enforce` scales the entry by `k` or refuses it with `portfolio:<check>`
+  (`halt`, `cluster`, `vol`, `cvar`, `effective_bets`, `min_scale`,
+  `corr_unavailable`). It never closes a position, never hedges and never
+  routes an order.
+- Ranking gains `SignalRanking.select_diversified`: candidates are re-ordered by
+  score times a same-direction correlation penalty times a risk-budget bonus
+  against the HRP reference. The per-timeframe cap and `max_signals_per_run`
+  stay unchanged.
+
+Operator guide: `docs/runbook.md` section 19. Decisions:
+`docs/adr/ADR-0014-portfolio-correlation-risk.md`.
 
 ## Feature store and continuous learning
 

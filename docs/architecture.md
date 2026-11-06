@@ -65,6 +65,13 @@ never reach the API unescaped.
 standard library; `application` imports only `domain` and the standard
 library. Enforced by `tests/unit/test_architecture.py`.
 
+The portfolio risk work keeps that direction: `domain/portfolio_risk.py` is
+stdlib-only math, `analysis/portfolio_covariance.py` is the only new consumer
+of numpy and scikit-learn, `trading/portfolio_risk_service.py` is the adapter
+that reads config and applies results, and `strategy/signal_ranking.py` gains
+`select_diversified` without changing `rank_signals`. No second composition
+root exists; `create_trading_stack()` builds the service once.
+
 ## Gate ownership
 
 `application/gate_config.py:build_gate_config` is the single source of gate
@@ -333,6 +340,56 @@ uses `qty * market_price`. `SimulatorConfig.effective_profile()` falls back to
 passes no profile keeps the frozen branch and the legacy golden stays
 byte-identical. The v2 golden is `tests/golden/backtest_cost_v2_baseline.json`,
 written once by `scripts/record_backtest.py:record_cost_v2_baseline`.
+
+## Portfolio correlation risk (4.0.7)
+
+```
+services/trading_service.py
+  create_trading_stack()
+    -> PortfolioRiskService(config_manager, market_data_provider)   (the only builder)
+
+  run_analysis_for_all_symbols
+    -> SignalRanking.rank_signals(signals)                     (unchanged order)
+    -> if portfolio_risk_mode != off:
+         PortfolioRiskService.resolve(run_id)                  (memoized per cycle)
+              -> analysis.portfolio_covariance.build_portfolio_risk_view
+                   MarketDataProvider.fetch_ohlcv_data(symbol, "1d", limit=lookback+1)
+                   inner join timestamps, drop below min overlap, no zero fill
+                   returns = ln(close_t / close_t-1)
+                   covariance = sklearn LedoitWolf
+         PortfolioRiskUnavailable -> portfolio_view_unavailable, base order kept
+         SignalRanking.select_diversified(signals, corr, index, book_weights, budget_factors)
+         shadow: log portfolio_risk_shadow, keep the base order
+         enforce: the diversified order feeds the existing caps
+
+  size_signal_for(signal, portfolio, risk_manager, portfolio_risk=None)
+    -> risk_manager.evaluate(...)                              (unchanged)
+    -> mode off or portfolio_risk is None: today's result
+    -> enforce with no built view: (0.0, "portfolio:corr_unavailable")
+    -> PortfolioRiskService.check_entry_with_view(...)          (sync, memoized view)
+         halt (book CVaR over cap or book variance over budget) -> portfolio:halt
+         solve_scale -> min(cluster, vol, cvar)                 -> binding check
+         effective bets below floor                             -> portfolio:effective_bets
+         scale below min_portfolio_scale                       -> portfolio:<binding>
+    -> shadow: log, return the original decision
+    -> enforce: size * k, or (0.0, "portfolio:<check>")
+```
+
+Pure math (`domain/portfolio_risk.py`, standard library only): `correlation`,
+`cluster_labels` and `leaf_order` (average-linkage agglomeration on
+`d = sqrt(0.5 * (1 - rho))`, cut at `sqrt(0.5 * (1 - threshold))`),
+`hrp_weights` (quasi-diagonal bisection, inverse variance inside a cluster,
+split with `alpha = 1 - V_L / (V_L + V_R)`), `portfolio_series`, `cvar95`,
+`effective_bets`, `solve_scale`, `correlation_penalty` and `budget_factor`.
+Any non-finite input raises `ValueError`.
+
+The book is converted to signed weights by
+`PortfolioManager.signed_weights(prices, equity)` (LONG positive, SHORT
+negative, summed per symbol). `trading/risk_manager.py` is unchanged; the
+portfolio checks run after `evaluate` in the adapter, never inside it.
+
+Decisions, status and rollout: `docs/adr/ADR-0014-portfolio-correlation-risk.md`.
+Operator procedure: `docs/runbook.md` section 19.
 
 ## Paper execution path (P4)
 

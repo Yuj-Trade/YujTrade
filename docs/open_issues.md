@@ -515,6 +515,51 @@ until the remediation run closes it or states why it stays open.
 Commit hashes are listed per phase in
 `docs/remediation/exchange-remediation-2026-10-29.md`.
 
+## Portfolio correlation risk 2026-11-06 - open
+
+Implemented under the owner implementation brief of 2026-11-06
+(`a4f9136`, release label `4.0.7`; this documentation pass records the
+`4.1.0` label). The mode ships `off`, so `6.0.5` behavior and the golden
+baselines are byte-identical. Decisions: ADR-0014.
+
+- [ ] Q-01 (P2) The shadow soak is not done. `portfolio_risk_mode` must run in
+  `shadow` for at least 14 daily cycles and the `portfolio_risk_shadow`
+  records reviewed before `enforce` is set. Exit criteria recorded in
+  `docs/runbook.md` section 19.3 and ADR-0014: view built in more than 98% of
+  cycles, rejection rate 5-40% of candidates, no single check rejecting more
+  than 80%, no non-finite output. Operator step.
+- [ ] Q-02 (P3) Prometheus series for the portfolio checks are not emitted.
+  `common/metrics.py` was not modified by the implementation brief's explicit
+  path list, so the only evidence is the structured log
+  (`portfolio_risk_shadow`, `portfolio_risk_reject`,
+  `portfolio_view_unavailable`). A follow-up can add the rejection counter,
+  the scale histogram, the volatility and cluster gauges and the view-build
+  duration to the existing pattern.
+- [ ] Q-03 (P3) `enforce` needs the risk view to be built before
+  `size_signal_for` runs, because the view is async and sizing stays sync.
+  `/exchange_execute` (and any other caller) must await
+  `TradingService.ensure_portfolio_risk_view()` first, otherwise enforce
+  refuses with `portfolio:corr_unavailable`. `app/telegram_bot.py` does this;
+  a new async caller must do the same. Not covered by a test.
+- [ ] Q-04 (P3) The CVaR check assumes `cvar95` is nondecreasing in the scale
+  factor. It holds for the 5% tail of a linear combination of return series,
+  but the bisection result is not proven optimal for every book; the existing
+  contract only asserts the cap holds at the returned `k`.
+- [ ] Q-05 (P3) The covariance is estimated on the symbols of `symbols.txt`.
+  A candidate whose symbol is absent from the list, or whose overlap fell
+  below `portfolio_corr_min_overlap_days`, is refused with
+  `portfolio:corr_unavailable` in enforce, although `RiskManager` could size
+  it. A per-symbol fallback (for example treating the candidate as its own
+  cluster with its own volatility) would need its own proposal.
+- [ ] Q-06 (P3) The book weight uses the last close of the view as the mark
+  price, not the entry or the current mark, so the sizing check and
+  `PortfolioManager.equity` can disagree on the book. Same class of decision
+  as L-05 (sizing reference price), still open.
+- [x] Q-00 (P3) Layer and behavior guard: `domain/portfolio_risk.py` imports
+  only the standard library, `tests/unit/test_architecture.py` passes,
+  production code carries no comments or docstrings, and with the mode `off`
+  no function changed its observable result.
+
 ## Exchange remediation v4 2026-11-02 - open
 
 Source: `yujtrade_exchange_review_v2_open_issues.md`. Full detail and per-phase

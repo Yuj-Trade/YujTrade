@@ -720,3 +720,93 @@ and says so. Nothing is written. The existing `.env` encrypted path
 `credentials_usable` is unchanged: a plaintext key in `.env` keeps credentials
 disabled for that venue.
 
+## 19. Portfolio correlation risk (operator-controlled, ships `off`)
+
+### 19.1 What it does
+
+The release adds book-level checks on top of the per-trade checks that
+`RiskManager.evaluate` already runs. Every symbol in the universe gets a daily
+log-return series on inner-joined timestamps, the covariance is the
+Ledoit-Wolf shrinkage estimate, and the checks are:
+
+| Check | Limit key | Effect |
+|---|---|---|
+| Cluster exposure | `max_cluster_exposure_pct` (25) | exposure inside one correlation cluster |
+| Book volatility | `max_daily_portfolio_vol_pct` (2.5) | daily book volatility as a fraction of equity |
+| Historical CVaR95 | `max_portfolio_cvar95_pct` (4.0) | worst 5% daily returns as a fraction of equity |
+| Effective bets | `min_effective_bets` (2.0) | `1 / sum(p_i^2)` over risk contributions |
+| Minimum scale | `min_portfolio_scale` (0.25) | a scaled-down entry below this is refused |
+
+The ranking step gains a diversification preference: candidates are re-ordered
+by score times a correlation penalty (same direction only) times a risk-budget
+bonus measured against the HRP reference. The per-timeframe cap and
+`max_signals_per_run` are unchanged.
+
+Nothing is ever closed automatically, nothing is hedged, and no order is
+routed. `enforce` can only shrink or refuse a new entry.
+
+### 19.2 Configuration (operator-only)
+
+These keys live only in `ConfigManager.DEFAULT_CONFIG`, are not part of the
+Telegram profile, and are overridden in the untracked `config.json`. An
+out-of-range value raises `ValueError` and the stack refuses to start.
+
+| Key | Default | Bounds | Meaning |
+|---|---|---|---|
+| `portfolio_risk_mode` | `"off"` | `off`/`shadow`/`enforce` | `off` is byte-identical to the previous release |
+| `portfolio_corr_lookback_days` | `180` | 60�730 | daily candles requested per symbol |
+| `portfolio_corr_min_overlap_days` | `60` | 30�lookback | common bars a symbol needs to stay in the view |
+| `portfolio_cluster_corr_threshold` | `0.7` | 0.3�0.95 | correlation that merges two symbols into one cluster |
+| `max_cluster_exposure_pct` | `25.0` | 1�100 | cap for one cluster's absolute exposure |
+| `max_daily_portfolio_vol_pct` | `2.5` | 0.1�10 | daily book volatility budget |
+| `max_portfolio_cvar95_pct` | `4.0` | 0.1�20 | historical CVaR95 cap |
+| `min_effective_bets` | `2.0` | 1�10 | minimum effective bets after adding a candidate |
+| `correlation_penalty_weight` | `0.5` | 0�1 | weight of the ranking correlation penalty |
+| `risk_budget_bonus_weight` | `0.1` | 0�0.5 | weight of the HRP budget factor |
+| `min_portfolio_scale` | `0.25` | 0.05�1 | smallest accepted scale factor |
+
+### 19.3 Rollout
+
+1. Set `portfolio_risk_mode` to `shadow` in `config.json`. Behavior does not
+   change; the log records what `enforce` would have done.
+2. Run at least 14 daily cycles and review the `portfolio_risk_shadow` lines:
+   they carry the symbol, the timeframe, the scale `k`, the binding check and
+   `would_reject`.
+3. Set `portfolio_risk_mode` to `enforce` only after the exit criteria below.
+4. Roll back at any moment by setting the mode to `off` and restarting. No
+   position, no ledger row and no state file depends on the mode.
+
+Exit criteria for moving from `shadow` to `enforce`:
+
+- the risk view was built in at least 98% of cycles (`portfolio_view_unavailable`
+  in fewer than 2%);
+- the rejection rate is between 5% and 40% of the sized candidates;
+- no single check rejected more than 80% of the candidates;
+- no non-finite value ever reached a log line or a size.
+
+### 19.4 Reading the log
+
+| Event | Level | Meaning |
+|---|---|---|
+| `portfolio_view_unavailable` | warning | fewer than two symbols had enough overlap, or the build failed; ranking keeps the base order and enforce refuses the entry |
+| `portfolio_risk_shadow` | info | what `enforce` would have done (ranking order, or `k`, binding check and `would_reject`) |
+| `portfolio_risk_reject` | warning | enforce refused an entry with `portfolio:<check>` |
+| `portfolio_view_symbols_dropped` | warning | the symbols excluded for insufficient overlap |
+
+The refusal reasons are `portfolio:halt`, `portfolio:cluster`, `portfolio:vol`,
+`portfolio:cvar`, `portfolio:effective_bets`, `portfolio:min_scale` and
+`portfolio:corr_unavailable`.
+
+### 19.5 Known limitations
+
+- The view is built once per analysis cycle (keyed by run id) and once per UTC
+  day for `/paper` (keyed by `exec-<date>`); a first enforce-mode order right
+  after a restart builds it before sizing.
+- A symbol outside `symbols.txt` is refused with `portfolio:corr_unavailable`
+  even though `RiskManager` could size it, because the covariance is estimated
+  on the configured universe.
+- The CVaR check assumes CVaR95 is nondecreasing in the scale factor, which
+  holds for the 5% tail of a linear combination but is not proven for every
+  book.
+- Prometheus series for the portfolio checks are not emitted yet; the log
+  events are the only evidence. Tracked in `docs/open_issues.md`.

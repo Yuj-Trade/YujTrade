@@ -49,15 +49,15 @@ Layer map:
 
 | Path | Role |
 |---|---|
-| `domain/` | Pure decision logic, stdlib only (`outcome`, `sizing`, `levels`, `gates`, `types`, `signal_id`). Import contract enforced by `tests/unit/test_architecture.py`. |
+| `domain/` | Pure decision logic, stdlib only (`outcome`, `sizing`, `levels`, `gates`, `types`, `signal_id`, `portfolio_risk`). Import contract enforced by `tests/unit/test_architecture.py`. |
 | `application/` | Orchestration over `domain` only (`decide.py`, `snapshot.py`, `gate_config.py`) |
 | `data/` | `MarketDataProvider`, `DataValidator`; `data/sources/` fetchers (binance, coingecko, yfinance, alphavantage, cryptopanic, coindesk, defillama, messari, news, marketindices, alternativeme) on `base_fetcher.py` |
 | `features/` | `feature_engineering.py`; `features/indicators/` — factory, base, trend, momentum, volatility, volume, cycle, custom, all_indicators |
 | `modeling/` | `ModelManager`, model definitions, `ArtifactRegistry` (`artifacts/`) with mandatory verified metadata, JSON scalers (`scaler_io.py`, never pickle), optuna optimization |
 | `backtesting/` | `EventDrivenSimulator` (resolves via `domain.outcome`), `WalkForwardValidator` + `HoldoutGuard`, Monte Carlo, causal `historical_signals.py` |
-| `trading/` | Paper execution, risk, append-only `PaperLedger` (unique `signal_id`) |
-| `strategy/` | `signal_generator`, `multi_timeframe`, `signal_ranking`, `signal_tracker` |
-| `analysis/` | `market_analyzer`, `correlation`, `scoring` |
+| `trading/` | Paper execution, risk (`risk_manager.py`), correlation-aware portfolio risk (`portfolio_risk_service.py`), append-only `PaperLedger` (unique `signal_id`) |
+| `strategy/` | `signal_generator`, `multi_timeframe`, `signal_ranking` (`rank_signals` plus `select_diversified`), `signal_tracker` |
+| `analysis/` | `market_analyzer`, `correlation`, `scoring`, `portfolio_covariance` |
 | `common/` | Shared models (`core.py`), `constants.py`, cache, exceptions, utils |
 | `config/` | `settings.py` (`SecretsManager`, `ConfigManager`), `logger.py` |
 | `app/` | `telegram_bot.py` (TelegramBotHandler), `tasks.py` |
@@ -125,14 +125,14 @@ The repository is organized by responsibility rather than by framework:
 | Area | Important files and responsibilities |
 |---|---|
 | Entry and composition | `main.py` starts the async application, installs signal handlers, starts Telegram/scheduling, and performs shutdown; `services/trading_service.py:create_trading_stack()` is the only dependency composition root |
-| Pure decision core | `domain/types.py`, `gates.py`, `levels.py`, `outcome.py`, `sizing.py`, and `signal_id.py`; standard library only and no I/O |
+| Pure decision core | `domain/types.py`, `gates.py`, `levels.py`, `outcome.py`, `sizing.py`, `signal_id.py`, and `portfolio_risk.py`; standard library only and no I/O |
 | Application orchestration | `application/decide.py`, `snapshot.py`, and `gate_config.py`; coordinates domain decisions without owning infrastructure |
 | Market data | `data/data_provider.py`, `data/data_validator.py`, `data/source_health.py`, `data/warehouse.py`, and `data/sources/*_fetcher.py`; all provider/network paths are async |
 | Features | `features/feature_engineering.py` and `features/indicators/`; indicator construction is centralized in `factory.py` |
-| Analysis and strategy | `analysis/market_analyzer.py`, `scoring.py`, `correlation.py`; `strategy/signal_generator.py`, `multi_timeframe.py`, `signal_ranking.py`, and `signal_tracker.py` |
+| Analysis and strategy | `analysis/market_analyzer.py`, `scoring.py`, `correlation.py`, `portfolio_covariance.py`; `strategy/signal_generator.py`, `multi_timeframe.py`, `signal_ranking.py`, and `signal_tracker.py` |
 | Modeling | `modeling/model_manager.py`, `models.py`, `artifacts.py`, `scaler_io.py`, and `optimization.py`; artifact metadata and hashes are part of the load contract |
 | Backtesting | `backtesting/simulator.py`, `walk_forward.py`, `montecarlo.py`, and `historical_signals.py`; historical paths must remain causal and deterministic |
-| Trading | `trading/execution.py`, `paper_trading.py`, `orders.py`, `risk_manager.py`, `margin.py`, `portfolio.py`, and append-only `ledger.py` |
+| Trading | `trading/execution.py`, `paper_trading.py`, `orders.py`, `risk_manager.py`, `margin.py`, `portfolio.py`, `portfolio_risk_service.py`, and append-only `ledger.py` |
 | Runtime support | `config/settings.py`, `config/logger.py`, `common/*`, and `utils/*` for configuration, logging, caching, resources, scheduling, resilience, and encryption |
 | Telegram application | `app/telegram_bot.py` and `app/tasks.py`; administrator-only commands include report-only `/signals` and explicit `/paper` execution |
 | Operations and checks | `scripts/*`, `Dockerfile`, `.github/workflows/ci.yml`, `tests/`, `docs/`, and `openspec/` |
@@ -153,6 +153,10 @@ direction `domain` <- `application` <- infrastructure/application packages;
    applies per-timeframe gates.
 5. `SignalRanking` applies the per-timeframe cap before the global
    `max_signals_per_run` cap. `SignalTracker` owns lifecycle/decay tracking.
+   With `portfolio_risk_mode` other than `off`, a risk view is built once per
+   cycle and `select_diversified` re-orders the candidates before those caps;
+   sizing then applies the portfolio checks after `risk_manager.evaluate`.
+   `SignalTracker` stays the lifecycle owner either way.
 6. `/signals` reports results. `/paper` is the explicit paper execution path;
    execution remains dry-run by default and risk checks must remain in force.
 7. Shutdown must stop Telegram polling, cancel background tasks, close the

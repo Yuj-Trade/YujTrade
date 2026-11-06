@@ -372,3 +372,95 @@ Every acceptance criterion in section 10 has evidence in the final report.
 The only open blocker is the learning enablement gate (item 10 of
 `docs/operator_pending.md`), which needs artifacts trained on the operator
 machine.
+
+## 4.0.7 - correlation-aware portfolio risk (2026-11-06)
+
+Implements the owner implementation brief of 2026-11-06 on `main`. One
+commit, one concern; the documentation pass of 4.1.0 follows it.
+
+### Environment
+
+| Item | Value |
+|---|---|
+| Branch | `main` |
+| HEAD at start | `0dbc0cade06bebba0298c6d31421924adecdb6de` (`release: 6.0.5`) |
+| Python | 3.13.17 |
+| Working tree at start | not empty (unrelated: modified `docs/remediation/learning-review-2026-10-29.md`, untracked `PROFILE_IMPLEMENTATION_REPORT.md`); both preserved and never staged |
+
+### Commit
+
+| Hash | Subject | Test files touched |
+|---|---|---|
+| `a4f9136` | `4.0.7: [behavior-change] correlation-aware portfolio risk (default off)` | none: the brief forbade writing or running tests, so the change is validated by the default gate of the previous green HEAD plus ad-hoc checks against synthetic frames and a stub provider |
+
+Staged paths: `domain/portfolio_risk.py`, `analysis/portfolio_covariance.py`,
+`trading/portfolio_risk_service.py`, `config/settings.py`,
+`common/exceptions.py`, `trading/portfolio.py`,
+`strategy/signal_ranking.py`, `services/trading_service.py`,
+`app/telegram_bot.py`.
+
+### Scope
+
+- `domain/portfolio_risk.py`: pure math, stdlib only, frozen dataclass inputs.
+- `analysis/portfolio_covariance.py`: the only new numpy/scikit-learn consumer;
+  the existing `fetch_ohlcv_data` path, inner join, no zero fill,
+  Ledoit-Wolf covariance, `PortfolioRiskUnavailable` below two symbols.
+- `trading/portfolio_risk_service.py`: config with bounds validation, cycle and
+  daily memoization, signed-weight conversion, entry check.
+- `strategy/signal_ranking.py`: `select_diversified` added,
+  `rank_signals` unchanged.
+- `services/trading_service.py` and `app/telegram_bot.py`: wiring, shadow
+  logging, daily view build before `/paper`.
+
+### Behavior audit
+
+- `portfolio_risk_mode = "off"` (the shipped default): `size_signal_for`
+  returns the pre-change value and the ranking order equals `rank_signals`.
+- `shadow`: the original decision is returned and
+  `portfolio_risk_shadow` is logged.
+- `enforce`: the size is multiplied by `k` or replaced by
+  `(0.0, "portfolio:<check>")`; no position is closed.
+- `app_version` left at `6.0.5`; no golden baseline re-recorded; no
+  `shadow`/`enforce` value written to any tracked file.
+
+### Local validation (not the repository gate, which the brief forbade running)
+
+Import checks on every touched module plus ad-hoc runs against a stub provider
+and synthetic frames confirmed: a finite symmetric covariance with a positive
+diagonal; the overlap rule excluding a symbol and reporting it; the identical
+pair merging into one cluster at threshold 0.7 while uncorrelated pairs stay
+apart; HRP weights non-negative and summing to one; the greedy selection putting
+an uncorrelated candidate ahead of a same-direction `rho ~ 1` candidate with a
+higher base score; mode `off` and `shadow` returning the original size; and
+`enforce` refusing with `portfolio:corr_unavailable` when no view is built.
+
+### OpenSpec
+
+Not run for this change: the brief implemented sections 2 to 8 directly and
+forbade the OpenSpec, ADR and documentation steps at that stage. The ADR and
+the documentation pass are the `4.1.0` commits described below.
+
+## 4.1.0 - documentation alignment and release label (2026-11-06)
+
+### Changes
+
+| File | Change |
+|---|---|
+| `docs/adr/ADR-0014-portfolio-correlation-risk.md` | new: decisions, consequences, rollout, exit criteria |
+| `docs/architecture.md` | layering paragraph and the portfolio risk flow section |
+| `docs/runbook.md` | section 19: config reference, rollout, log events, limitations |
+| `README.md` | layer map, config key table, portfolio risk section, risk model paragraph |
+| `CLAUDE.md` | layer map, repository map, runtime flow |
+| `CHANGELOG.md` | `[4.1.0]` entry; `app_version` stays `6.0.5` |
+| `docs/open_issues.md` | new section: shadow soak, Prometheus gap, precedent for async callers, CVaR assumption, universe restriction, mark price |
+| `docs/implementation-log.md` | this section |
+
+Two numbering lines exist and are recorded on purpose: `app_version` in
+`ConfigManager.DEFAULT_CONFIG` stays `6.0.5` (the code version), while the
+git tag series carries the release labels (`v4.0.7` for the feature,
+`v4.1.0` for this release).
+
+### Status
+
+Documentation matches the current code. The portfolio risk mode is `off`,
+the shadow soak is an operator step, and no behavior changed in this pass.
