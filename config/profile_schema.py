@@ -109,9 +109,9 @@ OPERATOR_ONLY_PREFIXES: tuple[str, ...] = (
     "prediction_trace_",
     "ohlcv_store_",
     "model_auto_train",
-    "_path",
-    "_db_path",
 )
+
+OPERATOR_ONLY_SUFFIXES: tuple[str, ...] = ("_path", "_db_path")
 
 
 @dataclass(frozen=True)
@@ -676,7 +676,9 @@ def get_entry(key: str) -> ProfileEntry | None:
 def is_operator_only(key: str) -> bool:
     if key in OPERATOR_ONLY_KEYS:
         return True
-    return any(key.startswith(prefix) for prefix in OPERATOR_ONLY_PREFIXES)
+    if any(key.startswith(prefix) for prefix in OPERATOR_ONLY_PREFIXES):
+        return True
+    return any(key.endswith(suffix) for suffix in OPERATOR_ONLY_SUFFIXES)
 
 
 def parse_bool_value(value: Any) -> bool | None:
@@ -908,15 +910,22 @@ def chained_getter(
     return get
 
 
+def format_number(value: Any) -> str:
+    number = float(value)
+    if number == int(number):
+        return str(int(number))
+    return f"{number:.10f}".rstrip("0").rstrip(".")
+
+
 def format_value(entry: ProfileEntry, value: Any) -> str:
     if entry.kind == KIND_BOOL:
         return "on" if value else "off"
     if entry.kind == KIND_LIST:
         return ", ".join(str(item) for item in value) if value else "all"
     if entry.kind == KIND_MAP:
-        return ", ".join(f"{key}: {value[key]:g}" for key in sorted(value))
-    if entry.kind in (KIND_FLOAT,):
-        return f"{float(value):g}"
+        return ", ".join(f"{key}: {format_number(value[key])}" for key in sorted(value))
+    if entry.kind in (KIND_FLOAT, KIND_INT):
+        return format_number(value)
     return str(value)
 
 

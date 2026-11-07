@@ -1,3 +1,4 @@
+import re
 import time
 from typing import Any
 
@@ -5,21 +6,21 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.error import BadRequest, Forbidden, RetryAfter, TimedOut
 
-from app.profile_service import ProfileService
+from app.profile_service import RESTART_NOTE, ProfileService
 from config.logger import logger
-from config.profile_keys import ProfileKeyStore, get_store
+from config.profile_keys import ProfileKeyStore, ProfileKeyStoreError, get_store
 from config.profile_schema import (
     ALL_ENTRIES,
     KIND_BOOL,
     KIND_CHOICE,
-    KIND_FLOAT,
-    KIND_INT,
     KIND_LIST,
     KIND_MAP,
     PENDING_INPUT_SECONDS,
     PROVIDER_KEY_NAMES,
     SECTIONS,
+    SECTION_SERVICE_KEYS,
     entries_for_section,
+    format_value,
     get_entry,
     is_operator_only,
 )
@@ -27,8 +28,11 @@ from trading.exchanges.registry import EXCHANGE_REGISTRY
 
 VENUES_PER_PAGE = 8
 
-EXCHANGE_ENVIRONMENTS = ("sandbox", "live")
 EXCHANGE_FIELDS = ("api_key", "api_secret", "api_passphrase")
+
+CREDENTIAL_PATTERN = re.compile(r"^[A-Za-z0-9+/=_.:-]+$")
+CREDENTIAL_MIN_LENGTH = 20
+CREDENTIAL_MAX_LENGTH = 256
 
 
 def _escape(text: str) -> str:
@@ -45,6 +49,23 @@ def ready_venues() -> tuple[Any, ...]:
     from application.exchange_policy import STATUS_READY
 
     return tuple(spec for spec in EXCHANGE_REGISTRY if spec.status == STATUS_READY)
+
+
+def environments_for(spec: Any) -> tuple[str, ...]:
+    if getattr(spec, "sandbox_expected", None) is False:
+        return ("live",)
+    return ("sandbox", "live")
+
+
+def looks_like_credential(text: str) -> bool:
+    candidate = (text or "").strip()
+    if not candidate or len(candidate.split()) != 1:
+        return False
+    if candidate.startswith("/"):
+        return False
+    if not CREDENTIAL_MIN_LENGTH <= len(candidate) <= CREDENTIAL_MAX_LENGTH:
+        return False
+    return bool(CREDENTIAL_PATTERN.match(candidate))
 
 
 def venue_fields(spec: Any) -> tuple[str, ...]:
@@ -66,6 +87,36 @@ class TelegramProfileMenu:
 
     def set_store(self, store: ProfileKeyStore) -> None:
         self.store = store
+
+    def _access_profile(self) -> str:
+        from application.exchange_policy import PROFILE_GENERAL
+
+        return str(
+            self.handler.config_manager.get("exchange_access_profile", PROFILE_GENERAL)
+        )
+
+    def visible_venues(self) -> tuple[Any, ...]:
+        from application.exchange_policy import PROFILE_GENERAL, scope_matches_profile
+
+        profile = self._access_profile()
+        del PROFILE_GENERAL
+        return tuple(
+            spec
+            for spec in ready_venues()
+            if scope_matches_profile(spec.access_scope, profile)
+        )
+
+    def _attested(self, exchange_id: str) -> bool:
+        attested = self.handler.config_manager.get("exchange_attested_keys", []) or []
+        return exchange_id in [str(item) for item in attested]
+
+    def _attestation_note(self, exchange_id: str) -> str:
+        if not self._attested(exchange_id):
+            return ""
+        return (
+            f"Attestation for {exchange_id} was reset. "
+            "Live stays blocked until the operator attests it again."
+        )
 
     async def route(self, data: str, update: Any, context: Any) -> None:
         if not await self.handler._is_admin(update, context):
@@ -188,16 +239,9 @@ class TelegramProfileMenu:
         await self._edit(update, "Choose a setting.", InlineKeyboardMarkup(rows))
 
     def _display(self, entry: Any) -> str:
-        value = self.service.current(entry.key)
-        if entry.kind == KIND_BOOL:
-            return "on" if value else "off"
-        if entry.kind == KIND_LIST:
-            return ", ".join(str(item) for item in value) if value else "all"
-        if entry.kind == KIND_MAP:
-            return ", ".join(f"{key}: {value[key]:g}" for key in sorted(value))
-        if entry.kind in (KIND_FLOAT, KIND_INT):
-            return f"{float(value):g}"
-        return str(value)
+        if entry is None:
+            return ""
+        return format_value(entry, self.service.current(entry.key))
 
     def _is_default(self, entry: Any) -> bool:
         return self.service.is_default(entry.key)
@@ -249,8 +293,8 @@ class TelegramProfileMenu:
         return "Send the new value"
 
     async def save_choice(self, update: Any, context: Any, key: str, choice: str) -> None:
-        ok, message, note = self.service.save(key, choice)
-        await self._answer(update, message or note)
+        ok, error, note = self.service.save(key, choice)
+        await self._answer(update, error or note)
         if ok:
             logger.info(f"Profile setting {key} updated ({note}).")
         await self.value(update, context, key)
@@ -280,8 +324,8 @@ class TelegramProfileMenu:
         await self.menu(update, context)
 
     async def reset(self, update: Any, context: Any, key: str) -> None:
-        ok, message, note = self.service.reset(key)
-        await self._answer(update, message or note)
+        ok, error, note = self.service.reset(key)
+        await self._answer(update, error or note)
         if ok:
             logger.info(f"Profile setting {key} reset ({note}).")
             await self.value(update, context, key)
@@ -299,14 +343,21 @@ class TelegramProfileMenu:
                 update, "Reset every profile value to its default?", InlineKeyboardMarkup(rows)
             )
             return
+        restart_needed = False
         for entry in ALL_ENTRIES:
-            self.service.reset(entry.key)
+            _, _, note = self.service.reset(entry.key)
+            if note == RESTART_NOTE:
+                restart_needed = True
         logger.info("Profile reset to defaults.")
-        await self._edit(update, "Defaults restored.", self._back())
+        text = "Defaults restored."
+        if restart_needed:
+            text = f"{text} Some values apply after restart."
+        await self._edit(update, text, self._back())
 
     async def venues(self, update: Any, context: Any, page: str) -> None:
         await self._answer(update, "")
-        venues = ready_venues()
+        venues = self.visible_venues()
+        hidden = len(ready_venues()) - len(venues)
         number = max(1, int(page or 1))
         start = (number - 1) * VENUES_PER_PAGE
         chunk = venues[start : start + VENUES_PER_PAGE]
@@ -325,7 +376,11 @@ class TelegramProfileMenu:
         if number > 1:
             rows.append([profile_button("Previous page", f"pf:venue:list:{number - 1}")])
         rows.append(self._back())
-        await self._edit(update, "Exchange keys. Pick a venue.", InlineKeyboardMarkup(rows))
+        text = (
+            f"Exchange keys. Access profile: {self._access_profile()}. "
+            f"Hidden by profile: {hidden}."
+        )
+        await self._edit(update, text, InlineKeyboardMarkup(rows))
 
     async def venue(self, update: Any, context: Any, exchange_id: str, page: str) -> None:
         await self._answer(update, "")
@@ -337,7 +392,7 @@ class TelegramProfileMenu:
             await self._edit(update, "Unknown venue.", self._back())
             return
         rows = []
-        for environment in EXCHANGE_ENVIRONMENTS:
+        for environment in environments_for(spec):
             rows.append(
                 [
                     profile_button(
@@ -357,7 +412,7 @@ class TelegramProfileMenu:
     ) -> None:
         await self._answer(update, "")
         spec = self._spec(exchange_id)
-        if spec is None or environment not in EXCHANGE_ENVIRONMENTS:
+        if spec is None or environment not in environments_for(spec):
             await self._edit(update, "Unknown venue or environment.", self._back())
             return
         rows = []
@@ -386,6 +441,9 @@ class TelegramProfileMenu:
         if spec is None or field not in EXCHANGE_FIELDS:
             await self._edit(update, "Unknown key field.", self._back())
             return
+        if environment not in environments_for(spec):
+            await self._edit(update, "This venue has no sandbox account.", self._back())
+            return
         stored = self.store.has_exchange_value(exchange_id, environment, field)
         rows = [
             [profile_button("Send the key now", f"pf:setkey:{exchange_id}:{environment}:{field}")],
@@ -398,6 +456,16 @@ class TelegramProfileMenu:
 
     async def service_keys(self, update: Any, context: Any) -> None:
         rows = []
+        for entry in entries_for_section(SECTION_SERVICE_KEYS):
+            value = self.service.current(entry.key)
+            rows.append(
+                [
+                    profile_button(
+                        f"{entry.label}: {format_value(entry, value)}",
+                        f"pf:value:{entry.key}",
+                    )
+                ]
+            )
         for name in PROVIDER_KEY_NAMES:
             stored = self.store.has_provider_value(name)
             rows.append(
@@ -457,6 +525,12 @@ class TelegramProfileMenu:
                 update, "No encryption password is available; the key cannot be stored."
             )
             return
+        spec = self._spec(exchange_id)
+        if kind != "provider" and (
+            spec is None or environment not in environments_for(spec)
+        ):
+            await self._answer(update, "This venue has no sandbox account.")
+            return
         context.chat_data["profile_pending"] = {
             "mode": "secret",
             "kind": kind,
@@ -476,34 +550,59 @@ class TelegramProfileMenu:
     async def consume_text(self, update: Any, context: Any) -> bool:
         chat_data = getattr(context, "chat_data", None) or {}
         pending = chat_data.get("profile_pending")
-        if not pending:
-            return False
-        if time.monotonic() > float(pending.get("expires_at", 0)):
-            chat_data.pop("profile_pending", None)
-            return False
         message = getattr(update, "message", None)
         text = getattr(message, "text", "") or ""
+        if pending:
+            if time.monotonic() > float(pending.get("expires_at", 0)):
+                chat_data.pop("profile_pending", None)
+                await self._send_to(
+                    message,
+                    "Input expired. Open the profile menu and try again.",
+                    self._back(),
+                )
+                return True
+        elif looks_like_credential(text):
+            await self._delete_message(update)
+            await self._send_to(
+                message,
+                "That looks like an API key and was not stored, because no key was "
+                "requested. The message was deleted. Use Profile > Exchange keys "
+                "to store a key.",
+                self._back(),
+            )
+            return True
+        else:
+            return False
         if pending.get("mode") == "setting":
             chat_data.pop("profile_pending", None)
             key = str(pending.get("key"))
+            entry = get_entry(key)
             ok, result, note = self.service.save(key, text)
             if not ok:
                 await self._send_to(message, result, self._back())
                 return True
             logger.info(f"Profile setting {key} updated ({note}).")
+            label = entry.label if entry is not None else key
             await self._send_to(
-                message, f"{key} = {self._display(get_entry(key))} ({note})", self._back()
+                message,
+                f"{label} = {self._display(entry)} ({note})",
+                self._back(),
             )
             return True
         chat_data.pop("profile_pending", None)
         stored = await self._store_secret(pending, text)
-        note = "applied" if stored["stored"] else ""
-        reply = (
-            f"{stored['label']} status: {'set' if stored['stored'] else 'missing'}"
-            f"{f' ({note})' if note else ''}"
-        )
+        reason = str(stored.get("reason", ""))
+        if reason:
+            reply = f"{stored['label']}: not saved. {reason}."
+        else:
+            note = stored.get("note", "")
+            suffix = f" ({note})" if note else ""
+            reply = (
+                f"{stored['label']} status: "
+                f"{'set' if stored['stored'] else 'missing'}{suffix}"
+            )
         await self._send_to(message, reply, self._back())
-        await self._delete_message(update, context, reply)
+        await self._delete_message(update)
         return True
 
     async def _store_secret(self, pending: dict[str, Any], text: str) -> dict[str, Any]:
@@ -512,21 +611,53 @@ class TelegramProfileMenu:
         environment = str(pending.get("environment", ""))
         field = str(pending.get("field", ""))
         kind = str(pending.get("kind", ""))
+        label = f"{exchange_id} {environment} {field}"
         if not value:
-            return {"stored": False, "label": f"{exchange_id} {environment} {field}"}
+            return {"stored": False, "label": label, "reason": "", "note": ""}
+        note = ""
         try:
             if kind == "provider":
                 self.store.set_provider_value(field, value)
                 self.service.rebuild_provider_fetchers()
             else:
                 self.store.set_exchange_value(exchange_id, environment, field, value)
+                note = self._attestation_note(exchange_id)
                 self.service.drop_venue_state(exchange_id)
-        except (OSError, ValueError, RuntimeError):
-            logger.error("Profile key save failed.")
-            return {"stored": False, "label": f"{exchange_id} {environment} {field}"}
-        return {"stored": True, "label": f"{exchange_id} {environment} {field}"}
+        except OSError:
+            logger.error(f"Profile key save failed ({field}): filesystem error.")
+            return {
+                "stored": False,
+                "label": label,
+                "reason": "unexpected error; check the host logs",
+                "note": "",
+            }
+        except ValueError:
+            logger.error(f"Profile key save failed ({field}): invalid value.")
+            return {
+                "stored": False,
+                "label": label,
+                "reason": "unexpected error; check the host logs",
+                "note": "",
+            }
+        except ProfileKeyStoreError as exc:
+            code = str(getattr(exc, "code", ""))
+            logger.error(f"Profile key save failed ({field}): {code or 'unknown'}")
+            if code == "encryption_unavailable":
+                reason = "encryption is not configured on the host; ask the operator"
+            else:
+                reason = "the key store could not be updated; check the host logs"
+            return {"stored": False, "label": label, "reason": reason, "note": ""}
+        except RuntimeError:
+            logger.error(f"Profile key save failed ({field}): runtime error.")
+            return {
+                "stored": False,
+                "label": label,
+                "reason": "unexpected error; check the host logs",
+                "note": "",
+            }
+        return {"stored": True, "label": label, "reason": "", "note": note}
 
-    async def _delete_message(self, update: Any, context: Any, reply: str) -> None:
+    async def _delete_message(self, update: Any) -> None:
         message = getattr(update, "message", None)
         chat_id = getattr(message, "chat_id", None) if message is not None else None
         message_id = getattr(message, "message_id", None) if message is not None else None
@@ -547,9 +678,6 @@ class TelegramProfileMenu:
             await self._send_to(
                 message, "Delete the message manually. The key stays saved.", self._back()
             )
-            await self._send_to(
-                message, "Delete the message manually. The key stays saved.", self._back()
-            )
 
     async def delete_key(
         self,
@@ -561,6 +689,13 @@ class TelegramProfileMenu:
         confirmed: bool,
     ) -> None:
         await self._answer(update, "")
+        spec = self._spec(exchange_id)
+        if spec is None or field not in EXCHANGE_FIELDS:
+            await self._edit(update, "Unknown key field.", self._back())
+            return
+        if environment not in environments_for(spec):
+            await self._edit(update, "This venue has no sandbox account.", self._back())
+            return
         if not confirmed:
             rows = [
                 [
@@ -578,10 +713,14 @@ class TelegramProfileMenu:
                 InlineKeyboardMarkup(rows),
             )
             return
+        note = self._attestation_note(exchange_id)
         self.store.delete_exchange_value(exchange_id, environment, field)
         self.service.drop_venue_state(exchange_id)
         logger.info(f"Profile exchange key deleted for {exchange_id}.")
-        await self._edit(update, "Key deleted.", self._back())
+        text = "Key deleted."
+        if note:
+            text = f"{text}\n{note}"
+        await self._edit(update, text, self._back())
 
     def _spec(self, exchange_id: str):
         for spec in EXCHANGE_REGISTRY:

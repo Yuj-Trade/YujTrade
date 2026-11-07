@@ -14,8 +14,17 @@ EXCHANGE_ENVIRONMENTS: tuple[str, ...] = ("sandbox", "live")
 EXCHANGE_FIELDS: tuple[str, ...] = ("api_key", "api_secret", "api_passphrase")
 
 
+ENCRYPTION_UNAVAILABLE = "encryption_unavailable"
+ENCRYPTION_FAILED = "encryption_failed"
+UNREADABLE = "unreadable"
+CORRUPT = "corrupt"
+UNWRITABLE = "unwritable"
+
+
 class ProfileKeyStoreError(RuntimeError):
-    pass
+    def __init__(self, message: str, code: str):
+        super().__init__(message)
+        self.code = code
 
 
 def _empty_document() -> dict[str, Any]:
@@ -53,11 +62,15 @@ class ProfileKeyStore:
         except FileNotFoundError:
             return _empty_document()
         except OSError as exc:
-            raise ProfileKeyStoreError(f"Profile key store unreadable: {exc}") from exc
+            raise ProfileKeyStoreError(
+                f"Profile key store unreadable: {exc}", UNREADABLE
+            ) from exc
         try:
             return _normalize(json.loads(raw))
         except json.JSONDecodeError as exc:
-            raise ProfileKeyStoreError(f"Profile key store is not valid JSON: {exc}") from exc
+            raise ProfileKeyStoreError(
+                f"Profile key store is not valid JSON: {exc}", CORRUPT
+            ) from exc
 
     def _commit(self, document: dict[str, Any]) -> None:
         try:
@@ -77,18 +90,23 @@ class ProfileKeyStore:
                 os.fsync(handle.fileno())
             os.replace(temporary, self.path)
         except OSError as exc:
-            raise ProfileKeyStoreError(f"Profile key store unwritable: {exc}") from exc
+            raise ProfileKeyStoreError(
+                f"Profile key store unwritable: {exc}", UNWRITABLE
+            ) from exc
         _restrict_permissions(self.path)
 
     def _encrypt(self, value: str) -> str:
         encryptor = SecretsManager.active_encryptor()
         if encryptor is None:
             raise ProfileKeyStoreError(
-                "No encryption password is available; set SECRET_ENCRYPTION_PASSWORD."
+                "No encryption password is available; set SECRET_ENCRYPTION_PASSWORD.",
+                ENCRYPTION_UNAVAILABLE,
             )
         token = encryptor.encrypt(value)
         if not token:
-            raise ProfileKeyStoreError("Encryption failed; the key was not stored.")
+            raise ProfileKeyStoreError(
+                "Encryption failed; the key was not stored.", ENCRYPTION_FAILED
+            )
         return token
 
     def _decrypt(self, token: Any) -> str | None:

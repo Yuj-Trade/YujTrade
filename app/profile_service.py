@@ -14,19 +14,6 @@ from trading.risk_manager import RISK_CONFIG_FIELDS
 RESTART_NOTE = "applies after restart"
 APPLIED_NOTE = "applied"
 
-GATE_KEYS = frozenset(
-    {
-        "min_confidence_by_timeframe",
-        "min_trend_strength",
-        "min_volume_surge",
-        "require_higher_tf_confirmation",
-        "max_signals_per_run",
-        "signal_min_risk_reward_ratio",
-        "full_analyze_timeframes",
-    }
-)
-
-
 class ProfileService:
     def __init__(
         self,
@@ -57,40 +44,34 @@ class ProfileService:
         ok, message = set_profile_value(self.config_manager, key, raw)
         if not ok:
             return False, message, ""
-        return True, self._applied_note(key), self._apply(key)
+        return True, "", self._apply(key)
 
     def reset(self, key: str) -> tuple[bool, str, str]:
         ok, message = reset_profile_value(self.config_manager, key)
         if not ok:
             return False, message, ""
-        return True, self._applied_note(key), self._apply(key)
+        return True, "", self._apply(key)
 
-    def _applied_note(self, key: str) -> str:
+    def _apply(self, key: str) -> str:
         entry = get_entry(key)
         if entry is None or entry.restart:
             return RESTART_NOTE
+        if key in RISK_CONFIG_FIELDS:
+            return APPLIED_NOTE if self._apply_risk() else RESTART_NOTE
+        if entry.parent:
+            return self._apply_cost_model()
         return APPLIED_NOTE
 
-    def _apply(self, key: str) -> str:
-        if key in RISK_CONFIG_FIELDS:
-            self._apply_risk()
-            return APPLIED_NOTE
-        entry = get_entry(key)
-        if entry is not None and entry.parent:
-            return self._apply_cost_model()
-        if key in GATE_KEYS:
-            return APPLIED_NOTE
-        return self._applied_note(key)
-
-    def _apply_risk(self) -> None:
+    def _apply_risk(self) -> bool:
         risk_manager = getattr(self.trading_service, "risk_manager", None)
         if risk_manager is None:
-            return
+            return False
         from trading.risk_manager import build_risk_config
 
         fresh = build_risk_config(self.config_manager)
         for field in RISK_CONFIG_FIELDS:
             setattr(risk_manager.config, field, getattr(fresh, field))
+        return True
 
     def _apply_cost_model(self) -> str:
         engine = getattr(self.trading_service, "paper_engine", None)
