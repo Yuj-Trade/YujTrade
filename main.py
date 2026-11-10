@@ -2,12 +2,14 @@ import asyncio
 import signal
 import sys
 from datetime import UTC, datetime
+from typing import Any
 
 from telegram.error import NetworkError, RetryAfter, TimedOut
 
 from app.telegram_bot import TelegramBotHandler, TelegramOutcomeNotifier
 from application.outcome_policy import NotificationPolicy, PolicyError, build_policy
 from common.constants import TIME_FRAMES
+from common.quiet_hours import is_muted
 from config.logger import logger
 from config.settings import ConfigManager, SecretsManager
 from services.outcome_dispatch import dispatch_outcomes
@@ -110,6 +112,10 @@ class MainApp:
                     datetime.now(UTC),
                     "success",
                 )
+            try:
+                await self.bot_handler.maybe_send_daily_digest(datetime.now(UTC), config_manager)
+            except Exception as exc:
+                logger.opt(exception=True).error(f"Daily digest tick failed: {exc}")
 
     def _load_outcome_policy(self, config_manager) -> NotificationPolicy:
         try:
@@ -120,7 +126,9 @@ class MainApp:
             logger.opt(exception=True).error(f"Outcome notifications disabled: {exc}")
         return build_policy({"outcome_notifications_mode": "off"}, frozenset(TIME_FRAMES))
 
-    async def _outcome_watch_loop(self, policy: NotificationPolicy) -> None:
+    async def _outcome_watch_loop(
+        self, policy: NotificationPolicy, config_manager: Any
+    ) -> None:
         while not self.shutdown_event.is_set():
             try:
                 await asyncio.wait_for(
@@ -137,7 +145,12 @@ class MainApp:
                     None
                     if policy.mode == "shadow"
                     else TelegramOutcomeNotifier(
-                        self.bot_handler.application.bot, self.bot_handler.admin_chat_id
+                        self.bot_handler.application.bot,
+                        self.bot_handler.admin_chat_id,
+                        is_muted=lambda: is_muted(
+                            datetime.now(UTC),
+                            config_manager.config.get("notifications_muted_until", ""),
+                        ),
                     )
                 )
                 await self.trading_service.watch_outcomes(policy, started)
@@ -281,7 +294,12 @@ class MainApp:
 
                 self.trading_service.learning_alerts.attach(
                     TelegramOutcomeNotifier(
-                        self.bot_handler.application.bot, self.bot_handler.admin_chat_id
+                        self.bot_handler.application.bot,
+                        self.bot_handler.admin_chat_id,
+                        is_muted=lambda: is_muted(
+                            datetime.now(UTC),
+                            config_manager.config.get("notifications_muted_until", ""),
+                        ),
                     ).send
                 )
 
@@ -292,7 +310,7 @@ class MainApp:
                     )
                 if policy.enabled:
                     self.background_tasks_manager.create_task(
-                        self._outcome_watch_loop(policy),
+                        self._outcome_watch_loop(policy, config_manager),
                         name="OutcomeWatch",
                     )
                 if getattr(self.trading_service, "exchange_service", None) is not None:

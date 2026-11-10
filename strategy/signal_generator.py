@@ -222,6 +222,9 @@ class SignalGenerator:
             target_use_structure_levels=bool(
                 self.config_manager.get("target_use_structure_levels", True)
             ),
+            stop_mode=str(self.config_manager.get("stop_mode", "atr")),
+            stop_percent=float(self.config_manager.get("stop_percent", 2.0)),
+            target_percent=float(self.config_manager.get("target_percent", 4.0)),
         )
         rr_ratio = calculate_risk_reward_ratio(
             levels["primary_entry"],

@@ -1,6 +1,7 @@
 import asyncio
 import hmac
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -109,11 +110,21 @@ def _performance_report_lines(report: PerformanceReport, meta_label_metrics: Any
 
 
 class TelegramOutcomeNotifier:
-    def __init__(self, bot: Bot, chat_id: str) -> None:
+    def __init__(
+        self,
+        bot: Bot,
+        chat_id: str,
+        *,
+        is_muted: Callable[[], bool] | None = None,
+    ) -> None:
         self._bot = bot
         self._chat_id = chat_id
+        self._is_muted = is_muted
 
     async def send(self, text: str) -> None:
+        if self._is_muted is not None and self._is_muted():
+            logger.info("Outcome notification skipped (muted).")
+            return
         try:
             await self._bot.send_message(chat_id=self._chat_id, text=text)
         except RetryAfter as exc:
@@ -143,6 +154,7 @@ class TelegramBotHandler:
         self.background_tasks = background_tasks
         self.market_data_provider = market_data_provider
         self.admin_chat_id = admin_chat_id.strip() if admin_chat_id else None
+        self._digest_sent_for = ""
 
         if not self.admin_chat_id:
             logger.error("CRITICAL: Admin Chat ID is not configured!")
@@ -878,12 +890,55 @@ class TelegramBotHandler:
     async def run_scheduled_analysis(self):
         logger.info("Running scheduled analysis for all symbols...")
         signals = await self.trading_service.run_analysis_for_all_symbols()
+        from common.quiet_hours import automatic_signals_allowed
+
+        if not automatic_signals_allowed(datetime.now(UTC), self.config_manager.config):
+            logger.info("Scheduled signal broadcast skipped (quiet hours or mute).")
+            return
         await self.send_signals_to_telegram(
             signals,
             self.admin_chat_id,
             "Scheduled analysis completed. ⏰",
             self._no_signals_text("No new signals found from scheduled analysis. 🤷"),
         )
+
+    async def maybe_send_daily_digest(self, now_utc: datetime, config_manager: Any) -> None:
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+
+        from app.daily_digest import build_digest_text, count_outcomes
+        from common.quiet_hours import automatic_signals_allowed
+
+        config = config_manager.config if hasattr(config_manager, "config") else config_manager
+        hour = int(config.get("daily_digest_hour", -1) or -1)
+        if hour < 0:
+            return
+        zone_name = str(config.get("quiet_hours_timezone", "UTC") or "UTC")
+        try:
+            zone = ZoneInfo(zone_name)
+        except Exception:
+            zone = ZoneInfo("UTC")
+        local = now_utc.astimezone(zone)
+        if local.hour != hour:
+            return
+        today = local.date().isoformat()
+        if self._digest_sent_for == today:
+            return
+        if not automatic_signals_allowed(now_utc, config):
+            return
+        ledger = getattr(self.trading_service, "performance_ledger", None)
+        counts = {"target": 0, "stop": 0, "expired": 0}
+        open_positions = 0
+        if ledger is not None:
+            try:
+                records = await ledger.load_resolutions(now_utc - timedelta(hours=24), now_utc)
+                counts = count_outcomes(records)
+                open_positions = len(await ledger.load_open_positions())
+            except Exception as exc:
+                logger.debug(f"Digest ledger load failed: {exc}")
+        text = build_digest_text(open_positions, counts)
+        if await self._send_message_with_retry(self.admin_chat_id, text):
+            self._digest_sent_for = today
 
     async def _send_message_with_retry(self, chat_id: str, text: str, **kwargs) -> bool:
         delay = 1.0

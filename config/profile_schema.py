@@ -21,6 +21,7 @@ OUTCOME_MODE_CHOICES: tuple[str, ...] = ("off", "shadow", "live")
 OUTCOME_KIND_CHOICES: tuple[str, ...] = ("target", "stop", "expired")
 LIQUIDITY_CHOICES: tuple[str, ...] = ("maker", "taker")
 SCHEDULE_HOUR_KEY = "schedule_hour"
+TIMEZONE_KEY = "quiet_hours_timezone"
 
 KIND_FLOAT = "float"
 KIND_INT = "int"
@@ -32,6 +33,7 @@ KIND_MAP = "map"
 
 SECTION_EXCHANGE_KEYS = "exchange_keys"
 SECTION_SERVICE_KEYS = "service_keys"
+SECTION_GENERAL = "general"
 SECTION_RISK = "risk"
 SECTION_STOP_TARGET = "stop_target"
 SECTION_ANALYSIS = "analysis"
@@ -40,6 +42,7 @@ SECTION_PAPER = "paper"
 SECTION_REPORTING = "reporting"
 
 SECTIONS: tuple[tuple[str, str, str], ...] = (
+    (SECTION_GENERAL, "General", "pf:section:general"),
     (SECTION_EXCHANGE_KEYS, "Exchange keys", "pf:section:exchange_keys"),
     (SECTION_SERVICE_KEYS, "Service keys", "pf:section:service_keys"),
     (SECTION_RISK, "Risk", "pf:section:risk"),
@@ -49,6 +52,12 @@ SECTIONS: tuple[tuple[str, str, str], ...] = (
     (SECTION_PAPER, "Paper and costs", "pf:section:paper"),
     (SECTION_REPORTING, "Reporting", "pf:section:reporting"),
 )
+
+LANGUAGE_CHOICES: tuple[str, ...] = ("en", "fa")
+STOP_MODE_CHOICES: tuple[str, ...] = ("atr", "percent")
+DIGEST_HOUR_CHOICES: tuple[int, ...] = (-1, 9, 18, 21)
+
+RUNTIME_PROFILE_KEYS: frozenset[str] = frozenset({"notifications_muted_until"})
 
 TRUE_STRINGS = frozenset({"true", "1", "yes", "on"})
 FALSE_STRINGS = frozenset({"false", "0", "no", "off"})
@@ -126,9 +135,19 @@ class ProfileEntry:
     choices: tuple[str, ...] = ()
     restart: bool = False
     parent: str = ""
+    step: float | None = None
+    runtime: bool = False
 
 
 PROFILE_ENTRIES: tuple[ProfileEntry, ...] = (
+    ProfileEntry(
+        key="ui_language",
+        kind=KIND_CHOICE,
+        default="en",
+        section=SECTION_GENERAL,
+        label="Language",
+        choices=LANGUAGE_CHOICES,
+    ),
     ProfileEntry(
         key="coingecko_api_tier",
         kind=KIND_CHOICE,
@@ -345,6 +364,34 @@ PROFILE_ENTRIES: tuple[ProfileEntry, ...] = (
         maximum=100.0,
     ),
     ProfileEntry(
+        key="stop_mode",
+        kind=KIND_CHOICE,
+        default="atr",
+        section=SECTION_STOP_TARGET,
+        label="Stop and target mode",
+        choices=STOP_MODE_CHOICES,
+    ),
+    ProfileEntry(
+        key="stop_percent",
+        kind=KIND_FLOAT,
+        default=2.0,
+        section=SECTION_STOP_TARGET,
+        label="Stop loss %",
+        minimum=0.1,
+        maximum=20.0,
+        step=0.5,
+    ),
+    ProfileEntry(
+        key="target_percent",
+        kind=KIND_FLOAT,
+        default=4.0,
+        section=SECTION_STOP_TARGET,
+        label="Profit target %",
+        minimum=0.1,
+        maximum=50.0,
+        step=0.5,
+    ),
+    ProfileEntry(
         key="stop_use_structure_levels",
         kind=KIND_BOOL,
         default=True,
@@ -471,6 +518,58 @@ PROFILE_ENTRIES: tuple[ProfileEntry, ...] = (
         label="Outcome notification timeframes",
         choices=TIME_FRAMES,
         restart=True,
+    ),
+    ProfileEntry(
+        key="quiet_hours_enabled",
+        kind=KIND_BOOL,
+        default=False,
+        section=SECTION_NOTIFICATIONS,
+        label="Quiet hours",
+    ),
+    ProfileEntry(
+        key="quiet_hours_start",
+        kind=KIND_INT,
+        default=23,
+        section=SECTION_NOTIFICATIONS,
+        label="Quiet hours start (hour)",
+        minimum=0,
+        maximum=23,
+        step=1,
+    ),
+    ProfileEntry(
+        key="quiet_hours_end",
+        kind=KIND_INT,
+        default=7,
+        section=SECTION_NOTIFICATIONS,
+        label="Quiet hours end (hour)",
+        minimum=0,
+        maximum=23,
+        step=1,
+    ),
+    ProfileEntry(
+        key="quiet_hours_timezone",
+        kind=KIND_STR,
+        default="UTC",
+        section=SECTION_NOTIFICATIONS,
+        label="Time zone (quiet hours and digest)",
+    ),
+    ProfileEntry(
+        key="daily_digest_hour",
+        kind=KIND_INT,
+        default=-1,
+        section=SECTION_NOTIFICATIONS,
+        label="Daily digest hour (-1 = off)",
+        minimum=-1,
+        maximum=23,
+        step=1,
+    ),
+    ProfileEntry(
+        key="notifications_muted_until",
+        kind=KIND_STR,
+        default="",
+        section=SECTION_NOTIFICATIONS,
+        label="Muted until (UTC)",
+        runtime=True,
     ),
     ProfileEntry(
         key="enable_scheduled_analysis",
@@ -665,6 +764,86 @@ def pre_change_gate_get(config_manager: Any) -> Callable[[str, Any], Any]:
     return get
 
 
+HELP_EN: dict[str, str] = {
+    "ui_language": "Language of the profile menus and the daily digest.",
+    "coingecko_api_tier": "CoinGecko plan that selects the host and the key header.",
+    "coindesk_news_enabled": "CoinDesk news source. The host must resolve before it helps.",
+    "messari_enabled": "Messari on-chain metrics source. An Enterprise plan is required.",
+    "risk_per_trade_pct": "Share of equity risked on one trade before any cap.",
+    "max_portfolio_exposure_pct": "Total open notional allowed as a share of equity.",
+    "max_single_position_pct": "Notional allowed for one position as a share of equity.",
+    "max_concurrent_positions": "How many positions may be open at the same time.",
+    "max_daily_loss_pct": "Daily loss that stops new entries for the day.",
+    "max_weekly_loss_pct": "Weekly loss that reduces size for the week.",
+    "max_drawdown_pct": "Drawdown from the equity peak that stops new entries.",
+    "max_leverage": "Highest leverage an entry may reach.",
+    "min_risk_reward": "Lowest reward to risk ratio an entry must offer.",
+    "volatility_target_pct": "Volatility the size formula aims for.",
+    "kelly_fraction": "Fraction of the Kelly size that may be used.",
+    "loss_streak_threshold": "Losses in a row before size is reduced.",
+    "loss_streak_size_multiplier": "Size factor after the loss streak threshold.",
+    "weekly_loss_reduction_ratio": "Size factor after the weekly loss floor.",
+    "initial_cash": "Starting equity of a fresh paper portfolio.",
+    "stop_atr_multiplier_base": "ATR multiplier for the stop in normal trend strength.",
+    "stop_atr_multiplier_high_adx": "ATR multiplier for the stop in a strong trend.",
+    "stop_adx_threshold": "ADX above which the high multiplier applies.",
+    "target_min_rr_base": "Minimum reward to risk ratio used for the target.",
+    "target_min_rr_high_adx": "Minimum reward to risk ratio in a strong trend.",
+    "target_adx_threshold": "ADX above which the high target ratio applies.",
+    "stop_mode": "ATR mode follows volatility; percent mode uses fixed percentages.",
+    "stop_percent": "Stop distance from the entry in percent, used in percent mode.",
+    "target_percent": "Target distance from the entry in percent, used in percent mode.",
+    "stop_use_structure_levels": "Allow support and resistance levels to refine the stop.",
+    "target_use_structure_levels": "Allow support and resistance levels to refine the target.",
+    "full_analyze_timeframes": "Timeframes the full analysis runs on.",
+    "quick_analyze_timeframe": "Timeframe the quick analysis runs on.",
+    "signal_threshold": "Score a symbol must reach before a signal is emitted.",
+    "max_signals_per_timeframe": "Signals kept per timeframe in one run.",
+    "min_confidence_by_timeframe": "Minimum confidence for each timeframe.",
+    "min_volume_surge": "Volume ratio a signal needs.",
+    "min_trend_strength": "Lowest trend strength a signal needs.",
+    "require_higher_tf_confirmation": "Require confirmation from a higher timeframe.",
+    "max_signals_per_run": "Signals kept in one run after the timeframe cap.",
+    "signal_min_risk_reward_ratio": "Lowest reward to risk ratio a signal needs.",
+    "outcome_notifications_mode": "Off records nothing, shadow records only, live sends messages.",
+    "outcome_notification_kinds": "Outcome kinds that are notified.",
+    "outcome_notification_timeframes": "Timeframes that are notified. Empty means every one.",
+    "quiet_hours_enabled": "Suppress scheduled broadcasts and the digest in a time window.",
+    "quiet_hours_start": "First hour of the quiet window in the chosen time zone.",
+    "quiet_hours_end": "Hour the quiet window ends in the chosen time zone.",
+    "quiet_hours_timezone": "Time zone name used by quiet hours and the daily digest.",
+    "daily_digest_hour": "Local hour the daily digest is sent. Minus one disables it.",
+    "notifications_muted_until": "UTC instant until which scheduled messages stay muted.",
+    "enable_scheduled_analysis": "Run the analysis loop on the schedule.",
+    "schedule_hour": "Every N hours as an asterisk form, or one plain hour.",
+    "performance_periods_per_year": "Annualisation factor of the report ratios.",
+    "performance_min_trades_for_ratios": "Closed trades needed before ratios are reported.",
+    "performance_rf_annual": "Annual risk free rate of the Sharpe and Sortino ratios.",
+    "maker_fee_rate": "Maker fee of the paper cost model.",
+    "taker_fee_rate": "Taker fee of the paper cost model.",
+    "entry_slippage_rate": "Entry slippage of the paper cost model.",
+    "market_exit_slippage_rate": "Market exit slippage of the paper cost model.",
+    "target_exit_slippage_rate": "Target exit slippage of the paper cost model.",
+    "funding_rate_per_period": "Funding charged per funding period.",
+    "funding_period_hours": "Hours in one funding period.",
+    "max_volume_participation": "Share of candle volume a fill may use.",
+    "entry_liquidity": "Maker or taker fee applies to the entry.",
+    "target_exit_liquidity": "Maker or taker fee applies to a target exit.",
+    "stop_exit_liquidity": "Maker or taker fee applies to a stop exit.",
+    "expiry_exit_liquidity": "Maker or taker fee applies to an expiry exit.",
+}
+
+
+def effective_step(entry: ProfileEntry) -> float:
+    if entry.step is not None:
+        return float(entry.step)
+    if entry.kind == KIND_INT:
+        return 1.0
+    if (entry.maximum or 0) <= 10:
+        return 0.1
+    return 1.0
+
+
 def entries_for_section(section: str) -> tuple[ProfileEntry, ...]:
     return tuple(entry for entry in ALL_ENTRIES if entry.section == section)
 
@@ -815,6 +994,16 @@ def is_valid_schedule_hour(value: str) -> bool:
     return hours > 0
 
 
+def is_valid_timezone(value: str) -> bool:
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    try:
+        ZoneInfo(str(value).strip())
+    except (ZoneInfoNotFoundError, ValueError, KeyError, OSError):
+        return False
+    return True
+
+
 def parse_value(entry: ProfileEntry, raw: Any) -> tuple[bool, Any, str]:
     if entry.kind == KIND_BOOL:
         parsed = parse_bool_value(raw)
@@ -850,6 +1039,8 @@ def parse_value(entry: ProfileEntry, raw: Any) -> tuple[bool, Any, str]:
             return False, entry.default, f"{entry.label}: expected text"
         if entry.key == SCHEDULE_HOUR_KEY and not is_valid_schedule_hour(text):
             return False, entry.default, f"{entry.label}: use a positive number or */N"
+        if entry.key == TIMEZONE_KEY and not is_valid_timezone(text):
+            return False, entry.default, "Time zone: unknown name"
         return True, text, ""
     if entry.kind == KIND_LIST:
         parsed = parse_list_value(raw, entry.choices)

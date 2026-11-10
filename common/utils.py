@@ -452,6 +452,9 @@ def calculate_dynamic_levels(
     target_adx_threshold: float = 35.0,
     stop_use_structure_levels: bool = True,
     target_use_structure_levels: bool = True,
+    stop_mode: str = "atr",
+    stop_percent: float = 2.0,
+    target_percent: float = 4.0,
 ) -> dict[str, float]:
     last_close = data["close"].iloc[-1]
 
@@ -532,6 +535,14 @@ def calculate_dynamic_levels(
 
     trailing_stop_distance = atr * 0.8
     breakeven_distance = abs(entry - stop_loss) * 0.5
+
+    if stop_mode == "percent":
+        if signal_type == SignalType.BUY:
+            stop_loss = entry * (1 - stop_percent / 100)
+            take_profit = entry * (1 + target_percent / 100)
+        else:
+            stop_loss = entry * (1 + stop_percent / 100)
+            take_profit = entry * (1 - target_percent / 100)
 
     return {
         "primary_entry": entry,
