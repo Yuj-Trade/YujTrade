@@ -907,6 +907,7 @@ class TelegramBotHandler:
         from zoneinfo import ZoneInfo
 
         from app.daily_digest import build_digest_text, count_outcomes
+        from app.profile_i18n import profile_language
         from common.quiet_hours import automatic_signals_allowed
 
         config = config_manager.config if hasattr(config_manager, "config") else config_manager
@@ -936,7 +937,9 @@ class TelegramBotHandler:
                 open_positions = len(await ledger.load_open_positions())
             except Exception as exc:
                 logger.debug(f"Digest ledger load failed: {exc}")
-        text = build_digest_text(open_positions, counts)
+        text = build_digest_text(
+            open_positions, counts, profile_language(config_manager)
+        )
         if await self._send_message_with_retry(self.admin_chat_id, text):
             self._digest_sent_for = today
 

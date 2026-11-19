@@ -1,12 +1,9 @@
 from collections.abc import Iterable
 from typing import Any
 
-OUTCOME_KEYS = ("target", "stop", "expired")
+from app.profile_i18n import t
 
-DIGEST_TEXT = (
-    "Daily digest. Open positions: {open_positions}. "
-    "Last 24 hours: targets {targets}, stops {stops}, expired {expired}."
-)
+OUTCOME_KEYS = ("target", "stop", "expired")
 
 
 def count_outcomes(records: Iterable[Any]) -> dict[str, int]:
@@ -18,8 +15,12 @@ def count_outcomes(records: Iterable[Any]) -> dict[str, int]:
     return counts
 
 
-def build_digest_text(open_positions: int, counts: dict[str, int]) -> str:
-    return DIGEST_TEXT.format(
+def build_digest_text(
+    open_positions: int, counts: dict[str, int], lang: str = "en"
+) -> str:
+    return t(
+        lang,
+        "digest_text",
         open_positions=int(open_positions),
         targets=int(counts.get("target", 0)),
         stops=int(counts.get("stop", 0)),
