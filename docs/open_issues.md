@@ -72,6 +72,8 @@ in the open lists.
 - [x] Phase 1 (architecture & I/O): `PaperLedger` migrated to `aiosqlite`
   with the append-only and unique-`signal_id` contract preserved; run-scoped
   external-data memoization collapses one upstream call per datum per cycle.
+  Update 2026-12-09 (G8): `PaperLedger`/`SchedulerStore` use WAL, a 30 s busy
+  timeout and once-per-instance schema setup.
 - [x] Phase 2 (signal quality & observability): `signal_history.json` is
   TTL-bounded and rotates, `AdaptiveThresholdManager` state survives a
   restart, replayed cycles are idempotent, and every lifecycle transition
@@ -133,7 +135,9 @@ in the open lists.
    `PaperLedger` hold a blocking connection). Measure loop impact first,
    then migrate behind the same discipline as the asset-reference store.
    (Warehouse + SchedulerStore + `PaperLedger` are migrated â€” see
-   IMPROVEMENT_REPORT.md Phase 1.)
+   IMPROVEMENT_REPORT.md Phase 1.) Update 2026-12-09 (G8): `PaperLedger` and
+   `SchedulerStore` additionally use WAL, a 30 s busy timeout and
+   once-per-instance schema setup; per-call connections remain (G-23).
 8. Feature store for training reuse. The Phase 3 prediction trace records
    what the model saw at prediction time; a store that training can consume
    needs its own OpenSpec proposal (`add-feature-store`) before it is built.
@@ -262,8 +266,12 @@ Evidence: `docs/remediation/app-log-2026-10-22.md`. Baseline tag
   unverified.
 - [ ] `get_latest_news` and `get_bitcoin_price_index` in
   `data/sources/coindesk_fetcher.py` are unreferenced by runtime code.
-- [ ] `PaperLedger` and `SchedulerStore` still open a connection per call and do
-  not use WAL. Same class of risk as E04, not yet fixed.
+- [x] `PaperLedger` and `SchedulerStore` — **resolved 2026-12-09 (G8)**:
+  both now connect with a 30 s timeout, set `journal_mode=WAL` and
+  `busy_timeout=30000`, and run their schema DDL once per instance behind a
+  lock (`tests/unit/trading/test_paper_ledger_connection.py`). They still
+  open a connection per call (G-23, accepted limitation), but the DDL is no
+  longer repeated on every connection.
 
 ## Post-run verification 2026-10-23 - resolved
 
@@ -486,7 +494,9 @@ until the remediation run closes it or states why it stays open.
 - [x] G-22 (fixed in R12) `scripts/seed_exchange_env_names.py` is outside the playbook.
   Remediated in R12.
 - [ ] G-23 every ledger method opens a new connection. Accepted limitation, no
-  change planned.
+  change planned. (2026-12-09, G8: `PaperLedger` and `SchedulerStore` no
+  longer repeat their schema DDL per connection, and both use WAL with a
+  30 s busy timeout; the per-call connection itself is unchanged.)
 - [ ] G-24 halt does not cancel open orders. By design; documented in R13.
 - [ ] G-25 LBank never reaches live because the permission rule is undefined.
   By design; documented in R13.

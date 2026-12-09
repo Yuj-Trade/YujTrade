@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import Iterable
 from datetime import UTC, datetime
@@ -146,19 +147,30 @@ class PaperLedger:
     def __init__(self, path: str | Path = "runs/paper_ledger.db") -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._schema_ready = False
+        self._schema_lock = asyncio.Lock()
 
     async def _connect(self) -> aiosqlite.Connection:
-        connection = await aiosqlite.connect(self.path)
-        await connection.executescript(_SCHEMA)
-        try:
-            await connection.execute(_POSITIONS_UPDATED_AT)
-        except aiosqlite.OperationalError as exc:
-            if "duplicate column name" not in str(exc).lower():
-                raise
-        await self._ensure_entry_quote_volume(connection)
-        await self._ensure_hmm_state(connection)
-        await connection.commit()
+        connection = await aiosqlite.connect(self.path, timeout=30.0)
+        await connection.execute("PRAGMA journal_mode=WAL")
+        await connection.execute("PRAGMA busy_timeout=30000")
+        await self._ensure_schema(connection)
         return connection
+
+    async def _ensure_schema(self, connection: aiosqlite.Connection) -> None:
+        async with self._schema_lock:
+            if self._schema_ready:
+                return
+            await connection.executescript(_SCHEMA)
+            try:
+                await connection.execute(_POSITIONS_UPDATED_AT)
+            except aiosqlite.OperationalError as exc:
+                if "duplicate column name" not in str(exc).lower():
+                    raise
+            await self._ensure_entry_quote_volume(connection)
+            await self._ensure_hmm_state(connection)
+            await connection.commit()
+            self._schema_ready = True
 
     async def _ensure_entry_quote_volume(self, connection: aiosqlite.Connection) -> None:
         cursor = await connection.execute("PRAGMA table_info(signal_resolutions)")

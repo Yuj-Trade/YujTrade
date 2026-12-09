@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
 
 import aiosqlite
-import pytest
 
 from trading.ledger import PaperLedger
 from utils.scheduler_store import SchedulerStore
@@ -40,7 +39,6 @@ class _CreateCounter:
         monkeypatch.setattr(aiosqlite.Connection, "executescript", counting_executescript)
 
 
-@pytest.mark.xfail(strict=True, reason="G1: PaperLedger does not use WAL or a busy timeout")
 async def test_paper_ledger_uses_wal_and_busy_timeout(tmp_path):
     ledger = PaperLedger(tmp_path / "ledger.db")
     await ledger.initialize()
@@ -49,7 +47,6 @@ async def test_paper_ledger_uses_wal_and_busy_timeout(tmp_path):
     assert busy_timeout == 30000
 
 
-@pytest.mark.xfail(strict=True, reason="G1: PaperLedger reruns its schema on every connection")
 async def test_paper_ledger_schema_runs_once(tmp_path, monkeypatch):
     ledger = PaperLedger(tmp_path / "ledger.db")
     counter = _CreateCounter(monkeypatch)
@@ -59,7 +56,6 @@ async def test_paper_ledger_schema_runs_once(tmp_path, monkeypatch):
     assert counter.count == 1
 
 
-@pytest.mark.xfail(strict=True, reason="G1: SchedulerStore does not use WAL or a busy timeout")
 async def test_scheduler_store_uses_wal_and_busy_timeout(tmp_path):
     store = SchedulerStore(tmp_path / "scheduler.db")
     now = datetime.now(UTC)
@@ -69,7 +65,6 @@ async def test_scheduler_store_uses_wal_and_busy_timeout(tmp_path):
     assert busy_timeout == 30000
 
 
-@pytest.mark.xfail(strict=True, reason="G1: SchedulerStore reruns its schema on every connection")
 async def test_scheduler_store_schema_runs_once(tmp_path, monkeypatch):
     store = SchedulerStore(tmp_path / "scheduler.db")
     counter = _CreateCounter(monkeypatch)

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,11 +20,27 @@ class SchedulerStore:
     def __init__(self, path: str | Path = "runs/scheduler.db") -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._schema_ready = False
+        self._schema_lock = asyncio.Lock()
 
     async def _connect(self) -> aiosqlite.Connection:
-        connection = await aiosqlite.connect(self.path)
-        await connection.execute(_SCHEMA)
+        connection = await aiosqlite.connect(self.path, timeout=30.0)
+        await connection.execute("PRAGMA journal_mode=WAL")
+        await connection.execute("PRAGMA busy_timeout=30000")
+        await self._ensure_schema(connection)
         return connection
+
+    async def _ensure_schema(self, connection: aiosqlite.Connection) -> None:
+        async with self._schema_lock:
+            if self._schema_ready:
+                return
+            await connection.execute(_SCHEMA)
+            await connection.commit()
+            self._schema_ready = True
+
+    async def initialize(self) -> None:
+        connection = await self._connect()
+        await connection.close()
 
     async def last_run(self, job_name: str) -> datetime | None:
         connection = await self._connect()
