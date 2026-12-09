@@ -588,7 +588,12 @@ Open, blocked by an operator decision or official documentation:
 - [ ] I-05 LBank permission rule is undefined.
 - [ ] I-06 Ourbit endpoints are undocumented.
 - [ ] I-07 sandbox expectations and the probe need the operator machine.
-- [ ] L-05 sizing reference price (entry vs last close) is an open decision.
+- [x] L-05 sizing reference price (entry vs last close) — **resolved
+  2026-12-09, decision D-a in ADR-0015**. Valuation (equity and exposure)
+  uses the last closed candle of the signal symbol and the marks of open
+  positions; the order price, stop and target still come from the signal
+  entry. Both the paper and exchange paths size through the one
+  `TradingService.size_signal`.
 - [ ] L-06 sending an older signal through `/exchange_execute` is an open decision.
 
 ## Security audit 2026-11-02

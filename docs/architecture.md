@@ -362,7 +362,17 @@ services/trading_service.py
          shadow: log portfolio_risk_shadow, keep the base order
          enforce: the diversified order feeds the existing caps
 
-  size_signal_for(signal, portfolio, risk_manager, portfolio_risk=None)
+  TradingService.size_signal(signal)                           (async, the one sizing path)
+    -> if portfolio_risk_mode != off: ensure_portfolio_risk_view()
+    -> sizing_prices(signal): last closed candle of the signal symbol, then
+       the mark of every open position on another symbol; any missing mark
+       -> (0.0, "no_mark_price")
+    -> size_signal_for(signal, portfolio, risk_manager, prices,
+                       portfolio_risk=None, meta_label=None,
+                       regime_multiplier=1.0, event_veto=None)
+       equity/exposure come from prices; volatility comes from
+       signal.market_context["volatility"] as current_vol_pct; win rate and
+       payoff come from _kelly_inputs
     -> risk_manager.evaluate(...)                              (unchanged)
     -> mode off or portfolio_risk is None: today's result
     -> enforce with no built view: (0.0, "portfolio:corr_unavailable")
@@ -399,11 +409,12 @@ app/telegram_bot.py:/paper
        1. mode whitelist                 unsupported_mode
        2. paper_execution_enabled        paper_execution_disabled
        3. PaperLedger.has_order          duplicate_signal
-       4. last closed candle             no_mark_price
-       5. PortfolioManager.equity        no_mark_price when a mark is missing
-       6. PaperTradingEngine.submit_signal  risk_rejected
-       7. PaperTradingEngine.fill_order  unfilled
-       8. PaperLedger.append_order + append_position_opened
+       4. TradingService.size_signal     no_mark_price / risk_rejected (+ detail)
+          (the same async sizing path as /exchange_execute: last closed
+          candle valuation, marks for open positions, volatility sizing)
+       5. PaperTradingEngine.submit_sized(signal, amount)
+       6. PaperTradingEngine.fill_order  unfilled
+       7. PaperLedger.append_order + append_position_opened
   -> main.py:_paper_resolution_loop (paper_execution_enabled, interval = outcome_watch_interval_minutes)
        -> TradingService.resolve_open_paper_positions(now)
             -> fetch_ohlcv_range / domain.outcome / PaperTradingEngine
