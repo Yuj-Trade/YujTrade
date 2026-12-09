@@ -168,20 +168,19 @@ class PortfolioRiskDerived:
     index: dict[str, int]
 
 
+_CACHE_LIMIT = 4
+
+
 class PortfolioRiskService:
     def __init__(self, config_manager: Any, provider: Any):
         self.symbols = [str(symbol) for symbol in (config_manager.get("symbols") or [])]
         self.provider = provider
-        self._key: str | None = None
-        self._view: PortfolioRiskView | None = None
-        self._derived: PortfolioRiskDerived | None = None
+        self._cache: dict[str, tuple[PortfolioRiskView, PortfolioRiskDerived]] = {}
         self.config = build_portfolio_risk_config(config_manager)
 
     def set_config(self, config: PortfolioRiskConfig) -> None:
         self.config = config
-        self._key = None
-        self._view = None
-        self._derived = None
+        self._cache.clear()
 
     def execution_key(self) -> str:
         return "exec-" + datetime.now(UTC).date().isoformat()
@@ -191,9 +190,17 @@ class PortfolioRiskService:
     ) -> tuple[PortfolioRiskView, PortfolioRiskDerived] | None:
         if cycle_key is None:
             return None
-        if self._key != cycle_key or self._view is None or self._derived is None:
-            return None
-        return self._view, self._derived
+        return self._cache.get(cycle_key)
+
+    def _store(
+        self, cycle_key: str, view: PortfolioRiskView, derived: PortfolioRiskDerived
+    ) -> None:
+        if cycle_key in self._cache:
+            del self._cache[cycle_key]
+        self._cache[cycle_key] = (view, derived)
+        while len(self._cache) > _CACHE_LIMIT:
+            oldest = next(iter(self._cache))
+            del self._cache[oldest]
 
     async def resolve(
         self, cycle_key: str | None
@@ -206,10 +213,7 @@ class PortfolioRiskService:
         view = await self._build(cycle_key)
         if view is None:
             return None
-        self._view = view
-        self._derived = self._derive(view)
-        self._key = cycle_key
-        return self._view, self._derived
+        return self._cache.get(cycle_key)
 
     async def view(self, cycle_key: str | None) -> PortfolioRiskView | None:
         resolved = await self.resolve(cycle_key)
@@ -241,15 +245,14 @@ class PortfolioRiskService:
             logger.warning(f"portfolio_view_unavailable: {exc}")
             self._invalidate(cycle_key)
             return None
-        self._view = view
-        self._derived = derived
-        self._key = cycle_key
+        self._store(cycle_key, view, derived)
         return view
 
     def _invalidate(self, cycle_key: str | None) -> None:
-        self._key = cycle_key
-        self._view = None
-        self._derived = None
+        if cycle_key is None:
+            self._cache.clear()
+            return
+        self._cache.pop(cycle_key, None)
 
     def _derive(self, view: PortfolioRiskView) -> PortfolioRiskDerived:
         corr = correlation(view.covariance)

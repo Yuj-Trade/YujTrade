@@ -71,9 +71,7 @@ def _service(mode="enforce"):
         correlation_penalty_weight=0.5,
         risk_budget_bonus_weight=0.1,
     )
-    risk._key = None
-    risk._view = None
-    risk._derived = None
+    risk._cache = {}
     service.portfolio_risk = risk
     service.meta_label_service = None
     service.regime_model = None

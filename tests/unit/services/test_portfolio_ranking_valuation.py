@@ -83,9 +83,7 @@ def _service(monkeypatch, mark_close=150.0):
         correlation_penalty_weight=0.5,
         risk_budget_bonus_weight=0.1,
     )
-    risk_service._key = None
-    risk_service._view = None
-    risk_service._derived = None
+    risk_service._cache = {}
     service.portfolio_risk = risk_service
     service.config_manager = SimpleNamespace(get=lambda key, default=None: default)
     frame = _frame(mark_close) if mark_close is not None else pd.DataFrame()

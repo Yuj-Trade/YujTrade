@@ -806,8 +806,10 @@ The refusal reasons are `portfolio:halt`, `portfolio:cluster`, `portfolio:vol`,
 ### 19.5 Known limitations
 
 - The view is built once per analysis cycle (keyed by run id) and once per UTC
-  day for `/paper` (keyed by `exec-<date>`); a first enforce-mode order right
-  after a restart builds it before sizing.
+  day for `/paper` and `/exchange_execute` (keyed by `exec-<date>`); the cache
+  keeps up to four cycle keys and evicts the oldest beyond that, so a cycle
+  view and the execution view coexist. A first enforce-mode order right after
+  a restart builds it before sizing.
 - A symbol outside `symbols.txt` is refused with `portfolio:corr_unavailable`
   even though `RiskManager` could size it, because the covariance is estimated
   on the configured universe.
