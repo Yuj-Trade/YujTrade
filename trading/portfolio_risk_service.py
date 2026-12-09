@@ -103,25 +103,19 @@ def build_portfolio_risk_config(config_manager: Any) -> PortfolioRiskConfig:
         0.95,
     )
     cluster_cap = _bounded(
-        config_manager.get(
-            "max_cluster_exposure_pct", defaults["max_cluster_exposure_pct"]
-        ),
+        config_manager.get("max_cluster_exposure_pct", defaults["max_cluster_exposure_pct"]),
         "max_cluster_exposure_pct",
         1.0,
         100.0,
     )
     vol = _bounded(
-        config_manager.get(
-            "max_daily_portfolio_vol_pct", defaults["max_daily_portfolio_vol_pct"]
-        ),
+        config_manager.get("max_daily_portfolio_vol_pct", defaults["max_daily_portfolio_vol_pct"]),
         "max_daily_portfolio_vol_pct",
         0.1,
         10.0,
     )
     cvar_cap = _bounded(
-        config_manager.get(
-            "max_portfolio_cvar95_pct", defaults["max_portfolio_cvar95_pct"]
-        ),
+        config_manager.get("max_portfolio_cvar95_pct", defaults["max_portfolio_cvar95_pct"]),
         "max_portfolio_cvar95_pct",
         0.1,
         20.0,
@@ -133,17 +127,13 @@ def build_portfolio_risk_config(config_manager: Any) -> PortfolioRiskConfig:
         10.0,
     )
     penalty = _bounded(
-        config_manager.get(
-            "correlation_penalty_weight", defaults["correlation_penalty_weight"]
-        ),
+        config_manager.get("correlation_penalty_weight", defaults["correlation_penalty_weight"]),
         "correlation_penalty_weight",
         0.0,
         1.0,
     )
     bonus = _bounded(
-        config_manager.get(
-            "risk_budget_bonus_weight", defaults["risk_budget_bonus_weight"]
-        ),
+        config_manager.get("risk_budget_bonus_weight", defaults["risk_budget_bonus_weight"]),
         "risk_budget_bonus_weight",
         0.0,
         0.5,
@@ -270,9 +260,14 @@ class PortfolioRiskService:
         return PortfolioRiskDerived(corr=corr, labels=labels, order=order, hrp=hrp, index=index)
 
     def book_weights(
-        self, portfolio: Any, view: PortfolioRiskView, equity: float
+        self,
+        portfolio: Any,
+        view: PortfolioRiskView,
+        equity: float,
+        prices: dict[str, float] | None = None,
     ) -> dict[str, float]:
-        prices = dict(zip(view.symbols, view.last_close))
+        if prices is None:
+            prices = dict(zip(view.symbols, view.last_close, strict=True))
         return portfolio.signed_weights(prices, equity)
 
     def budget_factors(
@@ -283,9 +278,7 @@ class PortfolioRiskService:
         for symbol, position in derived.index.items():
             share = abs(book_weights.get(symbol, 0.0)) / total if total > 0 else 0.0
             target = derived.hrp[position]
-            factors[symbol] = budget_factor(
-                target, share, self.config.risk_budget_bonus_weight
-            )
+            factors[symbol] = budget_factor(target, share, self.config.risk_budget_bonus_weight)
         return factors
 
     def _vectors(

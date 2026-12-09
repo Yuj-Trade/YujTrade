@@ -1253,9 +1253,19 @@ class TradingService(ModelDataProvider):
         if resolved is None:
             return ranked_signals
         view, derived = resolved
-        prices = dict(zip(view.symbols, view.last_close))
+        prices = dict(zip(view.symbols, view.last_close, strict=True))
+        for position in self.portfolio.positions.values():
+            if position.symbol in prices:
+                continue
+            mark = await self._mark_price(position.symbol, position.timeframe)
+            if mark is None:
+                logger.warning(
+                    f"portfolio_view_unavailable: no mark price for open position {position.symbol}"
+                )
+                return ranked_signals
+            prices[position.symbol] = mark
         equity = float(self.portfolio.equity(prices))
-        book_weights = service.book_weights(self.portfolio, view, equity)
+        book_weights = service.book_weights(self.portfolio, view, equity, prices)
         budget_factors = service.budget_factors(book_weights, derived)
         diversified = SignalRanking.select_diversified(
             ranked_signals,
