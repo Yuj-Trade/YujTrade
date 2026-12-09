@@ -136,6 +136,11 @@ and feed the legacy report profile.
 Runtime overrides live in `config.json` (untracked, created at runtime).
 Indicator weights live in `indicator_weights.json` (tracked).
 
+Version numbering: `app_version` (currently `6.0.5`) is the version of the
+code in `ConfigManager.DEFAULT_CONFIG`. Git tags are release labels for
+published states (for example `v4.0.7` and `v4.1.0`); the two numbers move
+independently, so a tag does not have to equal `app_version`.
+
 ## Signal outcome notifications
 
 The bot can tell the administrator that a signal reached its take-profit,

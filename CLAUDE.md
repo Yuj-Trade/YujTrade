@@ -4,7 +4,7 @@ Guidance for AI assistants working in this repository.
 
 ## Project Overview
 
-YujTrade — an asynchronous Python crypto trading-signal bot. Fetches market data from multiple sources, computes technical indicators, runs LSTM + XGBoost models per symbol/timeframe, and delivers ranked trading signals to an admin via a Telegram bot. App version is tracked in `ConfigManager.DEFAULT_CONFIG["app_version"]`.
+YujTrade — an asynchronous Python crypto trading-signal bot. Fetches market data from multiple sources, computes technical indicators, runs LSTM + XGBoost models per symbol/timeframe, and delivers ranked trading signals to an admin via a Telegram bot. App version is tracked in `ConfigManager.DEFAULT_CONFIG["app_version"]` (currently `6.0.5`); git tags are release labels (for example `v4.0.7`, `v4.1.0`) and move independently of `app_version`.
 
 ## Commands
 
