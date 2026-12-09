@@ -13,6 +13,8 @@ from tensorflow.keras.optimizers import Adam  # type: ignore
 
 from common.exceptions import ModelError, ObjectClosedError
 from config.logger import logger
+from config.settings import ConfigManager
+from data.warehouse import IndicatorHistoryWarehouse
 from features.feature_engineering import FeatureEngineer
 from modeling.scaler_io import dump_scaler
 from modeling.scaler_io import load_scaler as read_scaler_payload
@@ -33,14 +35,27 @@ except (RuntimeError, ValueError) as e:
 
 
 class BaseModel:
-    def __init__(self, symbol: str, timeframe: str, model_path: str):
+    def __init__(
+        self,
+        symbol: str,
+        timeframe: str,
+        model_path: str,
+        config_manager: Any = None,
+        history_provider: Any = None,
+    ):
         self.model: Any = None
         self.is_trained = False
         self.symbol = symbol
         self.timeframe = timeframe
         self.model_path = Path(model_path)
         self.model_path.mkdir(parents=True, exist_ok=True)
-        self.feature_engineer = FeatureEngineer()
+        self.config_manager = config_manager if config_manager is not None else ConfigManager()
+        if history_provider is None:
+            history_path = self.config_manager.get(
+                "indicator_history_path", "runs/indicator_history.db"
+            )
+            history_provider = IndicatorHistoryWarehouse(history_path)
+        self.feature_engineer = FeatureEngineer(self.config_manager, history_provider)
         self.last_training_date = None
         self._is_closed = False
         self.logger = logger
@@ -154,8 +169,16 @@ class LSTMModel(BaseModel):
         model_path: str = "models/lstm",
         units=64,
         lr=0.001,
+        config_manager: Any = None,
+        history_provider: Any = None,
     ):
-        super().__init__(symbol, timeframe, model_path)
+        super().__init__(
+            symbol,
+            timeframe,
+            model_path,
+            config_manager=config_manager,
+            history_provider=history_provider,
+        )
 
         sequence_length_map = {"1h": 60, "4h": 48, "1d": 30, "1w": 24, "1M": 12}
         self.sequence_length = sequence_length_map.get(timeframe, 30)
@@ -443,8 +466,22 @@ class LSTMModel(BaseModel):
 
 
 class XGBoostModel(BaseModel):
-    def __init__(self, symbol: str, timeframe: str, model_path: str = "models/xgboost", **params):
-        super().__init__(symbol, timeframe, model_path)
+    def __init__(
+        self,
+        symbol: str,
+        timeframe: str,
+        model_path: str = "models/xgboost",
+        config_manager: Any = None,
+        history_provider: Any = None,
+        **params,
+    ):
+        super().__init__(
+            symbol,
+            timeframe,
+            model_path,
+            config_manager=config_manager,
+            history_provider=history_provider,
+        )
         default_params = {
             "objective": "reg:squarederror",
             "eval_metric": "rmse",

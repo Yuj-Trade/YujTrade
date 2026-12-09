@@ -329,9 +329,15 @@ Evidence: `docs/remediation/app-log-2026-10-22.md`. Baseline tag
   probing while `days` succeeded. The 1h path works through the same endpoint
   family but the account tier may cap hourly history. Watch for 429 on
   `historical/hours` in the next run.
-- [ ] `modeling/models.py` constructs `FeatureEngineer()` without a history
-  provider, so decorrelation is always disabled on the ML path. Not a bug, but
-  the ML features never get correlation weighting.
+- [x] `modeling/models.py` constructed `FeatureEngineer()` without a history
+  provider. **Resolved 2026-12-09**: `BaseModel` now accepts optional
+  `config_manager`/`history_provider` and defaults to an
+  `IndicatorHistoryWarehouse` at `indicator_history_path` (same wiring as
+  `SignalGenerator`); `ModelManager` forwards its config manager.
+  Covered by `tests/unit/modeling/test_models_history_provider.py`. Note:
+  the ML feature path still consumes raw indicator columns via
+  `create_features`; decorrelation weights remain a scoring-path concept,
+  now with history available on both sides.
 
 ## app.log remediation 2026-10-24 - resolved
 

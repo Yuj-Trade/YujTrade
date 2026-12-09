@@ -81,7 +81,9 @@ class ModelManager:
         model_path: str = "models",
         redis_client: redis.Redis | None = None,
         auto_train_on_predict: bool = False,
+        config_manager: Any = None,
     ):
+        self.config_manager = config_manager
         self.model_path = Path(model_path)
         self.model_path.mkdir(parents=True, exist_ok=True)
         self.redis_client = redis_client
@@ -158,7 +160,12 @@ class ModelManager:
 
         try:
             model = await self._run_in_executor(
-                lambda: model_class(symbol=symbol, timeframe=timeframe, model_path=model_path_str),
+                lambda: model_class(
+                    symbol=symbol,
+                    timeframe=timeframe,
+                    model_path=model_path_str,
+                    config_manager=self.config_manager,
+                ),
                 executor_type="prediction",
             )
 

@@ -394,6 +394,7 @@ class TradingService(ModelDataProvider):
             redis_client=self._redis_client,
             model_path=self.config_manager.get("model_path", "models"),
             auto_train_on_predict=self.config_manager.get("model_auto_train_on_predict", False),
+            config_manager=self.config_manager,
         )
 
         self.learner = ModelLearner(
