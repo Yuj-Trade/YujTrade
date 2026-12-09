@@ -1,0 +1,123 @@
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pandas as pd
+import pytest
+
+import trading.portfolio_risk_service as risk_module
+from common.core import SignalType, TradingSignal
+from common.exceptions import PortfolioRiskUnavailable
+from domain.portfolio_risk import PortfolioRiskView
+from services.trading_service import TradingService
+from trading.portfolio import PortfolioManager
+from trading.portfolio_risk_service import PortfolioRiskService
+from trading.risk_manager import RiskManager, build_risk_config
+
+
+def _signal():
+    return TradingSignal(
+        symbol="BTC/USDT",
+        signal_type=SignalType.BUY,
+        entry_price=100.0,
+        exit_price=140.0,
+        stop_loss=80.0,
+        timestamp=datetime.now(UTC),
+        timeframe="1d",
+        confidence_score=90.0,
+        reasons=["test"],
+        risk_reward_ratio=2.0,
+        predicted_profit=30.0,
+        volume_analysis={"volume_ratio": 2.0},
+        market_context={"trend_strength": "STRONG"},
+        dynamic_levels={},
+    )
+
+
+def _frame():
+    start = datetime.now(UTC) - timedelta(days=2)
+    return pd.DataFrame(
+        [
+            {
+                "open": 100.0,
+                "high": 105.0,
+                "low": 95.0,
+                "close": 100.0,
+                "volume": 1e9,
+            }
+        ],
+        index=[start],
+    )
+
+
+def _service(mode="enforce"):
+    service = TradingService.__new__(TradingService)
+    service.portfolio = PortfolioManager(1_000_000.0)
+    from config.settings import ConfigManager
+
+    service.risk_manager = RiskManager(build_risk_config(ConfigManager()))
+    risk = PortfolioRiskService.__new__(PortfolioRiskService)
+    risk.symbols = ["BTC/USDT", "ETH/USDT"]
+    risk.provider = object()
+    risk.config = SimpleNamespace(
+        mode=mode,
+        corr_lookback_days=180,
+        min_overlap_days=60,
+        cluster_corr_threshold=0.7,
+        max_cluster_exposure_pct=25.0,
+        max_daily_portfolio_vol_pct=2.5,
+        max_portfolio_cvar95_pct=4.0,
+        min_effective_bets=2.0,
+        min_portfolio_scale=0.25,
+        risk_budget_bonus_weight=0.1,
+    )
+    risk._key = None
+    risk._view = None
+    risk._derived = None
+    service.portfolio_risk = risk
+    service.meta_label_service = None
+    service.regime_model = None
+    service.event_veto = None
+    service.config_manager = SimpleNamespace(get=lambda key, default=None: default)
+    service.market_data_provider = SimpleNamespace(
+        fetch_ohlcv_data=AsyncMock(return_value=_frame())
+    )
+    return service
+
+
+def _view():
+    return PortfolioRiskView(
+        symbols=("BTC/USDT", "ETH/USDT"),
+        last_close=(100.0, 150.0),
+        returns=tuple(tuple(0.001 * (row + 1) for row in range(10)) for _ in range(2)),
+        covariance=((0.0004, 0.0001), (0.0001, 0.0009)),
+    )
+
+
+@pytest.mark.xfail(strict=True, reason="G1: enforce sizing does not build the portfolio view")
+async def test_enforce_size_signal_builds_view_when_missing(monkeypatch):
+    builds = 0
+
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        nonlocal builds
+        builds += 1
+        return _view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    service = _service()
+    amount, reason = await service.size_signal(_signal())
+    assert builds == 1
+    assert reason == "ok"
+    assert amount > 0
+
+
+@pytest.mark.xfail(strict=True, reason="G1: enforce sizing does not report an unavailable view")
+async def test_enforce_size_signal_reports_unavailable_view(monkeypatch):
+    async def failing_build(provider, symbols, lookback, min_overlap):
+        raise PortfolioRiskUnavailable("no view")
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", failing_build)
+    service = _service()
+    amount, reason = await service.size_signal(_signal())
+    assert amount == 0.0
+    assert reason == "portfolio:corr_unavailable"
