@@ -17,15 +17,15 @@ def _load(name, relative):
     return module
 
 
-def test_the_v2_baseline_reproduces_byte_identical():
+def test_the_v2_baseline_reproduces_byte_identical(tmp_path):
     assert BASELINE.exists()
     before_bytes = BASELINE.read_bytes()
 
     recorder = _load("record_backtest_v2", "scripts/record_backtest.py")
-    report = recorder.record_cost_v2_baseline()
+    generated = tmp_path / "backtest_cost_v2_baseline.json"
+    report = recorder.record_cost_v2_baseline(output_path=generated)
 
-    after_bytes = BASELINE.read_bytes()
-    assert after_bytes == before_bytes
+    assert generated.read_bytes() == before_bytes
     assert report["cost_model_version"] == "cost-model-v2"
     assert report["trades_count"] >= 5
     assert report["signals_evaluated"] > 0
@@ -49,13 +49,14 @@ def test_the_v2_baseline_records_the_profile():
     assert "skipped_unfilled" in payload
 
 
-def test_the_legacy_recorder_output_is_unchanged():
+def test_the_legacy_recorder_output_is_unchanged(tmp_path):
     legacy_path = ROOT / "tests/golden/backtest_baseline.json"
     before = legacy_path.read_bytes()
 
     recorder = _load("record_backtest_legacy", "scripts/record_backtest.py")
-    recorder.record_backtest_baseline()
+    generated = tmp_path / "backtest_baseline.json"
+    recorder.record_backtest_baseline(generated)
 
-    assert legacy_path.read_bytes() == before
+    assert generated.read_bytes() == before
     payload = json.loads(before.decode("utf-8"))
     assert "cost_model_version" not in payload

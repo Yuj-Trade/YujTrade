@@ -53,7 +53,7 @@ class FakeModelManager:
         pass
 
 
-async def record_signals_baseline():
+async def record_signals_baseline(output_path=None):
     """Record golden signals baseline from fixtures"""
 
     # Load fixtures
@@ -109,7 +109,10 @@ async def record_signals_baseline():
                 print(f"  Error at index {i}: {e}")
 
     # Write baseline
-    output_path = Path("tests/golden/signals_baseline.json")
+    if output_path is None:
+        output_path = Path("tests/golden/signals_baseline.json")
+    else:
+        output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with open(output_path, "w", encoding="utf-8", newline="\n") as f:

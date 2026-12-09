@@ -131,18 +131,18 @@ def _write(path: Path, report: dict) -> None:
         handle.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
 
 
-def record_backtest_baseline() -> dict:
+def record_backtest_baseline(output_path=None) -> dict:
     report = _build_report(SimulatorConfig(), cost_model_version=None)
-    _write(LEGACY_PATH, report)
+    _write(Path(output_path) if output_path is not None else LEGACY_PATH, report)
     return report
 
 
-def record_cost_v2_baseline(config_manager: ConfigManager | None = None) -> dict:
+def record_cost_v2_baseline(config_manager: ConfigManager | None = None, output_path=None) -> dict:
     profile = default_cost_profile(config_manager)
     report = _build_report(
         SimulatorConfig(cost_profile=profile), cost_model_version=profile.version
     )
-    _write(COST_V2_PATH, report)
+    _write(Path(output_path) if output_path is not None else COST_V2_PATH, report)
     return report
 
 
