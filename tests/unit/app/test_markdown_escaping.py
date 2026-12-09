@@ -179,7 +179,7 @@ def test_the_paper_message_is_a_valid_markdown_v2_message():
     signal = MagicMock(name="Signal")
     signal.symbol = "BTC/USDT"
     signal.timeframe = "1h"
-    trading_service.run_quick_analysis = AsyncMock(return_value=[signal])
+    trading_service.run_paper_candidates = AsyncMock(return_value=[signal])
     trading_service.execute_signal = AsyncMock(return_value={"ok": True})
     handler = _handler(trading_service)
     update, context = _update()

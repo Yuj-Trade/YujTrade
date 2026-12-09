@@ -156,9 +156,13 @@ direction `domain` <- `application` <- infrastructure/application packages;
    With `portfolio_risk_mode` other than `off`, a risk view is built once per
    cycle and `select_diversified` re-orders the candidates before those caps;
    sizing then applies the portfolio checks after `risk_manager.evaluate`.
-   `SignalTracker` stays the lifecycle owner either way.
-6. `/signals` reports results. `/paper` is the explicit paper execution path;
-   execution remains dry-run by default and risk checks must remain in force.
+   `SignalTracker` stays the lifecycle owner either way. The whole selection
+   (rank → portfolio ranking → meta-label ranking → event veto → caps) is
+   `TradingService._select_candidates`, shared by full analysis and `/paper`.
+6. `/signals` reports results. `/paper` is the explicit paper execution path:
+   `run_paper_candidates` runs a quick analysis and feeds it through the same
+   `_select_candidates`, then executes every selected candidate.
+   Execution remains dry-run by default and risk checks must remain in force.
 7. Shutdown must stop Telegram polling, cancel background tasks, close the
    scheduler store, clean the trading service, close the market provider, and
    clean resources.

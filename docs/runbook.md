@@ -534,8 +534,12 @@ loosely.
 
 ## 14. Paper execution path (2026-10-29)
 
-`/paper` now executes end to end in paper mode. The path never reaches the
-exchange layer.
+`/paper` now executes end to end in paper mode. It first calls
+`TradingService.run_paper_candidates([timeframe])`, which runs the quick
+analysis and applies the same candidate selection as full analysis
+(ranking, portfolio ranking, meta-label ranking, event veto, per-timeframe
+and global caps), then executes every selected candidate. The path never
+reaches the exchange layer.
 
 - **Kill switch**: `paper_execution_enabled` (default `true`). Set it to
   `false` in `config.json` and restart to disable `/paper` and the paper

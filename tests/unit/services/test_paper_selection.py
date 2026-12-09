@@ -2,40 +2,64 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-
 from app.telegram_bot import TelegramBotHandler
 from common.core import SignalType, TradingSignal
+from config.logger import logger
+from services.trading_service import TradingService
+from strategy.signal_ranking import SignalRanking
 
 
-def _signal(symbol, confidence):
+def _signal(symbol, confidence, timeframe="1h"):
     return TradingSignal(
         symbol=symbol,
         signal_type=SignalType.BUY,
         entry_price=100.0,
-        exit_price=130.0,
-        stop_loss=90.0,
+        exit_price=140.0,
+        stop_loss=80.0,
         timestamp=datetime.now(UTC),
-        timeframe="1h",
+        timeframe=timeframe,
         confidence_score=confidence,
         reasons=["test"],
-        risk_reward_ratio=3.0,
-        predicted_profit=30.0,
+        risk_reward_ratio=2.0,
+        predicted_profit=40.0,
         volume_analysis={"volume_ratio": 2.0},
         market_context={"trend_strength": "STRONG"},
         dynamic_levels={},
     )
 
 
-def _handler(signals):
-    handler = TelegramBotHandler.__new__(TelegramBotHandler)
-    service = SimpleNamespace(
-        run_quick_analysis=AsyncMock(return_value=list(signals)),
-        execute_signal=AsyncMock(return_value={"ok": True}),
+def _service(signals, *, per_tf_cap=1, event_veto=None):
+    service = TradingService.__new__(TradingService)
+
+    def config_get(key, default=None):
+        if key == "max_signals_per_timeframe":
+            return per_tf_cap
+        return default
+
+    service.config_manager = SimpleNamespace(get=config_get)
+    service._cycle_log = logger
+    service._run_id = "paper-test"
+    service.portfolio_risk = None
+    service.meta_label_service = SimpleNamespace(mode="off")
+    service.event_veto = event_veto
+    service.run_quick_analysis = AsyncMock(return_value=list(signals))
+    service.execute_signal = AsyncMock(return_value={"ok": True})
+    return service
+
+
+def _enforce_veto(blocked):
+    return SimpleNamespace(
+        mode="enforce",
+        blocked_assets=AsyncMock(return_value=dict(blocked)),
+        remember=MagicMock(),
     )
+
+
+def _handler(service):
+    handler = TelegramBotHandler.__new__(TelegramBotHandler)
     handler.trading_service = service
     handler.config_manager = MagicMock()
-    return handler, service
+    return handler
 
 
 def _update():
@@ -50,34 +74,75 @@ def _executed_symbols(service):
     return [call.args[0].symbol for call in service.execute_signal.await_args_list]
 
 
-@pytest.mark.xfail(strict=True, reason="G1: /paper executes blocked symbols without event veto")
 async def test_paper_candidates_exclude_event_vetoed_symbols():
     signals = [_signal("BTC/USDT", 90.0), _signal("ETH/USDT", 80.0)]
-    handler, service = _handler(signals)
-    handler.trading_service.event_veto = SimpleNamespace(
-        mode="enforce",
-        blocked_assets=AsyncMock(return_value={"BTC": "hack"}),
-        remember=MagicMock(),
-    )
+    service = _service(signals, event_veto=_enforce_veto({"BTC": "hack"}))
+    handler = _handler(service)
     update, context = _update()
     with patch.object(TelegramBotHandler, "_is_admin", AsyncMock(return_value=True)):
         await handler.paper_command(update, context)
-    assert "BTC/USDT" not in _executed_symbols(service)
+    assert _executed_symbols(service) == ["ETH/USDT"]
 
 
-@pytest.mark.xfail(strict=True, reason="G1: /paper ignores the per-timeframe signal cap")
 async def test_paper_candidates_respect_per_timeframe_cap():
     signals = [
         _signal("BTC/USDT", 90.0),
         _signal("ETH/USDT", 80.0),
         _signal("SOL/USDT", 70.0),
     ]
-    handler, service = _handler(signals)
-    handler.config_manager.get = MagicMock(
-        side_effect=lambda key, default=None: 1 if key == "max_signals_per_timeframe" else default
-    )
+    service = _service(signals)
+    handler = _handler(service)
     update, context = _update()
     with patch.object(TelegramBotHandler, "_is_admin", AsyncMock(return_value=True)):
         await handler.paper_command(update, context)
-    executed = _executed_symbols(service)
-    assert len(executed) <= 1
+    assert _executed_symbols(service) == ["BTC/USDT"]
+
+
+async def test_select_candidates_order_matches_rank():
+    signals = [
+        _signal("SOL/USDT", 70.0, timeframe="4h"),
+        _signal("BTC/USDT", 90.0, timeframe="1h"),
+        _signal("ETH/USDT", 80.0, timeframe="1d"),
+    ]
+    service = _service(signals, per_tf_cap=5)
+    result = await service._select_candidates(list(signals))
+    expected = SignalRanking.rank_signals(list(signals))
+    assert [signal.symbol for signal in result] == [signal.symbol for signal in expected]
+
+
+async def test_select_candidates_matches_previous_selection_logic():
+    signals = [
+        _signal("BTC/USDT", 90.0),
+        _signal("ETH/USDT", 85.0),
+        _signal("SOL/USDT", 80.0),
+        _signal("ADA/USDT", 75.0, timeframe="4h"),
+    ]
+    blocked = {"BTC": "hack"}
+    service = _service(signals, per_tf_cap=1, event_veto=_enforce_veto(blocked))
+    result = await service._select_candidates(list(signals))
+
+    ranked = SignalRanking.rank_signals(list(signals))
+    kept = [signal for signal in ranked if signal.symbol.split("/")[0].upper() not in blocked]
+    seen = {}
+    capped = []
+    for signal in kept:
+        count = seen.get(signal.timeframe, 0)
+        if count < 1:
+            capped.append(signal)
+            seen[signal.timeframe] = count + 1
+    expected = capped[:3]
+
+    assert [signal.symbol for signal in result] == [signal.symbol for signal in expected]
+
+
+async def test_paper_command_uses_run_paper_candidates():
+    service = SimpleNamespace(
+        run_paper_candidates=AsyncMock(return_value=[]),
+        execute_signal=AsyncMock(return_value={"ok": True}),
+    )
+    handler = _handler(service)
+    update, context = _update()
+    with patch.object(TelegramBotHandler, "_is_admin", AsyncMock(return_value=True)):
+        await handler.paper_command(update, context)
+    service.run_paper_candidates.assert_awaited_once_with(["1h"])
+    service.execute_signal.assert_not_called()

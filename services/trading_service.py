@@ -792,6 +792,12 @@ class TradingService(ModelDataProvider):
                 logger.info("No signals generated in this analysis cycle")
             return []
 
+        return await self._select_candidates(signals)
+
+    async def _select_candidates(self, signals: list[TradingSignal]) -> list[TradingSignal]:
+        if not signals:
+            return []
+
         ranked_signals = SignalRanking.rank_signals(signals)
 
         ranked_signals = await self._apply_portfolio_ranking(ranked_signals)
@@ -836,6 +842,13 @@ class TradingService(ModelDataProvider):
             self._log().info("No signals met the final quality criteria.")
 
         return final_signals
+
+    async def run_paper_candidates(
+        self, timeframes: list[str] | None = None
+    ) -> list[TradingSignal]:
+        signals = await self.run_quick_analysis(timeframes)
+        self._run_id = "paper-" + uuid.uuid4().hex[:12]
+        return await self._select_candidates(signals)
 
     async def run_quick_analysis(self, timeframes: list[str] | None = None) -> list[TradingSignal]:
         self._cycle_log = logger.bind(run_id=uuid.uuid4().hex[:12])

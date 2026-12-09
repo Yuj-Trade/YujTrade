@@ -194,7 +194,11 @@ chat. Operator-only settings stay out of the menu; see the Profile section of
 ## Paper trading and risk
 
 Default mode is paper via `TradingService.execute_signal(signal, mode="paper")`,
-which `/paper` calls. The path is paper-only: `/paper` never reaches the
+which `/paper` calls. `/paper` first runs `TradingService.run_paper_candidates`,
+which applies the same candidate selection as full analysis (ranking,
+portfolio ranking, meta-label ranking, event veto, per-timeframe and global
+caps) and then executes every selected candidate. The path is paper-only:
+`/paper` never reaches the
 exchange layer, `paper_execution_enabled` (default `true`) is the kill switch,
 and the open positions are persisted in the append-only
 `paper_positions_opened` / `paper_positions_closed` tables so they survive a

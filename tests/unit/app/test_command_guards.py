@@ -44,7 +44,7 @@ def test_paper_command_reports_accepted_and_rejected():
         signal = MagicMock(name="Signal")
         signal.symbol = "BTC/USDT"
         signal.timeframe = "1h"
-        trading_service.run_quick_analysis = AsyncMock(return_value=[signal])
+        trading_service.run_paper_candidates = AsyncMock(return_value=[signal])
         trading_service.execute_signal = AsyncMock(return_value={"ok": ok})
         handler = _handler(trading_service)
         update, context = _update_context()
@@ -59,7 +59,7 @@ def test_paper_command_reports_accepted_and_rejected():
 
 def test_paper_command_rejects_non_admin():
     trading_service = MagicMock(name="TradingService")
-    trading_service.run_quick_analysis = AsyncMock(return_value=[MagicMock()])
+    trading_service.run_paper_candidates = AsyncMock(return_value=[MagicMock()])
     trading_service.execute_signal = AsyncMock(return_value={"ok": True})
     handler = _handler(trading_service)
     update, context = _update_context()
@@ -67,7 +67,7 @@ def test_paper_command_rejects_non_admin():
     with patch.object(TelegramBotHandler, "_is_admin", AsyncMock(return_value=False)):
         asyncio.run(handler.paper_command(update, context))
 
-    trading_service.run_quick_analysis.assert_not_called()
+    trading_service.run_paper_candidates.assert_not_called()
     trading_service.execute_signal.assert_not_called()
 
 
@@ -77,7 +77,7 @@ def test_paper_command_isolates_a_failing_signal():
     good.symbol, good.timeframe = "BTC/USDT", "1h"
     bad = MagicMock(name="Bad")
     bad.symbol, bad.timeframe = "ETH/USDT", "1h"
-    trading_service.run_quick_analysis = AsyncMock(return_value=[bad, good])
+    trading_service.run_paper_candidates = AsyncMock(return_value=[bad, good])
     trading_service.execute_signal = AsyncMock(side_effect=[RuntimeError("boom"), {"ok": True}])
     handler = _handler(trading_service)
     update, context = _update_context()

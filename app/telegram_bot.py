@@ -357,7 +357,7 @@ class TelegramBotHandler:
             return
         timeframe = (context.args or ["1h"])[0]
         try:
-            signals = await self.trading_service.run_quick_analysis([timeframe])
+            signals = await self.trading_service.run_paper_candidates([timeframe])
         except Exception as e:
             logger.opt(exception=True).debug(f"Quick analysis unavailable: {e}")
             signals = []
@@ -367,7 +367,7 @@ class TelegramBotHandler:
                 parse_mode=ParseMode.MARKDOWN_V2,
             )
             return
-        for signal in signals[:5]:
+        for signal in signals:
             try:
                 result = await self.trading_service.execute_signal(signal, mode="paper")
             except Exception as e:
