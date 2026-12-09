@@ -32,7 +32,14 @@ def test_adr_0012_terms_of_use_statement_is_pending():
 
 
 def test_proposal_is_not_marked_approved():
-    proposal = ROOT / "openspec" / "changes" / "add-exchange-connectivity" / "proposal.md"
+    proposal = (
+        ROOT
+        / "openspec"
+        / "changes"
+        / "archive"
+        / "2026-12-09-add-exchange-connectivity"
+        / "proposal.md"
+    )
     text = proposal.read_text(encoding="utf-8")
     assert "Status: approved" not in text
     assert "Status: pending approval" in text
