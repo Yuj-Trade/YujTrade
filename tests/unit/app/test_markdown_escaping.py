@@ -63,6 +63,7 @@ def _update():
     update.message.reply_text = AsyncMock()
     context = MagicMock(name="Context")
     context.args = []
+    context.chat_data = {}
     return update, context
 
 

@@ -99,6 +99,11 @@ def _escape(text: str) -> str:
     return escape_markdown_v2(text)
 
 
+def _chat_data(context: Any) -> Any:
+    chat_data = getattr(context, "chat_data", None)
+    return chat_data if chat_data is not None else {}
+
+
 def profile_button(label: str, callback: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(label, callback_data=callback)
 
@@ -248,10 +253,7 @@ class TelegramProfileMenu:
             return self._t("error_map_value", label=label, allowed=allowed)
         if detail.startswith("expected ") or detail.startswith("at most "):
             if entry.minimum is not None and entry.maximum is not None:
-                span = (
-                    f"بین {format_number(entry.minimum)} تا "
-                    f"{format_number(entry.maximum)}"
-                )
+                span = f"بین {format_number(entry.minimum)} تا {format_number(entry.maximum)}"
             elif entry.minimum is not None:
                 span = f"حداقل {format_number(entry.minimum)}"
             elif entry.maximum is not None:
@@ -271,19 +273,11 @@ class TelegramProfileMenu:
             return self._t("status_language", value=language)
         if section_id == SECTION_EXCHANGE_KEYS:
             venues = self.visible_venues()
-            complete = sum(
-                1 for spec in venues if self._venue_complete(spec, "live")
-            )
-            return self._t(
-                "status_set", set=complete, total=len(venues)
-            )
+            complete = sum(1 for spec in venues if self._venue_complete(spec, "live"))
+            return self._t("status_set", set=complete, total=len(venues))
         if section_id == SECTION_SERVICE_KEYS:
-            count = sum(
-                1 for name in PROVIDER_KEY_NAMES if self.store.has_provider_value(name)
-            )
-            return self._t(
-                "status_set", set=count, total=len(PROVIDER_KEY_NAMES)
-            )
+            count = sum(1 for name in PROVIDER_KEY_NAMES if self.store.has_provider_value(name))
+            return self._t("status_set", set=count, total=len(PROVIDER_KEY_NAMES))
         if section_id == SECTION_NOTIFICATIONS:
             enabled = bool(self.service.current("quiet_hours_enabled"))
             return self._t("state_on" if enabled else "state_off")
@@ -491,9 +485,7 @@ class TelegramProfileMenu:
         ]
         for index in range(0, len(pairs), 2):
             chunk = pairs[index : index + 2]
-            rows.append(
-                [profile_button(label, callback) for label, callback in chunk]
-            )
+            rows.append([profile_button(label, callback) for label, callback in chunk])
         text = f"{self._crumb()}\n{self._t('menu_title')}"
         await self._edit(update, text, InlineKeyboardMarkup(rows))
 
@@ -521,21 +513,13 @@ class TelegramProfileMenu:
             rows.append(
                 [
                     profile_button(
-                        self._t(
-                            "preset_line", name=self._preset_value(self._risk_preset())
-                        ),
+                        self._t("preset_line", name=self._preset_value(self._risk_preset())),
                         "pf:menu",
                     )
                 ]
             )
             for name in ("conservative", "balanced", "aggressive"):
-                rows.append(
-                    [
-                        profile_button(
-                            self._preset_label(name), f"pf:preset:risk:{name}"
-                        )
-                    ]
-                )
+                rows.append([profile_button(self._preset_label(name), f"pf:preset:risk:{name}")])
         if section_id == SECTION_ANALYSIS:
             rows.append(
                 [
@@ -550,11 +534,7 @@ class TelegramProfileMenu:
             )
             for name in ("relaxed", "standard", "strict"):
                 rows.append(
-                    [
-                        profile_button(
-                            self._preset_label(name), f"pf:preset:strictness:{name}"
-                        )
-                    ]
+                    [profile_button(self._preset_label(name), f"pf:preset:strictness:{name}")]
                 )
         if section_id == SECTION_STOP_TARGET:
             rows.append([profile_button(await self._stop_preview(), "pf:menu")])
@@ -619,11 +599,14 @@ class TelegramProfileMenu:
             else self._t("ratio_unknown")
         )
         if mode == "percent":
-            return self._t(
-                "stop_percent_preview",
-                stop=format_number(stop_percent),
-                target=format_number(target_percent),
-            ) + f"\n{ratio}"
+            return (
+                self._t(
+                    "stop_percent_preview",
+                    stop=format_number(stop_percent),
+                    target=format_number(target_percent),
+                )
+                + f"\n{ratio}"
+            )
         return self._t("stop_atr_preview", stop=f"{stop_percent:.2f}") + f"\n{ratio}"
 
     async def _atr_stop_percent(self) -> float | None:
@@ -642,12 +625,7 @@ class TelegramProfileMenu:
             last_close = float(frame["close"].iloc[-1])
             if last_close <= 0:
                 return None
-            return (
-                float(self.service.current("stop_atr_multiplier_base"))
-                * atr
-                / last_close
-                * 100
-            )
+            return float(self.service.current("stop_atr_multiplier_base")) * atr / last_close * 100
         except Exception:
             return None
 
@@ -688,21 +666,15 @@ class TelegramProfileMenu:
         rows: list[list[InlineKeyboardButton]] = []
         if key == "schedule_hour":
             for choice in ("*/1", "*/2", "*/4", "*/6", "*/12", "*/24"):
-                rows.append(
-                    [profile_button(choice, f"pf:choice:schedule_hour:{choice}")]
-                )
-            rows.append(
-                [profile_button(self._t("button_send_custom"), "pf:set:schedule_hour")]
-            )
+                rows.append([profile_button(choice, f"pf:choice:schedule_hour:{choice}")])
+            rows.append([profile_button(self._t("button_send_custom"), "pf:set:schedule_hour")])
         elif entry.kind == KIND_CHOICE:
             current = self.service.current(key)
             for choice in entry.choices:
                 label = self._choice(choice)
                 if str(choice) == str(current):
                     label = f"{label} ✅ {self._t('state_set')}"
-                rows.append(
-                    [profile_button(label, f"pf:choice:{entry.key}:{choice}")]
-                )
+                rows.append([profile_button(label, f"pf:choice:{entry.key}:{choice}")])
         elif entry.kind == KIND_BOOL:
             rows.append(
                 [
@@ -716,17 +688,9 @@ class TelegramProfileMenu:
                 label = self._choice(choice)
                 if str(choice) in current:
                     label = f"{label} ✅ {self._t('state_set')}"
-                rows.append(
-                    [
-                        profile_button(
-                            label, f"pf:toggle:{entry.key}:{choice}"
-                        )
-                    ]
-                )
+                rows.append([profile_button(label, f"pf:toggle:{entry.key}:{choice}")])
             if key == "outcome_notification_timeframes":
-                rows.append(
-                    [profile_button(self._t("button_all_timeframes"), f"pf:listall:{key}")]
-                )
+                rows.append([profile_button(self._t("button_all_timeframes"), f"pf:listall:{key}")])
         elif entry.kind == KIND_MAP:
             current = self.service.current(key) or {}
             for choice in entry.choices:
@@ -734,18 +698,13 @@ class TelegramProfileMenu:
                 rows.append(
                     [
                         profile_button(
-                            f"{choice}: {format_number(value)} "
-                            f"{self._t('button_minus')}",
+                            f"{choice}: {format_number(value)} {self._t('button_minus')}",
                             f"pf:mapstep:{key}:{choice}:-",
                         ),
-                        profile_button(
-                            self._t("button_plus"), f"pf:mapstep:{key}:{choice}:+"
-                        ),
+                        profile_button(self._t("button_plus"), f"pf:mapstep:{key}:{choice}:+"),
                     ]
                 )
-            rows.append(
-                [profile_button(self._t("button_send_all"), f"pf:set:{key}")]
-            )
+            rows.append([profile_button(self._t("button_send_all"), f"pf:set:{key}")])
         elif entry.kind in (KIND_FLOAT, KIND_INT):
             rows.append(
                 [
@@ -753,17 +712,11 @@ class TelegramProfileMenu:
                     profile_button(self._t("button_plus"), f"pf:step:{entry.key}:+"),
                 ]
             )
-            rows.append(
-                [profile_button(self._t("button_send_exact"), f"pf:set:{key}")]
-            )
+            rows.append([profile_button(self._t("button_send_exact"), f"pf:set:{key}")])
         else:
-            rows.append(
-                [profile_button(self._t("button_send_value"), f"pf:set:{key}")]
-            )
+            rows.append([profile_button(self._t("button_send_value"), f"pf:set:{key}")])
         if not is_runtime_key(key):
-            rows.append(
-                [profile_button(self._t("button_reset_default"), f"pf:reset:{key}")]
-            )
+            rows.append([profile_button(self._t("button_reset_default"), f"pf:reset:{key}")])
             rows.append([profile_button(self._t("button_help"), f"pf:help:{key}")])
         rows.append(self._nav(f"pf:section:{entry.section}"))
         state = self._t("default_state" if self._is_default(entry) else "changed_state")
@@ -834,7 +787,7 @@ class TelegramProfileMenu:
                 )
             )
         reasons.extend(self._warning(warning) for warning in warnings)
-        chat_data = getattr(context, "chat_data", None) or {}
+        chat_data = _chat_data(context)
         chat_data["profile_confirm"] = {
             "changes": changes,
             "source": source,
@@ -846,9 +799,8 @@ class TelegramProfileMenu:
             [profile_button(self._t("button_cancel"), "pf:confirm:no")],
             self._nav(back_callback),
         ]
-        text = (
-            f"{self._crumb()}\n{self._t('check_before_saving')}\n"
-            + "\n".join(self._t("reason_bullet", reason=reason) for reason in reasons)
+        text = f"{self._crumb()}\n{self._t('check_before_saving')}\n" + "\n".join(
+            self._t("reason_bullet", reason=reason) for reason in reasons
         )
         await self._edit(
             update,
@@ -896,7 +848,7 @@ class TelegramProfileMenu:
         await self._edit(update, self._screen(text), InlineKeyboardMarkup(rows))
 
     async def confirm_changes(self, update: Any, context: Any, answer: str) -> None:
-        chat_data = getattr(context, "chat_data", None) or {}
+        chat_data = _chat_data(context)
         pending = chat_data.get("profile_confirm")
         if answer != "yes" or not isinstance(pending, dict):
             chat_data.pop("profile_confirm", None)
@@ -936,7 +888,7 @@ class TelegramProfileMenu:
         if entry is None or is_operator_only(key):
             await self._answer(update, self._t("not_personalizable"))
             return
-        chat_data = getattr(context, "chat_data", None) or {}
+        chat_data = _chat_data(context)
         chat_data["profile_pending"] = {
             "mode": "setting",
             "key": key,
@@ -954,7 +906,7 @@ class TelegramProfileMenu:
         await self._edit(update, text, InlineKeyboardMarkup(rows))
 
     async def cancel(self, update: Any, context: Any) -> None:
-        chat_data = getattr(context, "chat_data", None) or {}
+        chat_data = _chat_data(context)
         chat_data.pop("profile_pending", None)
         chat_data.pop("profile_confirm", None)
         chat_data.pop("profile_wizard", None)
@@ -982,11 +934,7 @@ class TelegramProfileMenu:
         await self._answer(update, "")
         if not confirmed:
             rows = [
-                [
-                    profile_button(
-                        self._t("reset_all_confirm"), "pf:resetall:confirm"
-                    )
-                ],
+                [profile_button(self._t("reset_all_confirm"), "pf:resetall:confirm")],
                 [profile_button(self._t("button_cancel"), "pf:menu")],
             ]
             await self._edit(
@@ -1003,12 +951,8 @@ class TelegramProfileMenu:
             if note == RESTART_NOTE:
                 restart_needed = True
         logger.info("Profile reset to defaults.")
-        text = self._t(
-            "defaults_restored_restart" if restart_needed else "defaults_restored"
-        )
-        await self._edit(
-            update, self._screen(text), InlineKeyboardMarkup([self._nav("pf:menu")])
-        )
+        text = self._t("defaults_restored_restart" if restart_needed else "defaults_restored")
+        await self._edit(update, self._screen(text), InlineKeyboardMarkup([self._nav("pf:menu")]))
 
     async def section_reset(
         self, update: Any, context: Any, section_id: str, confirmed: bool
@@ -1024,11 +968,7 @@ class TelegramProfileMenu:
                         f"pf:sectionreset:{section_id}:confirm",
                     )
                 ],
-                [
-                    profile_button(
-                        self._t("button_cancel"), f"pf:section:{section_id}"
-                    )
-                ],
+                [profile_button(self._t("button_cancel"), f"pf:section:{section_id}")],
             ]
             await self._edit(
                 update,
@@ -1044,9 +984,7 @@ class TelegramProfileMenu:
             _, _, note = self.service.reset(entry.key)
             if note == RESTART_NOTE:
                 restart_needed = True
-        text = self._t(
-            "section_restored_restart" if restart_needed else "section_restored"
-        )
+        text = self._t("section_restored_restart" if restart_needed else "section_restored")
         await self._edit(
             update,
             text,
@@ -1192,14 +1130,8 @@ class TelegramProfileMenu:
             lines.append(self._t("dash_attested", names=", ".join(attested)))
         else:
             lines.append(self._t("dash_attested_none"))
-        set_keys = sum(
-            1 for name in PROVIDER_KEY_NAMES if self.store.has_provider_value(name)
-        )
-        lines.append(
-            self._t(
-                "dash_service_keys", set=set_keys, total=len(PROVIDER_KEY_NAMES)
-            )
-        )
+        set_keys = sum(1 for name in PROVIDER_KEY_NAMES if self.store.has_provider_value(name))
+        lines.append(self._t("dash_service_keys", set=set_keys, total=len(PROVIDER_KEY_NAMES)))
         pending = self.service.pending_restart()
         if pending:
             labels = ", ".join(self._label(entry) for entry in pending)
@@ -1215,8 +1147,7 @@ class TelegramProfileMenu:
                 self._t(
                     "dash_last_change",
                     value=(
-                        f"{label}: {old} → {new} "
-                        f"({self._history_source(item.get('source', ''))})"
+                        f"{label}: {old} → {new} ({self._history_source(item.get('source', ''))})"
                     ),
                 )
             )
@@ -1308,7 +1239,7 @@ class TelegramProfileMenu:
         await self._send_formatted(update, f"{intro}\n```\n{body}\n```")
 
     async def ask_import(self, update: Any, context: Any) -> None:
-        chat_data = getattr(context, "chat_data", None) or {}
+        chat_data = _chat_data(context)
         chat_data["profile_pending"] = {
             "mode": "import",
             "expires_at": time.monotonic() + PENDING_INPUT_SECONDS,
@@ -1393,9 +1324,7 @@ class TelegramProfileMenu:
         if errors:
             text = f"{text}{self._t('import_errors', errors=', '.join(errors))}"
         text = f"{self._crumb(self._t('menu_backup'))}\n{text}"
-        await self._send_to(
-            message, text, InlineKeyboardMarkup([self._nav("pf:menu")])
-        )
+        await self._send_to(message, text, InlineKeyboardMarkup([self._nav("pf:menu")]))
 
     async def help_screen(self, update: Any, context: Any, key: str) -> None:
         await self._answer(update, "")
@@ -1418,7 +1347,7 @@ class TelegramProfileMenu:
         )
 
     async def wizard(self, update: Any, context: Any, action: str) -> None:
-        chat_data = getattr(context, "chat_data", None) or {}
+        chat_data = _chat_data(context)
         state = chat_data.get("profile_wizard") or {"step": 0}
         if action == "cancel":
             chat_data.pop("profile_wizard", None)
@@ -1452,12 +1381,8 @@ class TelegramProfileMenu:
         if step == 0:
             rows = [
                 [
-                    profile_button(
-                        self._t("button_language_en"), "pf:choice:ui_language:en"
-                    ),
-                    profile_button(
-                        self._t("button_language_fa"), "pf:choice:ui_language:fa"
-                    ),
+                    profile_button(self._t("button_language_en"), "pf:choice:ui_language:en"),
+                    profile_button(self._t("button_language_fa"), "pf:choice:ui_language:fa"),
                 ],
                 self._wizard_nav(),
             ]
@@ -1475,16 +1400,8 @@ class TelegramProfileMenu:
                         "pf:preset:risk:conservative",
                     )
                 ],
-                [
-                    profile_button(
-                        self._preset_label("balanced"), "pf:preset:risk:balanced"
-                    )
-                ],
-                [
-                    profile_button(
-                        self._preset_label("aggressive"), "pf:preset:risk:aggressive"
-                    )
-                ],
+                [profile_button(self._preset_label("balanced"), "pf:preset:risk:balanced")],
+                [profile_button(self._preset_label("aggressive"), "pf:preset:risk:aggressive")],
                 self._wizard_nav(),
             ]
             await self._edit(
@@ -1524,8 +1441,7 @@ class TelegramProfileMenu:
         if step == 3:
             rows = []
             current = [
-                str(item)
-                for item in (self.service.current("full_analyze_timeframes") or [])
+                str(item) for item in (self.service.current("full_analyze_timeframes") or [])
             ]
             for choice in TIME_FRAMES:
                 label = str(choice)
@@ -1565,9 +1481,7 @@ class TelegramProfileMenu:
                     if hour < 0
                     else self._t("button_digest_at", hour=hour)
                 )
-                rows.append(
-                    [profile_button(label, f"pf:choice:daily_digest_hour:{hour}")]
-                )
+                rows.append([profile_button(label, f"pf:choice:daily_digest_hour:{hour}")])
             rows.append(self._wizard_nav())
             await self._edit(
                 update,
@@ -1608,18 +1522,14 @@ class TelegramProfileMenu:
     def _access_profile(self) -> str:
         from application.exchange_policy import PROFILE_GENERAL
 
-        return str(
-            self.handler.config_manager.get("exchange_access_profile", PROFILE_GENERAL)
-        )
+        return str(self.handler.config_manager.get("exchange_access_profile", PROFILE_GENERAL))
 
     def visible_venues(self) -> tuple[Any, ...]:
         from application.exchange_policy import scope_matches_profile
 
         profile = self._access_profile()
         return tuple(
-            spec
-            for spec in ready_venues()
-            if scope_matches_profile(spec.access_scope, profile)
+            spec for spec in ready_venues() if scope_matches_profile(spec.access_scope, profile)
         )
 
     def _attested(self, exchange_id: str) -> bool:
@@ -1643,8 +1553,7 @@ class TelegramProfileMenu:
             rows.append(
                 [
                     profile_button(
-                        f"{self._venue_badge(spec)} {spec.display_name} "
-                        f"({spec.exchange_id})",
+                        f"{self._venue_badge(spec)} {spec.display_name} ({spec.exchange_id})",
                         f"pf:venue:{spec.exchange_id}:{number}",
                     )
                 ]
@@ -1703,9 +1612,7 @@ class TelegramProfileMenu:
             for field in venue_fields(spec)
             if self.store.has_exchange_value(spec.exchange_id, "live", field)
         ]
-        missing = [
-            field for field in venue_fields(spec) if field not in saved
-        ]
+        missing = [field for field in venue_fields(spec) if field not in saved]
         saved_text = ", ".join(saved) if saved else self._t("keys_none")
         missing_text = ", ".join(missing) if missing else self._t("keys_none")
         text = (
@@ -1752,9 +1659,7 @@ class TelegramProfileMenu:
                 ]
             )
         rows.append(self._nav(f"pf:venue:{exchange_id}:1"))
-        safety = self._t(
-            "live_safety" if environment == "live" else "sandbox_safety"
-        )
+        safety = self._t("live_safety" if environment == "live" else "sandbox_safety")
         text = (
             f"{self._crumb(self._t('menu_exchange_keys'), spec.display_name, self._environment_label(environment))}\n"
             f"{self._t('env_screen', name=spec.display_name, environment=self._environment_label(environment))}\n"
@@ -1850,9 +1755,7 @@ class TelegramProfileMenu:
         ]
         rows.append(self._nav(f"pf:env:{exchange_id}:{environment}"))
         status = self._status(stored)
-        safety = self._t(
-            "live_safety" if environment == "live" else "sandbox_safety"
-        )
+        safety = self._t("live_safety" if environment == "live" else "sandbox_safety")
         text = (
             f"{self._crumb(self._t('menu_exchange_keys'), spec.display_name, self._environment_label(environment), field)}\n"
             f"{self._t('field_screen', name=spec.display_name, environment=self._environment_label(environment), field=field, status=status, safety=safety)}"
@@ -1881,10 +1784,7 @@ class TelegramProfileMenu:
                 ]
             )
         rows.append(self._nav("pf:menu"))
-        text = (
-            f"{self._crumb(self._t('menu_service_keys'))}\n"
-            f"{self._t('service_keys_title')}"
-        )
+        text = f"{self._crumb(self._t('menu_service_keys'))}\n{self._t('service_keys_title')}"
         await self._edit(update, text, InlineKeyboardMarkup(rows))
 
     async def provider(self, update: Any, context: Any, name: str) -> None:
@@ -1898,16 +1798,8 @@ class TelegramProfileMenu:
             return
         stored = self.store.has_provider_value(name)
         rows = [
-            [
-                profile_button(
-                    self._t("button_send_key_now"), f"pf:setprovider:{name}"
-                )
-            ],
-            [
-                profile_button(
-                    self._t("button_delete_key"), f"pf:delprovider:{name}"
-                )
-            ],
+            [profile_button(self._t("button_send_key_now"), f"pf:setprovider:{name}")],
+            [profile_button(self._t("button_delete_key"), f"pf:delprovider:{name}")],
             self._nav("pf:section:service_keys"),
         ]
         status = self._status(stored)
@@ -1958,12 +1850,10 @@ class TelegramProfileMenu:
             await self._answer(update, self._t("no_encryption"))
             return
         spec = self._spec(exchange_id)
-        if kind != "provider" and (
-            spec is None or environment not in environments_for(spec)
-        ):
+        if kind != "provider" and (spec is None or environment not in environments_for(spec)):
             await self._answer(update, self._t("no_sandbox"))
             return
-        chat_data = getattr(context, "chat_data", None) or {}
+        chat_data = _chat_data(context)
         chat_data["profile_pending"] = {
             "mode": "secret",
             "kind": kind,
@@ -1984,9 +1874,7 @@ class TelegramProfileMenu:
                 self._environment_label(environment),
                 field,
             )
-            safety = self._t(
-                "live_safety" if environment == "live" else "sandbox_safety"
-            )
+            safety = self._t("live_safety" if environment == "live" else "sandbox_safety")
         text = (
             f"{crumb}\n{self._t('secret_prompt', field=field)}\n"
             f"{self._t('expires_in', seconds=PENDING_INPUT_SECONDS)}"
@@ -1996,7 +1884,7 @@ class TelegramProfileMenu:
         await self._edit(update, text, InlineKeyboardMarkup(rows))
 
     async def consume_text(self, update: Any, context: Any) -> bool:
-        chat_data = getattr(context, "chat_data", None) or {}
+        chat_data = _chat_data(context)
         pending = chat_data.get("profile_pending")
         message = getattr(update, "message", None)
         text = getattr(message, "text", "") or ""
@@ -2051,20 +1939,13 @@ class TelegramProfileMenu:
         stored = await self._store_secret(pending, text)
         reason = str(stored.get("reason", ""))
         if reason:
-            reply = self._t(
-                "not_saved", label=stored["label"], reason=reason
-            )
+            reply = self._t("not_saved", label=stored["label"], reason=reason)
         else:
             note = stored.get("note", "")
             suffix = f" ({note})" if note else ""
             state = self._t("state_set" if stored["stored"] else "state_missing")
-            reply = (
-                self._t("secret_status", label=stored["label"], state=state)
-                + suffix
-            )
-        await self._send_to(
-            message, reply, InlineKeyboardMarkup([self._nav("pf:menu")])
-        )
+            reply = self._t("secret_status", label=stored["label"], state=state) + suffix
+        await self._send_to(message, reply, InlineKeyboardMarkup([self._nav("pf:menu")]))
         await self._delete_message(update)
         return True
 

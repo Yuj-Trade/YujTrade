@@ -69,7 +69,5 @@ def cross_field_warnings(values: Mapping[str, Any]) -> list[str]:
             and base_rr is not None
             and target_percent < base_rr * stop_percent
         ):
-            warnings.append(
-                "Profit target % gives a risk reward below the minimum risk reward."
-            )
+            warnings.append("Profit target % gives a risk reward below the minimum risk reward.")
     return warnings

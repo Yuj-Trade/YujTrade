@@ -62,9 +62,7 @@ class ProfileKeyStore:
         except FileNotFoundError:
             return _empty_document()
         except OSError as exc:
-            raise ProfileKeyStoreError(
-                f"Profile key store unreadable: {exc}", UNREADABLE
-            ) from exc
+            raise ProfileKeyStoreError(f"Profile key store unreadable: {exc}", UNREADABLE) from exc
         try:
             return _normalize(json.loads(raw))
         except json.JSONDecodeError as exc:
@@ -90,9 +88,7 @@ class ProfileKeyStore:
                 os.fsync(handle.fileno())
             os.replace(temporary, self.path)
         except OSError as exc:
-            raise ProfileKeyStoreError(
-                f"Profile key store unwritable: {exc}", UNWRITABLE
-            ) from exc
+            raise ProfileKeyStoreError(f"Profile key store unwritable: {exc}", UNWRITABLE) from exc
         _restrict_permissions(self.path)
 
     def _encrypt(self, value: str) -> str:

@@ -44,9 +44,7 @@ class ProfileService:
         self.history_path = Path(history_path)
         self.history_path.parent.mkdir(parents=True, exist_ok=True)
         self._baseline = {
-            entry.key: self.current(entry.key)
-            for entry in ALL_ENTRIES
-            if entry.restart
+            entry.key: self.current(entry.key) for entry in ALL_ENTRIES if entry.restart
         }
 
     def entries(self, section: str) -> tuple[ProfileEntry, ...]:
@@ -103,9 +101,7 @@ class ProfileService:
         self._record_history(entry.key, previous, self.current(key), source)
         return True, "", self._apply(key)
 
-    def apply_preset(
-        self, group: str, name: str, source: str = "preset"
-    ) -> tuple[bool, str, str]:
+    def apply_preset(self, group: str, name: str, source: str = "preset") -> tuple[bool, str, str]:
         presets = PRESET_GROUPS.get(group)
         if presets is None:
             return False, "Unknown preset group.", ""
@@ -183,9 +179,7 @@ class ProfileService:
         trimmed = entries[-HISTORY_LIMIT:]
         temporary = self.history_path.with_suffix(".tmp")
         try:
-            temporary.write_text(
-                json.dumps(trimmed, indent=2, sort_keys=True), encoding="utf-8"
-            )
+            temporary.write_text(json.dumps(trimmed, indent=2, sort_keys=True), encoding="utf-8")
             os.replace(temporary, self.history_path)
         except OSError as exc:
             logger.warning(f"Profile history write failed: {exc}")

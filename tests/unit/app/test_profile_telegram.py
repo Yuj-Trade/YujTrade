@@ -173,7 +173,7 @@ def test_pending_input_expires_after_120_seconds(handler, menu):
     assert context.chat_data["profile_pending"]["key"] == "risk_per_trade_pct"
     context.chat_data["profile_pending"]["expires_at"] = time.monotonic() - 1
     text_update = _update(text="3")
-    assert asyncio.run(menu.consume_text(text_update, context)) is False
+    assert asyncio.run(menu.consume_text(text_update, context)) is True
     assert "profile_pending" not in context.chat_data
 
 
@@ -183,8 +183,10 @@ def test_a_number_input_is_saved_and_confirmed(handler, menu):
     asyncio.run(menu.route("pf:set:risk_per_trade_pct", update, context))
     text_update = _update(text="3")
     assert asyncio.run(menu.consume_text(text_update, context)) is True
-    assert handler.config_manager.get("risk_per_trade_pct") == 3.0
     assert "profile_pending" not in context.chat_data
+    asyncio.run(menu.route("pf:confirm:yes", _update(data="pf:confirm:yes"), context))
+    assert handler.config_manager.get("risk_per_trade_pct") == 3.0
+    assert "profile_confirm" not in context.chat_data
 
 
 def test_an_invalid_number_is_rejected_and_keeps_the_old_value(handler, menu):

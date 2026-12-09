@@ -65,15 +65,9 @@ STRINGS: dict[str, dict[str, str]] = {
             "requested. The message was deleted. Use Profile > Exchange keys "
             "to store a key."
         ),
-        "no_encryption": (
-            "No encryption password is available; the key cannot be stored."
-        ),
-        "reason_no_encryption_host": (
-            "encryption is not configured on the host; ask the operator"
-        ),
-        "reason_store_failed": (
-            "the key store could not be updated; check the host logs"
-        ),
+        "no_encryption": ("No encryption password is available; the key cannot be stored."),
+        "reason_no_encryption_host": ("encryption is not configured on the host; ask the operator"),
+        "reason_store_failed": ("the key store could not be updated; check the host logs"),
         "reason_unexpected": "unexpected error; check the host logs",
         "delete_failed": "Delete the message manually. The key stays saved.",
         "not_saved": "{label}: not saved. {reason}.",
@@ -82,9 +76,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "Attestation for {id} was reset. "
             "Live stays blocked until the operator attests it again."
         ),
-        "venues_page": (
-            "Exchange keys. Access profile: {profile}. Hidden by profile: {count}."
-        ),
+        "venues_page": ("Exchange keys. Access profile: {profile}. Hidden by profile: {count}."),
         "venue_page": "{name}. Pick the environment.",
         "unknown_venue": "Unknown venue.",
         "unknown_env": "Unknown venue or environment.",
@@ -108,9 +100,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "service_status": "{name}\nStatus: {status} (optional)",
         "delete_provider_question": "Delete {name} from the profile store?",
         "verify_ok": "Verified",
-        "verify_failed": (
-            "Not verified. Check the key permissions and the access profile."
-        ),
+        "verify_failed": ("Not verified. Check the key permissions and the access profile."),
         "verify_timeout": "Verification timed out.",
         "verify_unavailable": "Verification is not available right now.",
         "verify_no_endpoint": "Automatic check is not available for this venue.",
@@ -123,9 +113,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "dash_digest": "Digest hour: {value}",
         "dash_digest_off": "Digest hour: off",
         "dash_scheduled": "Scheduled analysis: {state}",
-        "dash_warning": (
-            "Warning: the digest is on but the scheduled analysis loop is off."
-        ),
+        "dash_warning": ("Warning: the digest is on but the scheduled analysis loop is off."),
         "dash_venues": "Venues with complete live keys: {complete} of {total}",
         "dash_attested": "Attested venues: {names}",
         "dash_attested_none": "Attested venues: none",
@@ -156,9 +144,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "error_unknown_group": "Unknown preset group.",
         "error_unknown_preset": "Unknown preset.",
         "error_nothing_to_undo": "Nothing to undo.",
-        "error_operator_only": (
-            "That setting is operator-only and cannot be changed here."
-        ),
+        "error_operator_only": ("That setting is operator-only and cannot be changed here."),
         "error_expected_bool": "{label}: expected a boolean value",
         "error_expected_number": "{label}: expected a number",
         "error_expected_whole_number": "{label}: expected a whole number",
@@ -179,18 +165,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "source_listall": "listall",
         "source_mapstep": "mapstep",
         "source_choice": "choice",
-        "warn_single_above_portfolio": (
-            "Max single position % is above max portfolio exposure %."
-        ),
-        "warn_signal_rr": (
-            "Signal minimum risk reward is below the minimum risk reward."
-        ),
-        "warn_daily_above_weekly": (
-            "Max daily loss % is above max weekly loss %."
-        ),
-        "warn_weekly_above_drawdown": (
-            "Max weekly loss % is above max drawdown %."
-        ),
+        "warn_single_above_portfolio": ("Max single position % is above max portfolio exposure %."),
+        "warn_signal_rr": ("Signal minimum risk reward is below the minimum risk reward."),
+        "warn_daily_above_weekly": ("Max daily loss % is above max weekly loss %."),
+        "warn_weekly_above_drawdown": ("Max weekly loss % is above max drawdown %."),
         "warn_quiet_equal": "Quiet hours start and end are the same.",
         "warn_stop_target_rr": (
             "Profit target % gives a risk reward below the minimum risk reward."
@@ -344,19 +322,14 @@ STRINGS: dict[str, dict[str, str]] = {
             "پیام حذف شد. برای ذخیره کلید از پروفایل > کلیدهای صرافی استفاده کنید."
         ),
         "no_encryption": "رمزگذاری در دسترس نیست؛ کلید ذخیره نمی‌شود.",
-        "reason_no_encryption_host": (
-            "رمزگذاری روی میزبان تنظیم نشده است؛ از اپراتور بپرسید"
-        ),
-        "reason_store_failed": (
-            "مخزن کلید به‌روزرسانی نشد؛ لاگ میزبان را بررسی کنید"
-        ),
+        "reason_no_encryption_host": ("رمزگذاری روی میزبان تنظیم نشده است؛ از اپراتور بپرسید"),
+        "reason_store_failed": ("مخزن کلید به‌روزرسانی نشد؛ لاگ میزبان را بررسی کنید"),
         "reason_unexpected": "خطای غیرمنتظره؛ لاگ میزبان را بررسی کنید",
         "delete_failed": "پیام را دستی حذف کنید. کلید ذخیره باقی می‌ماند.",
         "not_saved": "{label}: ذخیره نشد. {reason}.",
         "secret_status": "{label} وضعیت: {state}",
         "attestation_note": (
-            "تأیید {id} بازنشانی شد. "
-            "معامله زنده تا تأیید دوباره اپراتور مسدود می‌ماند."
+            "تأیید {id} بازنشانی شد. معامله زنده تا تأیید دوباره اپراتور مسدود می‌ماند."
         ),
         "venues_page": (
             "کلیدهای صرافی. سطح دسترسی: {profile}. پنهان‌شده به دلیل سطح دسترسی: {count}."
@@ -452,16 +425,10 @@ STRINGS: dict[str, dict[str, str]] = {
             "بیشترین پوزیشن واحد ٪ از بیشترین مواجهه سبد ٪ بالاتر است."
         ),
         "warn_signal_rr": "کمینه سود به ریسک سیگنال از کمینه سود به ریسک پایین‌تر است.",
-        "warn_daily_above_weekly": (
-            "بیشترین زیان روزانه ٪ از بیشترین زیان هفتگی ٪ بالاتر است."
-        ),
-        "warn_weekly_above_drawdown": (
-            "بیشترین زیان هفتگی ٪ از بیشترین افت سرمایه ٪ بالاتر است."
-        ),
+        "warn_daily_above_weekly": ("بیشترین زیان روزانه ٪ از بیشترین زیان هفتگی ٪ بالاتر است."),
+        "warn_weekly_above_drawdown": ("بیشترین زیان هفتگی ٪ از بیشترین افت سرمایه ٪ بالاتر است."),
         "warn_quiet_equal": "شروع و پایان ساعت‌های سکوت یکسان است.",
-        "warn_stop_target_rr": (
-            "هدف سود ٪ نسبت سود به ریسک کمتری از کمینه می‌دهد."
-        ),
+        "warn_stop_target_rr": ("هدف سود ٪ نسبت سود به ریسک کمتری از کمینه می‌دهد."),
         "env_live": "زنده",
         "env_sandbox": "سندباکس",
         "button_back": "بازگشت",

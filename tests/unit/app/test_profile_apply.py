@@ -43,9 +43,9 @@ class FakeService:
 def test_risk_values_update_the_existing_risk_manager_in_place(config, engine):
     service = ProfileService(config, FakeService(engine))
     risk_manager = engine.risk_manager
-    ok, note, applied = service.save("risk_per_trade_pct", "2.5")
+    ok, message, applied = service.save("risk_per_trade_pct", "2.5")
     assert ok is True
-    assert note == APPLIED_NOTE
+    assert message == ""
     assert applied == APPLIED_NOTE
     assert risk_manager.config.risk_per_trade_pct == 2.5
     assert engine.risk_manager is risk_manager
@@ -96,9 +96,9 @@ def test_cost_model_rejects_an_invalid_liquidity_choice(config, engine):
 
 def test_initial_cash_reports_after_restart(config, engine):
     service = ProfileService(config, FakeService(engine))
-    ok, note, applied = service.save("initial_cash", "20000")
+    ok, message, applied = service.save("initial_cash", "20000")
     assert ok is True
-    assert note == RESTART_NOTE
+    assert message == ""
     assert applied == RESTART_NOTE
     assert config.get("initial_cash") == 20000.0
 
@@ -109,17 +109,18 @@ def test_initial_cash_reports_after_restart(config, engine):
 def test_startup_cached_keys_report_after_restart(config, engine, key):
     service = ProfileService(config, FakeService(engine))
     raw = "pro" if key == "coingecko_api_tier" else "*/6" if key == "schedule_hour" else "shadow"
-    ok, note, applied = service.save(key, raw)
+    ok, message, applied = service.save(key, raw)
     assert ok is True
-    assert note == RESTART_NOTE
+    assert message == ""
     assert applied == RESTART_NOTE
 
 
 def test_schedule_and_notification_keys_report_after_restart(config, engine):
     service = ProfileService(config, FakeService(engine))
-    ok, note, _ = service.save("enable_scheduled_analysis", "on")
+    ok, message, applied = service.save("enable_scheduled_analysis", "on")
     assert ok is True
-    assert note == RESTART_NOTE
+    assert message == ""
+    assert applied == RESTART_NOTE
 
 
 def test_gate_overrides_reach_the_gate_config(config):
