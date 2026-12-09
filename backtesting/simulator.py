@@ -344,9 +344,7 @@ class EventDrivenSimulator:
             adv, daily_vol = self._impact_inputs(bars, index)
             book = None
             if self.config.order_book_lookup is not None:
-                book = self.config.order_book_lookup(
-                    str(raw_signal.get("symbol", "")), signal_time
-                )
+                book = self.config.order_book_lookup(str(raw_signal.get("symbol", "")), signal_time)
             if book is None:
                 book_missing += 1
             probe = calculate_position_size(
@@ -365,9 +363,7 @@ class EventDrivenSimulator:
                     continue
                 entry = fill.avg_price
                 quantity = fill.filled
-            result = calculate_position_size(
-                equity, entry, stop, sizing, current_exposure=exposure
-            )
+            result = calculate_position_size(equity, entry, stop, sizing, current_exposure=exposure)
             if result.quantity <= 0:
                 size_zero += 1
                 continue
@@ -411,9 +407,7 @@ class EventDrivenSimulator:
             gross_unit = direction * (exit_price - entry)
             risk = abs(entry - stop) * filled_qty
             r_multiple = (
-                ratio * (gross_unit - cost_unit) / abs(entry - stop)
-                if abs(entry - stop)
-                else 0.0
+                ratio * (gross_unit - cost_unit) / abs(entry - stop) if abs(entry - stop) else 0.0
             )
             trades.append(
                 SimulatedTrade(

@@ -116,9 +116,7 @@ class WalkForwardValidator:
         if scheme not in (WALK_FORWARD_SCHEME, CPCV_SCHEME):
             raise ValueError("validation_scheme must be walk_forward or cpcv")
         self.validation_scheme = scheme
-        self.cpcv_groups = (
-            int(cpcv_groups) if cpcv_groups else int(_scheme_setting("cpcv_groups"))
-        )
+        self.cpcv_groups = int(cpcv_groups) if cpcv_groups else int(_scheme_setting("cpcv_groups"))
         self.cpcv_test_groups = (
             int(cpcv_test_groups) if cpcv_test_groups else int(_scheme_setting("cpcv_test_groups"))
         )

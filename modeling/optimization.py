@@ -63,11 +63,15 @@ class HyperparameterOptimizer:
             else Path(str(ConfigManager.DEFAULT_CONFIG["trial_registry_path"]))
         )
         self.registry = TrialRegistry(registry_path)
-        scheme = str(
-            validation_scheme
-            if validation_scheme
-            else ConfigManager.DEFAULT_CONFIG["validation_scheme"]
-        ).strip().lower()
+        scheme = (
+            str(
+                validation_scheme
+                if validation_scheme
+                else ConfigManager.DEFAULT_CONFIG["validation_scheme"]
+            )
+            .strip()
+            .lower()
+        )
         if scheme not in (WALK_FORWARD_SCHEME, CPCV_SCHEME):
             raise ValueError("validation_scheme must be walk_forward or cpcv")
         self.validation_scheme = scheme

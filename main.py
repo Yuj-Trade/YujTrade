@@ -126,9 +126,7 @@ class MainApp:
             logger.opt(exception=True).error(f"Outcome notifications disabled: {exc}")
         return build_policy({"outcome_notifications_mode": "off"}, frozenset(TIME_FRAMES))
 
-    async def _outcome_watch_loop(
-        self, policy: NotificationPolicy, config_manager: Any
-    ) -> None:
+    async def _outcome_watch_loop(self, policy: NotificationPolicy, config_manager: Any) -> None:
         while not self.shutdown_event.is_set():
             try:
                 await asyncio.wait_for(

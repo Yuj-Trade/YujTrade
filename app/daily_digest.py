@@ -15,9 +15,7 @@ def count_outcomes(records: Iterable[Any]) -> dict[str, int]:
     return counts
 
 
-def build_digest_text(
-    open_positions: int, counts: dict[str, int], lang: str = "en"
-) -> str:
+def build_digest_text(open_positions: int, counts: dict[str, int], lang: str = "en") -> str:
     return t(
         lang,
         "digest_text",

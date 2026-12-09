@@ -242,16 +242,12 @@ class ExecutionCostV3:
     funding_accrual_enabled: bool = True
 
     def __post_init__(self) -> None:
-        coefficient = _finite(
-            self.impact_coefficient_k, "impact_coefficient_k"
-        )
+        coefficient = _finite(self.impact_coefficient_k, "impact_coefficient_k")
         if coefficient < 0.0:
             raise ValueError("impact_coefficient_k must be non-negative")
 
     def impact_fraction(self, quantity: float, adv: float, daily_vol: float) -> float:
-        value = square_root_impact(
-            quantity, adv, daily_vol, self.impact_coefficient_k
-        )
+        value = square_root_impact(quantity, adv, daily_vol, self.impact_coefficient_k)
         return 0.0 if value is None else value
 
     def funding_fraction(self, side: str, holding_hours: float) -> float:
@@ -276,9 +272,7 @@ class ExecutionCostV3:
         daily_vol: float,
         side: str,
     ) -> float:
-        base = cost_per_unit(
-            entry, exit_price, exit_reason, holding_hours, self.profile
-        )
+        base = cost_per_unit(entry, exit_price, exit_reason, holding_hours, self.profile)
         impact = self.impact_fraction(quantity, adv, daily_vol)
         funding = self.funding_fraction(side, holding_hours)
         return base + (impact + funding) * entry

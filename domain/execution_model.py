@@ -30,9 +30,7 @@ def _finite(value: float, name: str) -> float:
     return number
 
 
-def _levels(
-    levels: Iterable[Sequence[float]], side: str
-) -> list[tuple[float, float]]:
+def _levels(levels: Iterable[Sequence[float]], side: str) -> list[tuple[float, float]]:
     normalized = str(side).lower()
     if normalized not in (BUY_SIDE, SELL_SIDE):
         raise ValueError("side must be buy or sell")

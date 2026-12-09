@@ -195,6 +195,4 @@ class RegimeService:
         observations = build_observations(data)
         if len(observations) < self.states:
             raise ValueError("not enough observations for the regime states")
-        return fit_regime(
-            observations, self.states, self.iterations, self.unknown_percentile
-        )
+        return fit_regime(observations, self.states, self.iterations, self.unknown_percentile)

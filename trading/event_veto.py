@@ -25,9 +25,7 @@ class EventVetoService:
         self.severity_min = int(config.get("event_veto_severity_min", 4))
         self.hours = float(config.get("event_veto_hours", 24))
         raw = str(config.get("event_veto_types", ",".join(DEFAULT_TYPES)))
-        self.types = tuple(
-            item.strip() for item in raw.split(",") if item.strip()
-        )
+        self.types = tuple(item.strip() for item in raw.split(",") if item.strip())
         self.path = Path(path)
         self.symbols = list(symbols) if symbols is not None else None
         self._blocked: dict[str, str] = {}
@@ -99,7 +97,7 @@ class EventVetoService:
         if not blocked:
             return {}
         result: dict[str, str] = {}
-        for symbol in (self.symbols if self.symbols is not None else []):
+        for symbol in self.symbols if self.symbols is not None else []:
             base = str(symbol).split("/")[0].upper()
             if base in blocked:
                 result[str(symbol)] = blocked[base]

@@ -75,9 +75,7 @@ class SignalRanking:
                 symbol = signal.symbol
                 sign = SignalRanking._sign(signal)
                 if symbol in index:
-                    same_direction = [
-                        reference for reference in refs if reference[1] == sign
-                    ]
+                    same_direction = [reference for reference in refs if reference[1] == sign]
                     penalty = correlation_penalty(index[symbol], same_direction, corr)
                     factor = budget_factors.get(symbol, 1.0)
                 else:

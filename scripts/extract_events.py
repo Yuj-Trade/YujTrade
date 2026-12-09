@@ -30,9 +30,7 @@ async def run(args: argparse.Namespace) -> int:
     if not client.available:
         print("LLM client unavailable: llm_enabled is false or ANTHROPIC_API_KEY is absent")
         return 2
-    currencies = [
-        item.strip().upper() for item in args.currencies.split(",") if item.strip()
-    ]
+    currencies = [item.strip().upper() for item in args.currencies.split(",") if item.strip()]
     provider = MarketDataProvider()
     await provider.initialize()
     items: list[dict] = []

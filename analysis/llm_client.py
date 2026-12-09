@@ -135,9 +135,7 @@ class LlmClient:
         tool: dict[str, Any],
         max_tokens: int = 1024,
     ) -> dict[str, Any] | None:
-        return await asyncio.to_thread(
-            self.call_tool, system, user_text, tool, max_tokens
-        )
+        return await asyncio.to_thread(self.call_tool, system, user_text, tool, max_tokens)
 
 
 def _tool_input(response: Any) -> dict[str, Any] | None:
