@@ -126,3 +126,18 @@ criteria for the shadow phase, recorded here and in `docs/open_issues.md`:
 view unavailable in fewer than 2% of cycles; rejection rate between 5% and 40%
 of candidates; no single check rejecting more than 80% of candidates; no
 non-finite output.
+
+## Follow-up (2026-12-09)
+
+Implemented under ADR-0015 (single sizing and candidate path):
+
+- Q-03 is closed: `TradingService.size_signal` is async and builds the
+  risk view itself in `shadow`/`enforce`; no caller has to await
+  `ensure_portfolio_risk_view()` first.
+- Q-01 measurement changed: in `shadow`, `_select_candidates` sizes every
+  selected candidate each cycle, so the sizing records are complete
+  without a manual `/exchange_execute`. The 14-day soak itself remains an
+  operator step.
+- The view cache now holds up to four cycle keys (ADR-0015 D-e) instead of
+  a single slot, and ranking values out-of-view open positions at their
+  marks (ADR-0015 D-b; Q-06 partially closed).

@@ -464,3 +464,31 @@ git tag series carries the release labels (`v4.0.7` for the feature,
 
 Documentation matches the current code. The portfolio risk mode is `off`,
 the shadow soak is an operator step, and no behavior changed in this pass.
+
+## Integration remediation (2026-12-09, G1–G13)
+
+Owner instruction executed on `main` without stopping for confirmation.
+Decisions and findings F1–F5: `docs/adr/ADR-0015-single-sizing-and-candidate-path.md`.
+Baseline (`00920ae`): 29 failed / 2403 passed / 5 skipped / 19 deselected;
+golden hashes held unchanged after every step.
+
+| Step | Commit | Result |
+|---|---|---|
+| G1 reproduction tests (xfail) | `ab3650c` | 11 xfailed, observed defects |
+| G2 unified sizing | `356a3e0`, docs `b122296` | parity equal, equity 1150 |
+| G3 enforce/shadow/off coverage | `32fe8e9` | Q-03 closed |
+| G4 ranking marks | `cafe37b` | Q-06 partial |
+| G5 `/paper` selection | `d401c8e` | shared `_select_candidates` |
+| G6 shadow sizing evidence | `2968b26` | one event per candidate |
+| G7 view cache per key | `ab56c00` | 2 builds alternating, max 4 |
+| G8 SQLite WAL/timeout/schema | `4d4135d` | wal, 30000, DDL once |
+| G9 dead code | `f985df7`, `52349dd`, `9a1719e` | guards green |
+| G10 version numbering | `621b9ea` | `app_version` stays `6.0.5` |
+| G11 exceptions audit | `b5e57f1` | 218 sites regenerated |
+| G12 ADR and status docs | this entry | ADR-0015 accepted |
+
+Tests added: `test_sizing_parity.py`, `test_paper_selection.py`,
+`test_paper_ledger_connection.py`, `test_portfolio_risk_cache.py`,
+`test_size_signal_async.py`, `test_portfolio_ranking_valuation.py`, plus
+dead-code guards in `test_dead_code_guard.py`. No branch was created, no
+commit was rewritten, and nothing was pushed.

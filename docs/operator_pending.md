@@ -117,11 +117,23 @@ Status: `blocked_by_operator`. None of these were implemented in the v4 run.
 - I-06 Ourbit: still needs official API documentation (see section 7).
 - I-07 sandbox expectations: run `python scripts/probe_exchanges.py` on the
   operator machine and record results in `docs/exchange_probe_results.md`.
-- L-05 sizing reference price: decide entry vs last close. This run changed
-  nothing.
+- L-05 sizing reference price: **decided 2026-12-09** (ADR-0015 D-a):
+  valuation uses the last closed candle and current marks; the order still
+  uses the signal entry. No operator action left on this item.
 - L-06 older signals via `/exchange_execute`: decide whether sending a signal id
   that is not in a fresh analysis should be allowed.
 - Operator tasks unchanged from sections 1-10: probe, key attestation,
   lock-refresh, a real sandbox run, the 14-day soak, written acceptance of
   ADR-0011 and ADR-0012 and the terms-of-use statement, and live activation with
   a human review.
+
+## 12. Portfolio risk shadow soak (Q-01, 2026-12-09)
+
+- Status: `blocked_by_operator` (a calendar period on the operator machine).
+- Action: set `portfolio_risk_mode` to `shadow` in `config.json` and run at
+  least 14 daily cycles.
+- Evidence collection (changed 2026-12-09, ADR-0015 D-d): in `shadow` mode
+  `_select_candidates` sizes every selected candidate once per cycle, so
+  the `portfolio_risk_shadow` log lines are complete without any manual
+  `/exchange_execute` run. Review them against the exit criteria in
+  `docs/runbook.md` section 19.3 before setting `enforce`.

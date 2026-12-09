@@ -42,6 +42,34 @@ in the open lists.
   deterministic fixtures, expanded docs/ADRs, walk-forward/holdout and model
   lifecycle tests added, `.gitignore` denylist complete.
 
+## Integration remediation 2026-12-09
+
+Owner instruction of 2026-12-09, executed on `main` in steps G1–G13.
+Decisions: `docs/adr/ADR-0015-single-sizing-and-candidate-path.md`.
+Baseline before the run (`00920ae`): 29 failed / 2403 passed / 5 skipped /
+19 deselected; golden hashes recorded and unchanged after every step. No
+new branch, no history rewrite, no push.
+
+| Finding | Status | Commit |
+|---|---|---|
+| F1 sizing divergence paper vs exchange | fixed | `356a3e0` |
+| F2 equity/exposure not at marks | fixed | `356a3e0` |
+| F3 `/paper` selection bypassed veto/caps | fixed | `d401c8e` |
+| F4 SQLite: no WAL/timeout, DDL per connection | fixed | `4d4135d` |
+| F5 single-slot portfolio view cache | fixed | `ab56c00` |
+| Enforce/shadow/off sizing coverage (Q-03) | fixed | `32fe8e9` |
+| Ranking equity at marks (Q-06, partial) | fixed | `cafe37b` |
+| Shadow sizing evidence per cycle (Q-01) | fixed | `2968b26` |
+| `app/tasks.py` orphan module | removed | `52349dd` |
+| CoinDesk caller-less helpers | removed | `9a1719e` |
+| Version numbering clarified, value kept | documented | `621b9ea` |
+| Exceptions audit re-verified (218 sites) | documented | `b5e57f1` |
+
+Still open and untouched by this run: the Q-01 14-day shadow soak itself
+(operator step), live execution, and every operator/out-of-scope item
+listed in the instruction (key rotation, Redis/Binance/CoinDesk hosts,
+probe/sandbox, lock refresh, model training).
+
 ## Remaining â€” still true, verified
 
 - [ ] Live execution: no live-exchange adapter exists; paper only. Out of
@@ -110,24 +138,21 @@ in the open lists.
 
 ## New issues for the next phase â€” in fix order
 
-1. Remove dead `scripts/run_golden.py` (near-duplicate of
-   `tests/golden/record_signals.py` with a hardcoded `C:/ME/YujTrade` path)
-   and dead `scripts/install_mock.py` (pandas_ta mock nothing imports).
-   Evidence: zero references repo-wide outside themselves. Add
-   importer-absence tests first, then delete.
-2. Remove tracked junk `symtemp.txt` (208-byte stale symbol list from the
-   initial commit, referenced nowhere). Same proof-then-delete discipline.
-3. Fix the stale `BacktestingEngine` claim in
-   `tests/unit/strategy/test_signal_tracker.py` (the engine was deleted in
-   v4.0; the docstring still names it the only `resolve()` caller) and audit
-   remaining test prose for references to removed code.
-4. Remove or wire the four caller-less fetcher methods
+1. ~~Remove dead `scripts/run_golden.py` and `scripts/install_mock.py`.~~
+   **Resolved (verified 2026-12-09)**: neither file is tracked any more;
+   `tests/unit/scripts/test_dead_code_guard.py` keeps them gone.
+2. ~~Remove tracked junk `symtemp.txt`.~~ **Resolved (verified
+   2026-12-09)**: not tracked any more, guarded by the same dead-code test.
+3. ~~Fix the stale `BacktestingEngine` claim in
+   `tests/unit/strategy/test_signal_tracker.py`.~~ **Resolved (verified
+   2026-12-09)**: no `BacktestingEngine` reference remains in that file.
+4. ~~Remove or wire the four caller-less fetcher methods
    (`get_exchange_info`, `get_all_futures_symbols`, `get_circulating_supply`,
-   `get_all_assets` â€” definition-only matches repo-wide). If exchange
-   filters are wanted, that needs its own proposal first. Update 2026-12-09
+   `get_all_assets`).~~ **Resolved (verified 2026-12-09)**: all four are
+   gone from production code and listed in `REMOVED_METHODS`. Update
    (G9c): the two caller-less CoinDesk helpers (`get_latest_news`,
-   `get_bitcoin_price_index`) were removed the same way and added to
-   `REMOVED_METHODS` in `tests/unit/scripts/test_dead_code_guard.py`.
+   `get_bitcoin_price_index`) were removed the same way. If exchange
+   filters are wanted, that needs its own proposal first.
 5. Deduplicate OHLCV caching: `fetch_ohlcv_data` caches per timeframe and
    `_get_higher_tf_data` re-fetches and re-caches the same candles under the
    `mtf_analysis` TTL. Share one entry per symbol/timeframe/limit.
@@ -135,13 +160,12 @@ in the open lists.
    `get_fundamental_data`/`get_onchain_data` hit the network once per
    symbol per timeframe (5x per run). Cache per analysis cycle, not per
    call. Changes fetch timing, so propose before implementing.
-7. Sync `sqlite3` in async paths (`SchedulerStore`, `IndicatorHistoryWarehouse`,
-   `PaperLedger` hold a blocking connection). Measure loop impact first,
-   then migrate behind the same discipline as the asset-reference store.
-   (Warehouse + SchedulerStore + `PaperLedger` are migrated â€” see
-   IMPROVEMENT_REPORT.md Phase 1.) Update 2026-12-09 (G8): `PaperLedger` and
-   `SchedulerStore` additionally use WAL, a 30 s busy timeout and
-   once-per-instance schema setup; per-call connections remain (G-23).
+7. ~~Sync `sqlite3` in async paths (`SchedulerStore`,
+   `IndicatorHistoryWarehouse`, `PaperLedger`).~~ **Resolved**: all three
+   stores are on `aiosqlite` (see IMPROVEMENT_REPORT.md Phase 1). Update
+   2026-12-09 (G8): `PaperLedger` and `SchedulerStore` additionally use
+   WAL, a 30 s busy timeout and once-per-instance schema setup; per-call
+   connections remain (G-23, accepted).
 8. Feature store for training reuse. The Phase 3 prediction trace records
    what the model saw at prediction time; a store that training can consume
    needs its own OpenSpec proposal (`add-feature-store`) before it is built.
@@ -418,12 +442,12 @@ Evidence: `docs/remediation/app-log-2026-10-24.md`.
 Items resolved with the safe default of ADR-0011 and ADR-0012. Each one is a
 blocked decision, not a silent assumption.
 
-- [ ] `TradingService.execute_signal` and `TradingService.portfolio_snapshot`
-  are called by `app/telegram_bot.py` and stubbed by the app tests, but the
-  methods are absent from `services/trading_service.py`. The gap predates the
-  exchange work and is untouched by it; `/paper`, `/portfolio` and
-  `/health` raise `AttributeError` until it is closed. The exchange path does
-  not depend on these methods.
+- [x] ~~`TradingService.execute_signal` and
+  `TradingService.portfolio_snapshot` are absent from
+  `services/trading_service.py`.~~ **Obsolete, closed 2026-12-09**: both
+  methods exist (see also G-11) and `/paper` executes through them;
+  `execute_signal` now sizes through the shared async `size_signal` path
+  (ADR-0015 D-c). Recorded here so the stale claim is not re-opened.
 - [ ] `lbank2` does not exist in `ccxt==4.5.90`; the `lbank` class reports
   `version == "v2"` and is used instead. Recorded in ADR-0011.
 - [ ] The LBank permission endpoint is `supplement/api_Restrictions`, not
