@@ -24,7 +24,8 @@ in the open lists.
   `signals_baseline.json` `CAC5D8A6...`, `backtest_baseline.json` `833F5643...`.
 - [x] `docs/exceptions_audit.md` regenerated: all 159 `except Exception`
   sites re-verified with current line numbers; every handler logs or
-  re-raises.
+  re-raises. Re-verified 2026-12-09 (G11): 218 sites in current production
+  code, table regenerated from an AST scan.
 - [x] Cache TTL consistency (3 commits, no behavior change): every effective
   TTL asserted by `tests/unit/common/test_cache_ttl_config.py` (23 tests),
   integer-literal `ex=`/`cache_ttl` forbidden by
