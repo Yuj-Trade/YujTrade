@@ -1,7 +1,7 @@
 # paper-execution Specification
 
 ## Purpose
-TBD - created by archiving change add-paper-execution-path. Update Purpose after archive.
+Paper-only signal execution persisting open positions in append-only ledger tables and resolving them through the shared domain resolver.
 ## Requirements
 ### Requirement: Paper signal execution
 

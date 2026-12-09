@@ -1,7 +1,7 @@
 # feature-store Specification
 
 ## Purpose
-TBD - created by archiving change add-feature-store. Update Purpose after archive.
+Persists the exact model input vector at prediction time and labels it with the next closed candle, so training can reuse stored vectors.
 ## Requirements
 ### Requirement: Feature vector persistence
 

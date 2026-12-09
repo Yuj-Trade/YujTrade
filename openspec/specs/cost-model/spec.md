@@ -1,7 +1,7 @@
 # cost-model Specification
 
 ## Purpose
-TBD - created by archiving change add-cost-model-v2. Update Purpose after archive.
+One shared cost profile (fees, slippage, funding) charged identically by the performance report, the paper engine and the simulator.
 ## Requirements
 ### Requirement: Cost profile
 

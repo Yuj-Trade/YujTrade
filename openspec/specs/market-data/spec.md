@@ -1,7 +1,7 @@
 # market-data Specification
 
 ## Purpose
-TBD - created by archiving change add-time-range-ohlcv-fetch. Update Purpose after archive.
+OHLCV fetching (paged time ranges and cache tiers) and validation feeding indicators, features and signal generation.
 ## Requirements
 ### Requirement: Time-range OHLCV fetch
 
