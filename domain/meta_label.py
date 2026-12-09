@@ -121,7 +121,7 @@ def platt_calibrate(
     for _ in range(steps):
         gradient_slope = 0.0
         gradient_intercept = 0.0
-        for score, target in zip(checked, targets):
+        for score, target in zip(checked, targets, strict=True):
             prediction = 1.0 / (1.0 + math.exp(-(slope * score + intercept)))
             error = prediction - target
             gradient_slope += error * score
@@ -166,7 +166,7 @@ def brier_score(probs: Sequence[float], labels: Sequence[int]) -> float:
     if not probs:
         return 0.0
     total = 0.0
-    for probability, label in zip(probs, labels):
+    for probability, label in zip(probs, labels, strict=True):
         number = float(probability)
         if not math.isfinite(number):
             raise ValueError("probabilities must be finite")
@@ -182,7 +182,7 @@ def reliability_bins(
     bins = max(1, int(n_bins))
     collected: list[list[float]] = [[] for _ in range(bins)]
     outcomes: list[list[float]] = [[] for _ in range(bins)]
-    for probability, label in zip(probs, labels):
+    for probability, label in zip(probs, labels, strict=True):
         number = float(probability)
         if not math.isfinite(number):
             raise ValueError("probabilities must be finite")

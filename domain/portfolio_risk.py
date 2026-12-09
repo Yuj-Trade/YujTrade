@@ -1,6 +1,6 @@
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 
 @dataclass(frozen=True)
@@ -25,9 +25,7 @@ def _check_vector(values: Sequence[float], name: str) -> tuple[float, ...]:
     return tuple(checked)
 
 
-def _check_matrix(
-    matrix: Sequence[Sequence[float]], name: str
-) -> tuple[tuple[float, ...], ...]:
+def _check_matrix(matrix: Sequence[Sequence[float]], name: str) -> tuple[tuple[float, ...], ...]:
     checked: list[tuple[float, ...]] = []
     for row_index, row in enumerate(matrix):
         checked.append(_check_vector(row, f"{name}[{row_index}]"))
@@ -340,9 +338,7 @@ def _cvar_bisect(
     high = 1.0
     for _ in range(60):
         middle = (low + high) / 2.0
-        candidate = tuple(
-            book_series[t] + middle * cand_series[t] for t in range(len(book_series))
-        )
+        candidate = tuple(book_series[t] + middle * cand_series[t] for t in range(len(book_series)))
         if cvar95(candidate) <= cvar_cap:
             low = middle
         else:

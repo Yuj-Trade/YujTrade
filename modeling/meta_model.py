@@ -131,10 +131,6 @@ def build_model(rows: Sequence[MetaLabelRow]) -> tuple[MetaLabelModel, MetaLabel
     train_count, calibration_count, evaluation_count = split_counts(len(ordered))
     if train_count <= 0 or train_count + calibration_count > len(ordered):
         raise ValueError("not enough rows for the time-ordered split")
-    train_rows = ordered[:train_count]
-    calibration_rows = ordered[train_count : train_count + calibration_count]
-    evaluation_rows = ordered[train_count + calibration_count :]
-
     features = design_matrix(ordered, feature_list)
     labels = np.asarray([row.label for row in ordered], dtype=float)
     booster = XGBClassifier(

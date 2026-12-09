@@ -36,9 +36,9 @@ from modeling.learner import ModelLearner
 from modeling.model_manager import ModelDataProvider, ModelManager
 from strategy.multi_timeframe import MultiTimeframeAnalyzer
 from strategy.prediction_trace import PredictionTraceRecorder
+from strategy.regime_model import RegimeService
 from strategy.signal_generator import SignalGenerator
 from strategy.signal_ranking import SignalRanking
-from strategy.regime_model import RegimeService
 from strategy.signal_tracker import OpenSignal, SignalTracker, make_signal_id
 from trading.event_veto import EventVetoService
 from trading.execution import ExchangeAdapter, ExecutionEngine

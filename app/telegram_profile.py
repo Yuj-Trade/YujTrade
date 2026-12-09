@@ -23,13 +23,13 @@ from config.profile_schema import (
     KIND_MAP,
     PENDING_INPUT_SECONDS,
     PROVIDER_KEY_NAMES,
-    SECTIONS,
     SECTION_ANALYSIS,
     SECTION_EXCHANGE_KEYS,
     SECTION_NOTIFICATIONS,
     SECTION_RISK,
     SECTION_SERVICE_KEYS,
     SECTION_STOP_TARGET,
+    SECTIONS,
     TIME_FRAMES,
     effective_step,
     entries_for_section,
@@ -1660,9 +1660,11 @@ class TelegramProfileMenu:
             )
         rows.append(self._nav(f"pf:venue:{exchange_id}:1"))
         safety = self._t("live_safety" if environment == "live" else "sandbox_safety")
+        env_label = self._environment_label(environment)
+        crumb = self._crumb(self._t("menu_exchange_keys"), spec.display_name, env_label)
         text = (
-            f"{self._crumb(self._t('menu_exchange_keys'), spec.display_name, self._environment_label(environment))}\n"
-            f"{self._t('env_screen', name=spec.display_name, environment=self._environment_label(environment))}\n"
+            f"{crumb}\n"
+            f"{self._t('env_screen', name=spec.display_name, environment=env_label)}\n"
             + "\n".join(status_lines)
             + f"\n{safety}"
         )
@@ -1756,10 +1758,17 @@ class TelegramProfileMenu:
         rows.append(self._nav(f"pf:env:{exchange_id}:{environment}"))
         status = self._status(stored)
         safety = self._t("live_safety" if environment == "live" else "sandbox_safety")
-        text = (
-            f"{self._crumb(self._t('menu_exchange_keys'), spec.display_name, self._environment_label(environment), field)}\n"
-            f"{self._t('field_screen', name=spec.display_name, environment=self._environment_label(environment), field=field, status=status, safety=safety)}"
+        env_label = self._environment_label(environment)
+        crumb = self._crumb(self._t("menu_exchange_keys"), spec.display_name, env_label, field)
+        field_text = self._t(
+            "field_screen",
+            name=spec.display_name,
+            environment=env_label,
+            field=field,
+            status=status,
+            safety=safety,
         )
+        text = f"{crumb}\n{field_text}"
         await self._edit(update, text, InlineKeyboardMarkup(rows))
 
     async def service_keys(self, update: Any, context: Any) -> None:
@@ -2062,10 +2071,17 @@ class TelegramProfileMenu:
                     )
                 ],
             ]
+            env_label = self._environment_label(environment)
+            crumb = self._crumb(self._t("menu_exchange_keys"), spec.display_name, env_label, field)
+            question = self._t(
+                "delete_key_question",
+                field=field,
+                exchange_id=exchange_id,
+                environment=env_label,
+            )
             await self._edit(
                 update,
-                f"{self._crumb(self._t('menu_exchange_keys'), spec.display_name, self._environment_label(environment), field)}\n"
-                f"{self._t('delete_key_question', field=field, exchange_id=exchange_id, environment=self._environment_label(environment))}",
+                f"{crumb}\n{question}",
                 InlineKeyboardMarkup(rows),
             )
             return

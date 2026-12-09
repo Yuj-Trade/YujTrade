@@ -26,7 +26,7 @@ def _close_by_timestamp(frame: Any) -> dict[Any, float]:
     else:
         index = pd.to_datetime(frame.index, utc=True, errors="coerce")
     values = pd.to_numeric(frame["close"], errors="coerce")
-    for moment, value in zip(index, values):
+    for moment, value in zip(index, values, strict=True):
         if moment is None or pd.isna(moment):
             continue
         if value is None or pd.isna(value):
@@ -39,7 +39,7 @@ def _close_by_timestamp_dict(frame: dict[str, Any]) -> dict[Any, float]:
     closes: dict[Any, float] = {}
     timestamps = frame.get("timestamp") or frame.get("timestamps") or []
     values = frame.get("close") or frame.get("closes") or []
-    for moment, value in zip(timestamps, values):
+    for moment, value in zip(timestamps, values, strict=False):
         if moment is None:
             continue
         try:
@@ -114,13 +114,9 @@ async def build_portfolio_risk_view(
         else:
             dropped.append(symbol)
     if dropped:
-        logger.warning(
-            f"portfolio_view_symbols_dropped: {dropped} below min overlap {min_overlap}"
-        )
+        logger.warning(f"portfolio_view_symbols_dropped: {dropped} below min overlap {min_overlap}")
     if len(kept) < 2:
-        logger.warning(
-            f"portfolio_view_unavailable: only {len(kept)} symbol(s) meet min overlap"
-        )
+        logger.warning(f"portfolio_view_unavailable: only {len(kept)} symbol(s) meet min overlap")
         raise PortfolioRiskUnavailable("fewer than two symbols meet the minimum overlap")
 
     close_rows: list[list[float]] = []

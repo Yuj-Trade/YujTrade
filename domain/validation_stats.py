@@ -46,7 +46,7 @@ def skewness(returns: Sequence[float]) -> float:
     second = _moment(values, 2)
     if second <= 0.0:
         return 0.0
-    return _moment(values, 3) / second**1.5
+    return float(_moment(values, 3) / second**1.5)
 
 
 def kurtosis(returns: Sequence[float]) -> float:
@@ -132,7 +132,7 @@ def pbo_cscv(returns_matrix: Sequence[Sequence[float]], splits: int) -> float:
         raise ValueError("splits must be even and at least four")
     if groups > len(rows):
         raise ValueError("splits must not exceed the number of observations")
-    blocks = _blocks(rows, groups)
+    _blocks(rows, groups)
     configurations = len(rows[0])
     if configurations < 2:
         raise ValueError("pbo_cscv needs at least two configurations")
@@ -152,9 +152,7 @@ def pbo_cscv(returns_matrix: Sequence[Sequence[float]], splits: int) -> float:
             in_sample_sharpes.append(sharpe(in_sample))
             out_of_sample_sharpes.append(sharpe(out_of_sample_values))
         best = max(range(configurations), key=lambda index: in_sample_sharpes[index])
-        rank = 1 + sum(
-            1 for value in out_of_sample_sharpes if value > out_of_sample_sharpes[best]
-        )
+        rank = 1 + sum(1 for value in out_of_sample_sharpes if value > out_of_sample_sharpes[best])
         if _logit(rank, configurations) <= 0.0:
             failures += 1
         paths += 1

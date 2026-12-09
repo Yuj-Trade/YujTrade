@@ -96,7 +96,7 @@ def allowed_assets(symbols: list[str] | None = None) -> list[str]:
 
 
 def content_hash(source_id: str, title: str) -> str:
-    return sha256(f"{source_id}{title}".encode("utf-8")).hexdigest()
+    return sha256(f"{source_id}{title}".encode()).hexdigest()
 
 
 def _item_fields(item: dict[str, Any]) -> tuple[str, str, str]:

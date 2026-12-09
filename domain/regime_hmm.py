@@ -70,9 +70,7 @@ def _initial_parameters(
     return tuple(means), tuple(variances)
 
 
-def _gaussian_log_probability(
-    value: float, mean: float, variance: float
-) -> float:
+def _gaussian_log_probability(value: float, mean: float, variance: float) -> float:
     if variance <= 0.0:
         raise ValueError("variance must be positive")
     return -0.5 * (math.log(TWO_PI * variance) + (value - mean) ** 2 / variance)
@@ -104,9 +102,7 @@ def _forward(
     scales: list[float] = []
     logs: list[list[float]] = []
     emissions = _emission(observations[0], parameters.means, parameters.variances)
-    previous = [
-        parameters.initial[index] * math.exp(emissions[index]) for index in range(states)
-    ]
+    previous = [parameters.initial[index] * math.exp(emissions[index]) for index in range(states)]
     total = math.fsum(previous)
     if total <= 0.0:
         raise ValueError("forward pass collapsed")
@@ -117,8 +113,7 @@ def _forward(
         current: list[float] = []
         for index in range(states):
             weight = math.fsum(
-                logs[-1][previous_index]
-                * parameters.transitions[previous_index][index]
+                logs[-1][previous_index] * parameters.transitions[previous_index][index]
                 for previous_index in range(states)
             )
             current.append(weight * math.exp(emissions[index]))
@@ -141,9 +136,7 @@ def _backward(
     result: list[list[float]] = [[0.0] * states for _ in range(length)]
     result[length - 1] = [1.0] * states
     for position in range(length - 2, -1, -1):
-        emissions = _emission(
-            observations[position + 1], parameters.means, parameters.variances
-        )
+        emissions = _emission(observations[position + 1], parameters.means, parameters.variances)
         for index in range(states):
             total = 0.0
             for next_index in range(states):
@@ -167,15 +160,12 @@ def _baum_welch(
     size = len(observations)
     off_diagonal = max(0.0, min(1.0, (1.0 - diagonal_transition) / max(1, states - 1)))
     transitions = tuple(
-        tuple(
-            diagonal_transition if row == column else off_diagonal
-            for column in range(states)
-        )
+        tuple(diagonal_transition if row == column else off_diagonal for column in range(states))
         for row in range(states)
     )
     parameters = HMMParameters(
-        means=tuple(tuple(row) for row in means),
-        variances=tuple(tuple(row) for row in variances),
+        means=tuple((float(row[0]), float(row[1])) for row in means),
+        variances=tuple((float(row[0]), float(row[1])) for row in variances),
         transitions=transitions,
         initial=tuple(1.0 / states for _ in range(states)),
         log_likelihood_threshold=0.0,
@@ -186,10 +176,7 @@ def _baum_welch(
         logs, scales, log_likelihood = _forward(observations, parameters)
         backward = _backward(observations, parameters, scales)
         gamma = [
-            [
-                logs[position][index] * backward[position][index]
-                for index in range(states)
-            ]
+            [logs[position][index] * backward[position][index] for index in range(states)]
             for position in range(size)
         ]
         for position in range(size):
@@ -200,9 +187,7 @@ def _baum_welch(
         new_initial = list(gamma[0])
         new_transitions = [[0.0] * states for _ in range(states)]
         for row in range(states):
-            row_total = math.fsum(
-                gamma[position][row] for position in range(size - 1)
-            )
+            row_total = math.fsum(gamma[position][row] for position in range(size - 1))
             if row_total <= 0.0:
                 new_transitions[row][row] = 1.0
                 continue
@@ -250,8 +235,8 @@ def _baum_welch(
                     / weight_total,
                 )
         parameters = HMMParameters(
-            means=tuple(tuple(row) for row in new_means),
-            variances=tuple(tuple(row) for row in new_variances),
+            means=tuple((float(row[0]), float(row[1])) for row in new_means),
+            variances=tuple((float(row[0]), float(row[1])) for row in new_variances),
             transitions=tuple(tuple(row) for row in new_transitions),
             initial=tuple(max(1e-6, value) for value in new_initial),
             log_likelihood_threshold=0.0,
@@ -301,9 +286,7 @@ def fit_regime(
     parameters, log_likelihood = _baum_welch(
         scaled, means, variances, iterations, diagonal_transition
     )
-    scores = [
-        max(_emission(row, parameters.means, parameters.variances)) for row in scaled
-    ]
+    scores = [max(_emission(row, parameters.means, parameters.variances)) for row in scaled]
     threshold = _percentile(scores, unknown_percentile)
     names = state_names(parameters.means)
     return (
@@ -351,9 +334,7 @@ def filter_states(
     result: list[dict[str, float | str | bool]] = []
     for position, observation in enumerate(scaled):
         emissions = _emission(observation, parameters.means, parameters.variances)
-        updated = [
-            posterior[index] * math.exp(emissions[index]) for index in range(states)
-        ]
+        updated = [posterior[index] * math.exp(emissions[index]) for index in range(states)]
         total = math.fsum(updated)
         if total <= 0.0:
             posterior = list(parameters.initial)
