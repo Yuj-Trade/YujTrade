@@ -775,7 +775,9 @@ out-of-range value raises `ValueError` and the stack refuses to start.
    change; the log records what `enforce` would have done.
 2. Run at least 14 daily cycles and review the `portfolio_risk_shadow` lines:
    they carry the symbol, the timeframe, the scale `k`, the binding check and
-   `would_reject`.
+   `would_reject`. In `shadow` mode every selected candidate is sized once
+   per cycle (`_select_candidates` calls `size_signal` for the log only), so
+   the sizing records are complete without any manual `/exchange_execute`.
 3. Set `portfolio_risk_mode` to `enforce` only after the exit criteria below.
 4. Roll back at any moment by setting the mode to `off` and restarting. No
    position, no ledger row and no state file depends on the mode.

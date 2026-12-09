@@ -68,6 +68,7 @@ def _service(mode="enforce"):
         max_portfolio_cvar95_pct=4.0,
         min_effective_bets=2.0,
         min_portfolio_scale=0.25,
+        correlation_penalty_weight=0.5,
         risk_budget_bonus_weight=0.1,
     )
     risk._key = None
@@ -146,6 +147,56 @@ async def test_off_size_signal_never_builds_a_view(monkeypatch):
     assert builds == 0
     assert reason == "ok"
     assert amount > 0
+
+
+async def test_shadow_selection_sizes_every_candidate_without_changing_output(monkeypatch):
+    from config.logger import logger
+
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        return _view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    signals = [_signal(), _signal()]
+    signals[1] = TradingSignal(
+        symbol="ETH/USDT",
+        signal_type=SignalType.BUY,
+        entry_price=100.0,
+        exit_price=140.0,
+        stop_loss=80.0,
+        timestamp=datetime.now(UTC),
+        timeframe="1d",
+        confidence_score=80.0,
+        reasons=["test"],
+        risk_reward_ratio=2.0,
+        predicted_profit=40.0,
+        volume_analysis={"volume_ratio": 2.0},
+        market_context={"trend_strength": "STRONG"},
+        dynamic_levels={},
+    )
+
+    def prepare(service):
+        service.config_manager = SimpleNamespace(
+            get=lambda key, default=None: 5 if key == "max_signals_per_timeframe" else default
+        )
+        service._cycle_log = logger
+        service._run_id = "cycle-shadow-selection"
+        service.meta_label_service = SimpleNamespace(mode="off")
+        service.event_veto = None
+        return service
+
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="INFO")
+    try:
+        shadow_result = await prepare(_service(mode="shadow"))._select_candidates(list(signals))
+    finally:
+        logger.remove(handler_id)
+    off_result = await prepare(_service(mode="off"))._select_candidates(list(signals))
+
+    assert [signal.symbol for signal in shadow_result] == [signal.symbol for signal in off_result]
+    sizing_events = [
+        event for event in events if "portfolio_risk_shadow:" in event and "k=" in event
+    ]
+    assert len(sizing_events) == len(shadow_result) == 2
 
 
 async def test_enforce_size_signal_reports_unavailable_view(monkeypatch):

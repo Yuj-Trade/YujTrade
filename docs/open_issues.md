@@ -527,7 +527,10 @@ baselines are byte-identical. Decisions: ADR-0014.
   records reviewed before `enforce` is set. Exit criteria recorded in
   `docs/runbook.md` section 19.3 and ADR-0014: view built in more than 98% of
   cycles, rejection rate 5-40% of candidates, no single check rejecting more
-  than 80%, no non-finite output. Operator step.
+  than 80%, no non-finite output. Operator step. The sizing evidence is now
+  collected automatically: in `shadow` mode `_select_candidates` sizes every
+  selected candidate each cycle, so no manual `/exchange_execute` run is
+  needed to gather `portfolio_risk_shadow` records.
 - [ ] Q-02 (P3) Prometheus series for the portfolio checks are not emitted.
   `common/metrics.py` was not modified by the implementation brief's explicit
   path list, so the only evidence is the structured log

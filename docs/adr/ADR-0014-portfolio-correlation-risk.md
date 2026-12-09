@@ -118,7 +118,10 @@ are a follow-up, tracked in `docs/open_issues.md`.
 ## Rollout
 
 The operator moves to `shadow` for at least 14 daily cycles, reviews the
-`portfolio_risk_shadow` records, and only then sets `enforce`. Proposed exit
+`portfolio_risk_shadow` records, and only then sets `enforce`. Since
+2026-12-09 (ADR-0015) the shadow sizing records come from `_select_candidates`
+sizing every selected candidate each cycle, so collecting them no longer
+needs a manual `/exchange_execute` run. Proposed exit
 criteria for the shadow phase, recorded here and in `docs/open_issues.md`:
 view unavailable in fewer than 2% of cycles; rejection rate between 5% and 40%
 of candidates; no single check rejecting more than 80% of candidates; no

@@ -826,6 +826,10 @@ class TradingService(ModelDataProvider):
             max_signals = 3
         final_signals = capped_signals[:max_signals]
 
+        if self.portfolio_risk is not None and self.portfolio_risk.config.mode == "shadow":
+            for signal in final_signals:
+                await self.size_signal(signal)
+
         if final_signals:
             self._log().info(
                 f"Selected {len(final_signals)} top quality long-term signals "
