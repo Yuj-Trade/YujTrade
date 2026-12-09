@@ -1,3 +1,4 @@
+import ast
 import subprocess
 from pathlib import Path
 
@@ -83,6 +84,24 @@ def test_config_json_stays_untracked():
     assert "config.json" not in tracked
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "config.json" in gitignore
+
+
+def test_no_production_import_of_app_tasks():
+    offenders = []
+    for name in _tracked():
+        if not name.endswith(".py") or name.startswith(("tests/", "skills/", "copyfile/", "Main/")):
+            continue
+        tree = ast.parse((ROOT / name).read_text(encoding="utf-8", errors="ignore"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                if any(alias.name == "app.tasks" for alias in node.names):
+                    offenders.append(name)
+            elif isinstance(node, ast.ImportFrom):
+                if node.module == "app.tasks":
+                    offenders.append(name)
+                elif node.module == "app" and any(alias.name == "tasks" for alias in node.names):
+                    offenders.append(name)
+    assert offenders == []
 
 
 def test_backtrader_neither_declared_nor_imported():
