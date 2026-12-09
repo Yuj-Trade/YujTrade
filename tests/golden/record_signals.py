@@ -100,7 +100,11 @@ async def record_signals_baseline(output_path=None):
                         "stop": signal.stop_loss,
                         "target": signal.exit_price,
                         "risk_reward_ratio": signal.risk_reward_ratio,
-                        "confidence_score": signal.confidence_score,
+                        "confidence_score": (
+                            round(signal.confidence_score, 6)
+                            if signal.confidence_score is not None
+                            else None
+                        ),
                         "threshold_used": signal.threshold_used,
                     }
                     all_signals.append(signal_dict)
