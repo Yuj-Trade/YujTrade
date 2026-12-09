@@ -535,12 +535,16 @@ baselines are byte-identical. Decisions: ADR-0014.
   `portfolio_view_unavailable`). A follow-up can add the rejection counter,
   the scale histogram, the volatility and cluster gauges and the view-build
   duration to the existing pattern.
-- [ ] Q-03 (P3) `enforce` needs the risk view to be built before
-  `size_signal_for` runs, because the view is async and sizing stays sync.
-  `/exchange_execute` (and any other caller) must await
-  `TradingService.ensure_portfolio_risk_view()` first, otherwise enforce
-  refuses with `portfolio:corr_unavailable`. `app/telegram_bot.py` does this;
-  a new async caller must do the same. Not covered by a test.
+- [x] Q-03 (P3) `enforce` needs the risk view to be built before
+  `size_signal_for` runs. **Resolved 2026-12-09**: `TradingService.size_signal`
+  is async and awaits `ensure_portfolio_risk_view()` itself whenever the mode
+  is not `off`, so no caller has to remember it; a failed build surfaces as
+  `portfolio:corr_unavailable`. Covered by
+  `tests/unit/services/test_size_signal_async.py`
+  (`test_enforce_size_signal_builds_view_when_missing`,
+  `test_enforce_size_signal_reports_unavailable_view`,
+  `test_shadow_size_signal_logs_and_keeps_size`,
+  `test_off_size_signal_never_builds_a_view`).
 - [ ] Q-04 (P3) The CVaR check assumes `cvar95` is nondecreasing in the scale
   factor. It holds for the 5% tail of a linear combination of return series,
   but the bisection result is not proven optimal for every book; the existing

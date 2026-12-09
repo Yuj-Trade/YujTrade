@@ -109,6 +109,45 @@ async def test_enforce_size_signal_builds_view_when_missing(monkeypatch):
     assert amount > 0
 
 
+async def test_shadow_size_signal_logs_and_keeps_size(monkeypatch):
+    from config.logger import logger
+
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        return _view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="INFO")
+    try:
+        shadow_service = _service(mode="shadow")
+        shadow_amount, shadow_reason = await shadow_service.size_signal(_signal())
+    finally:
+        logger.remove(handler_id)
+    off_service = _service(mode="off")
+    off_amount, off_reason = await off_service.size_signal(_signal())
+    assert shadow_reason == "ok"
+    assert off_reason == "ok"
+    assert shadow_amount == off_amount
+    shadow_events = [event for event in events if "portfolio_risk_shadow" in event]
+    assert len(shadow_events) == 1
+
+
+async def test_off_size_signal_never_builds_a_view(monkeypatch):
+    builds = 0
+
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        nonlocal builds
+        builds += 1
+        return _view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    service = _service(mode="off")
+    amount, reason = await service.size_signal(_signal())
+    assert builds == 0
+    assert reason == "ok"
+    assert amount > 0
+
+
 async def test_enforce_size_signal_reports_unavailable_view(monkeypatch):
     async def failing_build(provider, symbols, lookback, min_overlap):
         raise PortfolioRiskUnavailable("no view")
