@@ -87,6 +87,7 @@ def test_config_json_stays_untracked():
 
 
 def test_no_production_import_of_app_tasks():
+    assert not (ROOT / "app" / "tasks.py").exists()
     offenders = []
     for name in _tracked():
         if not name.endswith(".py") or name.startswith(("tests/", "skills/", "copyfile/", "Main/")):

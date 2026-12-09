@@ -139,8 +139,9 @@ The policy (`application/outcome_policy.py`) decides the mode, the eligible
 kinds, the eligible timeframes, the lower bound and the delivery limits
 from the configuration. The channel is the `OutcomeNotifier` protocol
 (`application/outcome_ports.py`), so a new channel does not touch the
-domain or the loop. `app/tasks.py` is not wired to this flow and must never
-run a second stack or a second tracker over the same history.
+domain or the loop. There is exactly one stack and one tracker:
+`create_trading_stack()` in `main.py` is the only composition root (the
+orphaned second-stack module was removed 2026-12-09).
 
 Decisions: `docs/adr/ADR-0010-signal-outcome-notifications.md`.
 

@@ -26,7 +26,7 @@ Layer map:
 | `services/` | `trading_service.py` — `create_trading_stack()` is the only composition root. |
 | `common/` | Shared models (`core.py`), `constants.py` (timeframes, symbols, `LONG_TERM_CONFIG`), cache, exceptions, utils. |
 | `config/` | `settings.py` (`SecretsManager`, `ConfigManager`), `logger.py` (loguru). |
-| `app/` | `telegram_bot.py` (TelegramBotHandler), `tasks.py`. |
+| `app/` | `telegram_bot.py` (TelegramBotHandler). |
 | `utils/` | `background_manager`, `circuit_breaker`, `resource_manager`, `security` (`KeyEncryptor`), `scheduler_store`. |
 | `scripts/` | Operator entry points (see Commands). |
 | `tests/` | 725 default-gate tests plus slow golden/holdout tests (`tests/golden/`). |

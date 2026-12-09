@@ -181,11 +181,11 @@ in the open lists.
     `data/intrabar_feed.py:NullIntrabarPriceFeed`) and nothing is wired: the
     data provider offers no intrabar stream. See
     `docs/adr/ADR-0010-signal-outcome-notifications.md`.
-16. `app/tasks.py` and the `TaskServiceContainer` build a second stack and
-    a second `SignalTracker` over the same `signal_history.json`. They must
-    never run at the same time as the main tracker: the two trackers would
-    overwrite each other's history and the notification state. `app/tasks.py`
-    is not wired to the outcome watch loop.
+16. ~~`app/tasks.py` and the `TaskServiceContainer` build a second stack and
+    a second `SignalTracker` over the same `signal_history.json`.~~
+    **Resolved 2026-12-09 (G9b)**: the orphaned module and its tests are
+    deleted; `tests/unit/scripts/test_dead_code_guard.py` now guards against
+    any production import of `app.tasks` and against the file returning.
 17. ~~The outcome watch fetches the candles with a count, not a time range.~~
     **Resolved 2026-10-29** (`870d0c4`). `_watch_group` calls
     `fetch_ohlcv_range(symbol, timeframe, oldest, now)`, so a signal observed

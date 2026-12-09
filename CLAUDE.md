@@ -60,7 +60,7 @@ Layer map:
 | `analysis/` | `market_analyzer`, `correlation`, `scoring`, `portfolio_covariance` |
 | `common/` | Shared models (`core.py`), `constants.py`, cache, exceptions, utils |
 | `config/` | `settings.py` (`SecretsManager`, `ConfigManager`), `logger.py` |
-| `app/` | `telegram_bot.py` (TelegramBotHandler), `tasks.py` |
+| `app/` | `telegram_bot.py` (TelegramBotHandler) |
 | `utils/` | `background_manager` (BackgroundTaskManager), `circuit_breaker`, `resource_manager` (ResourceManager), `security` (KeyEncryptor) |
 | `openspec/` | Spec-driven development — see its `AGENTS.md` |
 
@@ -134,7 +134,7 @@ The repository is organized by responsibility rather than by framework:
 | Backtesting | `backtesting/simulator.py`, `walk_forward.py`, `montecarlo.py`, and `historical_signals.py`; historical paths must remain causal and deterministic |
 | Trading | `trading/execution.py`, `paper_trading.py`, `orders.py`, `risk_manager.py`, `margin.py`, `portfolio.py`, `portfolio_risk_service.py`, and append-only `ledger.py` |
 | Runtime support | `config/settings.py`, `config/logger.py`, `common/*`, and `utils/*` for configuration, logging, caching, resources, scheduling, resilience, and encryption |
-| Telegram application | `app/telegram_bot.py` and `app/tasks.py`; administrator-only commands include report-only `/signals` and explicit `/paper` execution |
+| Telegram application | `app/telegram_bot.py`; administrator-only commands include report-only `/signals` and explicit `/paper` execution |
 | Operations and checks | `scripts/*`, `Dockerfile`, `.github/workflows/ci.yml`, `tests/`, `docs/`, and `openspec/` |
 
 Do not infer package ownership from a convenient import. Keep the dependency
