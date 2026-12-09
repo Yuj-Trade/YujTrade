@@ -12,6 +12,8 @@ REMOVED_METHODS = (
     "get_circulating_supply",
     "get_all_assets",
     "mtf_analysis_key",
+    "get_latest_news",
+    "get_bitcoin_price_index",
 )
 
 REMOVED_FUNCTIONS = (

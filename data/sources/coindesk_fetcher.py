@@ -1,11 +1,7 @@
-import json
-from typing import Any
-
 import aiohttp
 import pandas as pd
 import redis
 
-from common.cache import CacheCategory, CacheKeyBuilder
 from common.exceptions import (
     APIRateLimitError,
     InvalidSymbolError,
@@ -158,60 +154,4 @@ class CoinDeskFetcher(BaseFetcher):
             return unique_news
         except Exception as e:
             logger.error(f"Error fetching news from CoinDesk: {e}")
-            return []
-
-    async def get_bitcoin_price_index(self) -> dict[str, Any] | None:
-        self._check_if_closed()
-        cache_key = CacheKeyBuilder.indices_key(self.source_name, "bpi")
-        cache_ttl = self.config_manager.get_cache_ttl("indices")
-
-        if self.redis:
-            cached = await self.redis.get(cache_key)
-            if cached:
-                return json.loads(cached)
-
-        try:
-            session = await self._get_session()
-            async with session.get("https://api.coindesk.com/v1/bpi/currentprice.json") as response:
-                if response.status == 200:
-                    data = await response.json()
-                    if self.redis:
-                        await self.redis.set(cache_key, json.dumps(data), ex=cache_ttl)
-                    return data
-            return None
-        except Exception as e:
-            logger.error(f"Error fetching Bitcoin Price Index from CoinDesk: {e}")
-            return None
-
-    async def get_latest_news(self, limit: int = 20) -> list[dict]:
-        self._check_if_closed()
-        cache_key = CacheKeyBuilder.build(
-            CacheCategory.NEWS, self.source_name, ["latest", str(limit)]
-        )
-        cache_ttl = self.config_manager.get_cache_ttl("news")
-
-        try:
-            if self.redis:
-                cached = await self.redis.get(cache_key)
-                if cached:
-                    return json.loads(cached)
-        except Exception as e:
-            logger.warning(f"Redis GET failed for {cache_key}: {e}")
-
-        try:
-            news_url = "https://api.coindesk.com/v1/news/latest"
-            params = {"limit": limit}
-            headers = {"X-CoinDesk-API-Key": self.api_key}
-
-            session = await self._get_session()
-            async with session.get(news_url, params=params, headers=headers) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    news_items = data.get("data", [])
-                    if self.redis and news_items:
-                        await self.redis.set(cache_key, json.dumps(news_items), ex=cache_ttl)
-                    return news_items
-            return []
-        except Exception as e:
-            logger.error(f"Error fetching latest news: {e}")
             return []

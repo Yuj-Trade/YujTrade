@@ -123,7 +123,10 @@ in the open lists.
 4. Remove or wire the four caller-less fetcher methods
    (`get_exchange_info`, `get_all_futures_symbols`, `get_circulating_supply`,
    `get_all_assets` â€” definition-only matches repo-wide). If exchange
-   filters are wanted, that needs its own proposal first.
+   filters are wanted, that needs its own proposal first. Update 2026-12-09
+   (G9c): the two caller-less CoinDesk helpers (`get_latest_news`,
+   `get_bitcoin_price_index`) were removed the same way and added to
+   `REMOVED_METHODS` in `tests/unit/scripts/test_dead_code_guard.py`.
 5. Deduplicate OHLCV caching: `fetch_ohlcv_data` caches per timeframe and
    `_get_higher_tf_data` re-fetches and re-caches the same candles under the
    `mtf_analysis` TTL. Share one entry per symbol/timeframe/limit.
@@ -264,8 +267,10 @@ Evidence: `docs/remediation/app-log-2026-10-22.md`. Baseline tag
 - [ ] CoinDesk OHLCV endpoint (`spot/v1/historical/ohlcv`) could not be verified
   because the host does not resolve. Path and parameters are unchanged and
   unverified.
-- [ ] `get_latest_news` and `get_bitcoin_price_index` in
-  `data/sources/coindesk_fetcher.py` are unreferenced by runtime code.
+- [x] `get_latest_news` and `get_bitcoin_price_index` in
+  `data/sources/coindesk_fetcher.py` were unreferenced by runtime code.
+  **Resolved 2026-12-09 (G9c)**: both methods removed; their names are in
+  `REMOVED_METHODS` so the dead-code guard keeps them gone.
 - [x] `PaperLedger` and `SchedulerStore` — **resolved 2026-12-09 (G8)**:
   both now connect with a 30 s timeout, set `journal_mode=WAL` and
   `busy_timeout=30000`, and run their schema DDL once per instance behind a
