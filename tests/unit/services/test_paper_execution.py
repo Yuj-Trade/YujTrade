@@ -81,9 +81,10 @@ def _service(tmp_path, *, provider=None, enabled=True, ledger=None, engine=None)
     )
     service.performance_ledger = ledger or PaperLedger(tmp_path / "paper_ledger.db")
     service.portfolio = PortfolioManager(100000.0)
+    service.risk_manager = RiskManager(RiskConfig(min_risk_reward=2.0))
     service.paper_engine = engine or PaperTradingEngine(
         portfolio=service.portfolio,
-        risk_manager=RiskManager(RiskConfig(min_risk_reward=2.0)),
+        risk_manager=service.risk_manager,
         fee_rate=0.001,
         slippage_rate=0.0005,
         cost_profile=PROFILE,
@@ -91,6 +92,11 @@ def _service(tmp_path, *, provider=None, enabled=True, ledger=None, engine=None)
     service._paper_barriers = {}
     service._paper_positions_ready = False
     service._cycle_log = MagicMock()
+    service.portfolio_risk = None
+    service.meta_label_service = None
+    service.regime_model = None
+    service.event_veto = None
+    service.orderbook_recorder = None
     return service
 
 
@@ -152,7 +158,7 @@ async def test_a_risk_rejection_is_refused(tmp_path):
 
     result = await service.execute_signal(_signal(risk_reward_ratio=1.0))
 
-    assert result == {"ok": False, "reason": "risk_rejected"}
+    assert result == {"ok": False, "reason": "risk_rejected", "detail": "low_rr"}
 
 
 async def test_a_zero_fill_is_refused(tmp_path):

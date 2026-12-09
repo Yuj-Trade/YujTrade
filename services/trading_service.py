@@ -147,6 +147,7 @@ def size_signal_for(
     signal: TradingSignal,
     portfolio: Any,
     risk_manager: Any,
+    prices: dict[str, float],
     portfolio_risk: Any | None = None,
     meta_label: Any | None = None,
     regime_multiplier: float = 1.0,
@@ -155,7 +156,6 @@ def size_signal_for(
     entry = float(signal.entry_price or 0.0)
     if entry <= 0:
         return 0.0, "invalid_entry"
-    prices = {signal.symbol: entry}
     try:
         equity = float(portfolio.equity(prices))
         exposure = float(portfolio.exposure_pct(prices))
@@ -163,9 +163,16 @@ def size_signal_for(
     except Exception as exc:
         logger.warning(f"Portfolio sizing inputs unavailable for {signal.symbol}: {exc}")
         return 0.0, "portfolio_unavailable"
+    volatility_pct = float((signal.market_context or {}).get("volatility") or 0.0)
     win_rate, payoff = _kelly_inputs(signal, meta_label)
     decision = risk_manager.evaluate(
-        signal, equity, exposure, open_count, win_rate=win_rate, payoff=payoff
+        signal,
+        equity,
+        exposure,
+        open_count,
+        current_vol_pct=volatility_pct,
+        win_rate=win_rate,
+        payoff=payoff,
     )
     if not decision.allowed or decision.position_size <= 0:
         return 0.0, str(decision.reason or "risk_rejected")
@@ -304,15 +311,11 @@ def _build_execution_cost(config_manager: ConfigManager) -> ExecutionCostV3 | No
     if version != "v3":
         return None
     defaults = ConfigManager.DEFAULT_CONFIG["paper_cost_model"]
-    profile = cost_profile_from_config(
-        config_manager.get("paper_cost_model"), defaults
-    )
+    profile = cost_profile_from_config(config_manager.get("paper_cost_model"), defaults)
     return ExecutionCostV3(
         profile=profile,
         impact_coefficient_k=float(config_manager.get("impact_coefficient_k", 1.0)),
-        funding_accrual_enabled=bool(
-            config_manager.get("funding_accrual_enabled", True)
-        ),
+        funding_accrual_enabled=bool(config_manager.get("funding_accrual_enabled", True)),
     )
 
 
@@ -676,9 +679,7 @@ class TradingService(ModelDataProvider):
     def _profile_get(self):
         return chained_getter(self.config_manager, LONG_TERM_CONFIG.get)
 
-    async def _apply_event_veto(
-        self, ranked_signals: list[TradingSignal]
-    ) -> list[TradingSignal]:
+    async def _apply_event_veto(self, ranked_signals: list[TradingSignal]) -> list[TradingSignal]:
         service = self.event_veto
         if service is None or service.mode == "off" or not ranked_signals:
             return ranked_signals
@@ -1162,11 +1163,31 @@ class TradingService(ModelDataProvider):
             )
         )
 
-    def size_signal(self, signal: TradingSignal) -> tuple[float, str]:
+    async def sizing_prices(self, signal: TradingSignal) -> dict[str, float] | None:
+        candle = await self._last_closed_candle(signal.symbol, signal.timeframe)
+        if candle is None:
+            return None
+        prices = {signal.symbol: float(candle["close"])}
+        for position in self.portfolio.positions.values():
+            if position.symbol == signal.symbol:
+                continue
+            mark = await self._mark_price(position.symbol, position.timeframe)
+            if mark is None:
+                return None
+            prices[position.symbol] = mark
+        return prices
+
+    async def size_signal(self, signal: TradingSignal) -> tuple[float, str]:
+        if self.portfolio_risk is not None and self.portfolio_risk.config.mode != "off":
+            await self.ensure_portfolio_risk_view()
+        prices = await self.sizing_prices(signal)
+        if prices is None:
+            return 0.0, "no_mark_price"
         return size_signal_for(
             signal,
             self.portfolio,
             self.risk_manager,
+            prices,
             self.portfolio_risk,
             self.meta_label_service,
             _regime_multiplier(signal, self.regime_model),
@@ -1268,24 +1289,19 @@ class TradingService(ModelDataProvider):
         )
         if await ledger.has_order(signal_id):
             return {"ok": False, "reason": "duplicate_signal"}
+        amount, reason = await self.size_signal(signal)
+        if amount <= 0:
+            if reason == "no_mark_price":
+                return {"ok": False, "reason": "no_mark_price"}
+            return {"ok": False, "reason": "risk_rejected", "detail": reason}
         candle = await self._last_closed_candle(signal.symbol, signal.timeframe)
         if candle is None:
             return {"ok": False, "reason": "no_mark_price"}
         market_price = float(candle["close"])
         volume = float(candle.get("volume") or 0.0)
-        prices = {signal.symbol: market_price}
-        for position in self.portfolio.positions.values():
-            if position.symbol not in prices:
-                mark = await self._mark_price(position.symbol, position.timeframe)
-                if mark is None:
-                    return {"ok": False, "reason": "no_mark_price"}
-                prices[position.symbol] = mark
-        equity = self.portfolio.equity(prices)
-        volatility = signal.market_context.get("volatility") if signal.market_context else None
-        current_vol = float(volatility) if volatility is not None else 0.0
-        order = self.paper_engine.submit_signal(signal, equity, prices, current_vol)
+        order = self.paper_engine.submit_sized(signal, amount)
         if order is None:
-            return {"ok": False, "reason": "risk_rejected"}
+            return {"ok": False, "reason": "risk_rejected", "detail": reason}
         position = self.paper_engine.fill_order(
             order.order_id,
             market_price,

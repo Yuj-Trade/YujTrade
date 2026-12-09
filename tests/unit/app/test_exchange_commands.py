@@ -193,7 +193,7 @@ def test_exchange_execute_matches_signal_id():
     signal.stop_loss = 49_000.0
     signal.position_size = 0.001
     handler.trading_service.run_quick_analysis = AsyncMock(return_value=[signal])
-    handler.trading_service.size_signal = MagicMock(return_value=(0.001, "ok"))
+    handler.trading_service.size_signal = AsyncMock(return_value=(0.001, "ok"))
     from strategy.signal_tracker import make_signal_id
 
     sid = make_signal_id("BTC/USDT", "1h", signal.timestamp, "buy")
@@ -206,7 +206,7 @@ def test_exchange_execute_matches_signal_id():
     assert sent["side"] == "buy"
     assert sent["amount"] == 0.001
     assert sent["price"] == 50_000.0
-    handler.trading_service.size_signal.assert_called_once_with(signal)
+    handler.trading_service.size_signal.assert_awaited_once_with(signal)
 
 
 def test_exchange_execute_non_admin_does_nothing():
@@ -231,7 +231,7 @@ def test_live_without_code_issues_a_code_and_places_nothing():
     signal.signal_type.value = "buy"
     signal.entry_price = 50_000.0
     handler.trading_service.run_quick_analysis = AsyncMock(return_value=[signal])
-    handler.trading_service.size_signal = MagicMock(return_value=(0.001, "ok"))
+    handler.trading_service.size_signal = AsyncMock(return_value=(0.001, "ok"))
     from strategy.signal_tracker import make_signal_id
 
     sid = make_signal_id("BTC/USDT", "1h", signal.timestamp, "buy")
@@ -255,7 +255,7 @@ def test_live_with_code_submits_once():
     signal.signal_type.value = "buy"
     signal.entry_price = 50_000.0
     handler.trading_service.run_quick_analysis = AsyncMock(return_value=[signal])
-    handler.trading_service.size_signal = MagicMock(return_value=(0.001, "ok"))
+    handler.trading_service.size_signal = AsyncMock(return_value=(0.001, "ok"))
     from strategy.signal_tracker import make_signal_id
 
     sid = make_signal_id("BTC/USDT", "1h", signal.timestamp, "buy")
@@ -276,7 +276,7 @@ def test_zero_size_never_submits():
     signal.signal_type.value = "buy"
     signal.entry_price = 50_000.0
     handler.trading_service.run_quick_analysis = AsyncMock(return_value=[signal])
-    handler.trading_service.size_signal = MagicMock(return_value=(0.0, "limit:single_position"))
+    handler.trading_service.size_signal = AsyncMock(return_value=(0.0, "limit:single_position"))
     from strategy.signal_tracker import make_signal_id
 
     sid = make_signal_id("BTC/USDT", "1h", signal.timestamp, "buy")
@@ -354,7 +354,7 @@ def test_preview_gate_reason_is_shown():
     signal.signal_type.value = "buy"
     signal.entry_price = 50_000.0
     handler.trading_service.run_quick_analysis = AsyncMock(return_value=[signal])
-    handler.trading_service.size_signal = MagicMock(return_value=(0.001, "ok"))
+    handler.trading_service.size_signal = AsyncMock(return_value=(0.001, "ok"))
     from strategy.signal_tracker import make_signal_id
 
     sid = make_signal_id("BTC/USDT", "1h", signal.timestamp, "buy")

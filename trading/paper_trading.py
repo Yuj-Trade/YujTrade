@@ -58,24 +58,14 @@ class PaperTradingEngine:
             return market_price * (1 + profile.entry_slippage_rate)
         return market_price * (1 - profile.entry_slippage_rate)
 
-    def submit_signal(
-        self,
-        signal: TradingSignal,
-        equity: float,
-        prices: dict[str, float],
-        current_vol_pct: float = 0.0,
-    ) -> Order | None:
-        exposure = self.portfolio.exposure_pct(prices)
-        decision = self.risk_manager.evaluate(
-            signal, equity, exposure, len(self.portfolio.positions), current_vol_pct
-        )
-        if not decision.allowed or decision.position_size <= 0:
+    def submit_sized(self, signal: TradingSignal, quantity: float) -> Order | None:
+        if quantity <= 0:
             return None
         side = OrderSide.BUY if signal.signal_type == SignalType.BUY else OrderSide.SELL
         return self.create_order(
             signal.symbol,
             side,
-            decision.position_size,
+            float(quantity),
             signal.entry_price,
             signal_id=getattr(signal, "signal_id", None),
             timeframe=signal.timeframe,

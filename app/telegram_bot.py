@@ -45,9 +45,7 @@ TELEGRAM_SEND_ATTEMPTS = 3
 
 _ANY_TOOL = {
     "name": "answer_question",
-    "description": (
-        "Answer an operator question, optionally after calling a read-only tool."
-    ),
+    "description": ("Answer an operator question, optionally after calling a read-only tool."),
     "input_schema": {
         "type": "object",
         "properties": {
@@ -518,9 +516,7 @@ class TelegramBotHandler:
         return client if getattr(client, "available", False) else None
 
     async def _llm_reply(self, update: Update, text: str) -> None:
-        await update.message.reply_text(
-            escape_markdown_v2(text), parse_mode=ParseMode.MARKDOWN_V2
-        )
+        await update.message.reply_text(escape_markdown_v2(text), parse_mode=ParseMode.MARKDOWN_V2)
 
     async def explain_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not await self._is_admin(update, context):
@@ -553,9 +549,7 @@ class TelegramBotHandler:
         )
         user_text = f"<signal_fields>{json.dumps(fields, sort_keys=True)}</signal_fields>"
         try:
-            response = await asyncio.to_thread(
-                client.call_tool, system, user_text, tool, 1024
-            )
+            response = await asyncio.to_thread(client.call_tool, system, user_text, tool, 1024)
         except Exception as exc:
             logger.opt(exception=True).debug(f"Explain call failed: {exc}")
             response = None
@@ -755,8 +749,7 @@ class TelegramBotHandler:
         if signal is None:
             await self._reply(update, f"Signal {signal_id} not found.")
             return
-        await self.trading_service.ensure_portfolio_risk_view()
-        amount, size_reason = self.trading_service.size_signal(signal)
+        amount, size_reason = await self.trading_service.size_signal(signal)
         price = float(signal.entry_price or 0.0)
         if amount <= 0:
             await self._reply(update, f"Exchange execution refused: {size_reason}")
@@ -937,9 +930,7 @@ class TelegramBotHandler:
                 open_positions = len(await ledger.load_open_positions())
             except Exception as exc:
                 logger.debug(f"Digest ledger load failed: {exc}")
-        text = build_digest_text(
-            open_positions, counts, profile_language(config_manager)
-        )
+        text = build_digest_text(open_positions, counts, profile_language(config_manager))
         if await self._send_message_with_retry(self.admin_chat_id, text):
             self._digest_sent_for = today
 

@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -39,6 +39,10 @@ def _signal(entry=50_000.0, stop=40_000.0, target=80_000.0, side=SignalType.BUY)
     )
 
 
+def _prices():
+    return {"BTC/USDT": 50_000.0}
+
+
 def _risk_manager() -> RiskManager:
     from config.settings import ConfigManager
 
@@ -47,7 +51,7 @@ def _risk_manager() -> RiskManager:
 
 def test_size_signal_matches_paper_risk_path():
     portfolio = PortfolioManager(1_000_000.0)
-    amount, reason = size_signal_for(_signal(), portfolio, _risk_manager())
+    amount, reason = size_signal_for(_signal(), portfolio, _risk_manager(), _prices())
     assert reason == "ok"
     assert amount > 0
 
@@ -60,7 +64,7 @@ def test_size_signal_reports_a_risk_limit_not_a_crash():
     decision.position_size = 0.0
     decision.reason = "limit:single_position"
     manager.evaluate.return_value = decision
-    amount, reason = size_signal_for(_signal(), portfolio, manager)
+    amount, reason = size_signal_for(_signal(), portfolio, manager, _prices())
     assert amount == 0.0
     assert reason == "limit:single_position"
 
@@ -75,7 +79,7 @@ def test_size_signal_uses_price_dictionary():
     decision.allowed = True
     decision.position_size = 0.25
     manager.evaluate.return_value = decision
-    amount, reason = size_signal_for(_signal(), portfolio, manager)
+    amount, reason = size_signal_for(_signal(), portfolio, manager, _prices())
     assert amount == pytest.approx(0.25)
     assert reason == "ok"
     portfolio.equity.assert_called_once_with({"BTC/USDT": 50_000.0})
@@ -85,18 +89,23 @@ def test_size_signal_uses_price_dictionary():
 def test_size_signal_handles_portfolio_failure():
     portfolio = MagicMock()
     portfolio.equity.side_effect = AttributeError("equity() takes 2 positional arguments")
-    amount, reason = size_signal_for(_signal(), portfolio, MagicMock())
+    amount, reason = size_signal_for(_signal(), portfolio, MagicMock(), _prices())
     assert amount == 0.0
     assert reason == "portfolio_unavailable"
 
 
-def test_trading_service_size_signal_delegates():
+async def test_trading_service_size_signal_delegates():
     from services.trading_service import TradingService
 
     service = TradingService.__new__(TradingService)
     service.portfolio = PortfolioManager(1_000_000.0)
     service.risk_manager = _risk_manager()
-    amount, reason = service.size_signal(_signal())
+    service.portfolio_risk = None
+    service.meta_label_service = None
+    service.regime_model = None
+    service.event_veto = None
+    service.sizing_prices = AsyncMock(return_value=_prices())
+    amount, reason = await service.size_signal(_signal())
     assert reason == "ok"
     assert amount > 0
 

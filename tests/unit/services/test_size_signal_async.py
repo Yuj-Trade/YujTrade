@@ -3,7 +3,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pandas as pd
-import pytest
 
 import trading.portfolio_risk_service as risk_module
 from common.core import SignalType, TradingSignal
@@ -94,7 +93,6 @@ def _view():
     )
 
 
-@pytest.mark.xfail(strict=True, reason="G1: enforce sizing does not build the portfolio view")
 async def test_enforce_size_signal_builds_view_when_missing(monkeypatch):
     builds = 0
 
@@ -111,7 +109,6 @@ async def test_enforce_size_signal_builds_view_when_missing(monkeypatch):
     assert amount > 0
 
 
-@pytest.mark.xfail(strict=True, reason="G1: enforce sizing does not report an unavailable view")
 async def test_enforce_size_signal_reports_unavailable_view(monkeypatch):
     async def failing_build(provider, symbols, lookback, min_overlap):
         raise PortfolioRiskUnavailable("no view")
