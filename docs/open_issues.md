@@ -79,10 +79,14 @@ probe/sandbox, lock refresh, model training).
 - [ ] Real-data training, real holdout, and the 14-day paper soak are
   user-side via `docs/runbook.md`. The agent never runs network training.
 - [ ] `LONG_TERM_CONFIG` thresholds and indicator formulas stay frozen.
-- [ ] Hash-pinned `requirements.lock` is blocked: no local Docker, and a
-  Windows-built `pip-compile --generate-hashes` would pin wrong-platform
-  hashes. Run the `lock-refresh` workflow (workflow_dispatch, Ubuntu), then
-  switch the Dockerfile to `--require-hashes`.
+- [x] Hash-pinned `requirements.lock` — **resolved 2026-12-09**: generated
+  in a Linux Podman container (`python:3.13-slim-bookworm`, the repo
+  Dockerfile base) with the lock-refresh workflow's command plus
+  `--allow-unsafe` (pins pip/setuptools/wheel, without which
+  `--require-hashes` rejects the file). Verified by installing the lock
+  into a fresh container with `--require-hashes` (ccxt 4.5.90 imports).
+  The Dockerfile now installs from the lock with `--require-hashes`, and
+  `lock-refresh.yml` uses the same `--allow-unsafe` flag.
 - [ ] Proposal `add-asset-reference-store` is unapproved: sections 3.2-3.7 of
   the cache directive must not be implemented until approved.
 - [x] `config.json` contradiction resolved: untracked in `98bcc57`
@@ -462,8 +466,9 @@ blocked decision, not a silent assumption.
 - [ ] Official Ourbit API documentation could not be located from this
   environment. `docs/exchange_ourbit_api.md` is a template and the gateway is
   not implemented; `factory.build_gateway` raises `OurbitNotReady`.
-- [ ] `requirements.lock` still needs the `lock-refresh` workflow on the
-  operator machine; `requirements.txt` is pinned to `ccxt==4.5.90`.
+- [x] `requirements.lock` generated and verified 2026-12-09 (see the
+  Remaining section); `requirements.txt` remains pinned to `ccxt==4.5.90`
+  and the lock carries its hashes.
 - [ ] `coinbase` and `bullish` remain `secret_encoding == "base64"`
   because a real key was never inspected. Switch to `plain` if the key is
   single-line.

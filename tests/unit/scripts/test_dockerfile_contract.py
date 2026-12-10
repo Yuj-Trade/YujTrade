@@ -15,7 +15,7 @@ def test_the_image_asserts_ccxt_imports_at_build_time():
 def test_the_image_installs_the_manifest():
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 
-    assert "pip install --no-cache-dir -r requirements.txt" in dockerfile
+    assert "pip install --no-cache-dir --require-hashes -r requirements.lock" in dockerfile
 
 
 def test_the_image_runs_as_a_non_root_user():
