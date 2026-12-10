@@ -24,8 +24,7 @@ openspec validate <change-id> --strict
 openspec archive <change-id> --yes
 ```
 
-The default suite currently reports 2423 passed, 5 skipped, 19 deselected
-(15 pre-existing baseline failures remain; see `docs/open_issues.md`).
+The default suite currently reports 2441 passed, 5 skipped, 19 deselected.
 Verify changes with the gates below, never by eyeballing entrypoints alone:
 
 ```bash
