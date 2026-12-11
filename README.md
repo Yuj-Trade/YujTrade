@@ -294,6 +294,14 @@ that value and re-running `scripts/encrypt_keys.py`. Never commit `.env`,
 (`.github/workflows/ci.yml`) runs ruff, ruff format check, mypy on `domain`,
 the default test gate, a `domain` coverage gate (>=90%), and a Docker build.
 
+Run it with Docker Compose (`docker compose up --build`) or Podman
+(`podman compose up --build`): the single `bot` service builds the
+Dockerfile, reads the optional gitignored `.env` (`required: false`, no
+secret values in the compose file), mounts `./runs`, `./artifacts` and
+`./logs`, and restarts `unless-stopped`. Validate the file without
+starting anything with `docker compose config` (or
+`podman compose config`).
+
 `requirements.lock` (4964 lines, 156 pinned packages) is the hash-locked
 Linux resolution of `requirements.txt`; the direct pins in
 `requirements.txt` all match it exactly. Regenerate it on Linux only —

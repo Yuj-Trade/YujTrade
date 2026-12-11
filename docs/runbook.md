@@ -177,6 +177,10 @@ look for an unclosed ledger/scheduler instance first.
 ## 9. Runbook
 
 - Run the bot: `python main.py`. Paper execution is the default.
+- Or with the compose file in the repo root: `docker compose up --build`
+  (Podman: `podman compose up --build`). The `bot` service reads the
+  optional `.env` and mounts `./runs`, `./artifacts`, `./logs`;
+  `docker compose config` validates the file without starting it.
 - Use `/signals` for reporting and `/paper` for an explicit paper order
   (admin only).
 - Keep `execution_dry_run=true` until a separately reviewed live deployment.
