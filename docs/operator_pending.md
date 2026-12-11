@@ -259,3 +259,70 @@ until then.
 See `docs/exchange-reconciliation-proposal.md` for the proposed
 baseline (venue-reported balance and fees, never invented fills) and
 the four open questions it needs answered.
+
+## 18. ADR acceptance checklists (2026-12-11, third pass S15)
+
+Status of ADR-0011 to ADR-0014 is `proposed` and unchanged by this pass.
+Each ADR becomes `accepted` only after the operator's explicit written
+confirmation in the conversation (wording already inside ADR-0011 and
+ADR-0012). Use this checklist per ADR: criteria, evidence, related
+tests, approver (the operator).
+
+### ADR-0011 — Exchange connectivity for spot limit orders
+
+- Criteria: ccxt pinned exactly; every ambiguous venue answer leaves
+  the order unresolved (never fabricated success/fill/fee); sandbox
+  and paper remain the default state; live requires the full gate
+  chain in section 6 above.
+- Evidence needed: venue probe results (`docs/exchange_probe_results.md`
+  from `scripts/probe_exchanges.py`), sandbox run with revoked keys,
+  written acceptance of the terms-of-use statement.
+- Related tests: `tests/unit/trading/test_exchange_e2e.py`,
+  `test_exchange_execution_service.py`,
+  `test_exchange_adapter_fail_closed.py`,
+  `test_exchange_credentials.py`, `test_exchange_registry.py`,
+  `test_exchange_sandbox_network.py`.
+- Approver: operator, in writing.
+
+### ADR-0012 — Exchange access profiles
+
+- Criteria: profile scopes (`general` vs `iran` access) enforced at
+  every entry point; no profile command can widen scope or touch
+  operator-only keys; attestation removal on key save/delete holds.
+- Evidence needed: the operator's chosen default profile statement and
+  the venue scope list sign-off.
+- Related tests: `tests/unit/trading/test_exchange_policy.py`,
+  `test_exchange_iran_profile.py`, `test_exchange_governance.py`,
+  `tests/unit/app/test_profile_apply.py`
+  (`test_operator_only_key_cannot_be_saved`).
+- Approver: operator, in writing.
+
+### ADR-0013 — User profile (Telegram-managed settings and keys)
+
+- Criteria: empty profile reproduces previous behavior exactly; secrets
+  only in the encrypted profile store (never config/logs/chat);
+  operator-only keys stay out of the menu; generator gate fallbacks
+  keep pre-profile defaults where ADR-0013 section 7 requires them.
+- Evidence needed: a manual Telegram walkthrough on the operator
+  machine (set a risk value through confirm-before-apply, set and
+  delete a venue key, confirm no secret reaches the log).
+- Related tests: `tests/unit/app/test_profile_telegram.py`,
+  `test_profile_apply.py`, `tests/unit/config/test_profile_keys.py`,
+  `test_profile_schema.py`, `tests/unit/app/test_command_guards.py`.
+- Approver: operator, in writing, after the manual walkthrough.
+
+### ADR-0014 — Correlation-aware portfolio risk
+
+- Criteria: `off` remains byte-identical; `shadow` logs without
+  changing sizes; `enforce` only refuses/shrinks; shadow exit criteria
+  from the ADR Rollout section (view unavailable <2% of cycles,
+  rejection rate 5–40%, no single check >80% of rejections, no
+  non-finite output) over at least 14 daily cycles.
+- Evidence needed: 14 days of `portfolio_risk_shadow` records (now
+  collected automatically each cycle since ADR-0015) plus the new
+  `yujtrade_portfolio_*` counters with `metrics_enabled=true`.
+- Related tests: `tests/unit/domain/test_portfolio_risk.py`,
+  `tests/unit/services/test_sizing_parity.py`,
+  `test_size_signal_async.py`, `test_portfolio_risk_cache.py`
+  (under `tests/unit/trading/`), `test_portfolio_ranking_valuation.py`.
+- Approver: operator, in writing, after reviewing the shadow evidence.
