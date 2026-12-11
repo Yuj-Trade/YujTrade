@@ -345,7 +345,8 @@ class PortfolioRiskService:
     ) -> tuple[float, str]:
         position = derived.index.get(symbol)
         if position is None:
-            return 0.0, "corr_unavailable"
+            logger.warning(f"portfolio:symbol_outside_universe symbol={symbol}")
+            return 0.0, "symbol_outside_universe"
         vectors = self._vectors(
             book_weights,
             symbol,

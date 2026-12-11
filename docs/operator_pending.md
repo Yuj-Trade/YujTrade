@@ -169,3 +169,14 @@ Owner action: review those lines, rotate any real key they name, then
 delete both files after keeping your own backup. The agent does not
 delete or edit them. The only `PRIVATE KEY` header in HEAD is the dummy
 PEM fixture in `tests/unit/trading/test_exchange_credentials.py`.
+
+## 15. Q-05 per-symbol fallback decision (2026-12-11, third pass S5)
+
+Status: `blocked_by_operator` (owner decision). Today a symbol absent
+from the built portfolio view is refused in `enforce` with
+`portfolio:symbol_outside_universe`. A fallback that sizes it through
+`RiskManager` alone (for example as its own cluster with its own
+volatility) needs an owner-approved risk threshold: which symbols
+qualify, the volatility source, and the maximum size multiplier. No
+threshold is hardcoded in code; provide the decision and it becomes a
+separate proposal.

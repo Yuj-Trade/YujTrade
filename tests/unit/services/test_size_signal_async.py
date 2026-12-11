@@ -197,6 +197,89 @@ async def test_shadow_selection_sizes_every_candidate_without_changing_output(mo
     assert len(sizing_events) == len(shadow_result) == 2
 
 
+def _outside_signal():
+    return TradingSignal(
+        symbol="ETH/USDT",
+        signal_type=SignalType.BUY,
+        entry_price=100.0,
+        exit_price=140.0,
+        stop_loss=80.0,
+        timestamp=datetime.now(UTC),
+        timeframe="1d",
+        confidence_score=90.0,
+        reasons=["test"],
+        risk_reward_ratio=2.0,
+        predicted_profit=30.0,
+        volume_analysis={"volume_ratio": 2.0},
+        market_context={"trend_strength": "STRONG"},
+        dynamic_levels={},
+    )
+
+
+def _btc_only_view():
+    return PortfolioRiskView(
+        symbols=("BTC/USDT",),
+        last_close=(100.0,),
+        returns=(tuple(0.001 * (row + 1) for row in range(10)),),
+        covariance=((0.0004,),),
+    )
+
+
+async def test_enforce_outside_universe_symbol_reports_explicit_reason(monkeypatch):
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        return _btc_only_view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    service = _service(mode="enforce")
+    amount, reason = await service.size_signal(_outside_signal())
+    assert amount == 0.0
+    assert reason == "portfolio:symbol_outside_universe"
+
+
+async def test_shadow_outside_universe_symbol_warns_without_changing_size(monkeypatch):
+    from config.logger import logger
+
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        return _btc_only_view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        shadow_amount, shadow_reason = await _service(mode="shadow").size_signal(_outside_signal())
+    finally:
+        logger.remove(handler_id)
+    off_amount, off_reason = await _service(mode="off").size_signal(_outside_signal())
+    assert shadow_reason == "ok"
+    assert off_reason == "ok"
+    assert shadow_amount == off_amount
+    assert shadow_amount > 0
+    assert any("symbol_outside_universe" in event for event in events)
+
+
+async def test_off_mode_outside_universe_symbol_has_no_new_log(monkeypatch):
+    from config.logger import logger
+
+    builds = 0
+
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        nonlocal builds
+        builds += 1
+        return _btc_only_view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        amount, reason = await _service(mode="off").size_signal(_outside_signal())
+    finally:
+        logger.remove(handler_id)
+    assert builds == 0
+    assert reason == "ok"
+    assert amount > 0
+    assert not any("symbol_outside_universe" in event for event in events)
+
+
 async def test_enforce_size_signal_reports_unavailable_view(monkeypatch):
     async def failing_build(provider, symbols, lookback, min_overlap):
         raise PortfolioRiskUnavailable("no view")

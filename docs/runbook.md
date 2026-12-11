@@ -810,9 +810,12 @@ The refusal reasons are `portfolio:halt`, `portfolio:cluster`, `portfolio:vol`,
   keeps up to four cycle keys and evicts the oldest beyond that, so a cycle
   view and the execution view coexist. A first enforce-mode order right after
   a restart builds it before sizing.
-- A symbol outside `symbols.txt` is refused with `portfolio:corr_unavailable`
-  even though `RiskManager` could size it, because the covariance is estimated
-  on the configured universe.
+- A symbol outside the built risk view is refused in `enforce` with
+  `portfolio:symbol_outside_universe` (warning logged in `shadow` too,
+  where the size decision is unchanged; `off` ignores it) even though
+  `RiskManager` could size it, because the covariance is estimated on the
+  configured universe. `portfolio:corr_unavailable` now means the view
+  itself could not be built or priced. See Q-05 in `docs/open_issues.md`.
 - The CVaR check assumes CVaR95 is nondecreasing in the scale factor, which
   holds for the 5% tail of a linear combination but is not proven for every
   book.
