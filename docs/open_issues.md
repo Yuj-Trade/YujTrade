@@ -576,13 +576,19 @@ baselines are byte-identical. Decisions: ADR-0014.
   collected automatically: in `shadow` mode `_select_candidates` sizes every
   selected candidate each cycle, so no manual `/exchange_execute` run is
   needed to gather `portfolio_risk_shadow` records.
-- [ ] Q-02 (P3) Prometheus series for the portfolio checks are not emitted.
+- [x] Q-02 (P3) Prometheus series for the portfolio checks are not emitted.
   `common/metrics.py` was not modified by the implementation brief's explicit
   path list, so the only evidence is the structured log
   (`portfolio_risk_shadow`, `portfolio_risk_reject`,
   `portfolio_view_unavailable`). A follow-up can add the rejection counter,
   the scale histogram, the volatility and cluster gauges and the view-build
   duration to the existing pattern.
+  **Resolved 2026-12-11 (third pass S6)**: `yujtrade_portfolio_decisions_total{decision}`
+  (`ok|rejected|corr_unavailable|shadow`) and
+  `yujtrade_portfolio_view_builds_total{status}` (`ok|unavailable`) are now
+  emitted from the sizing and view-build paths, gated on
+  `metrics_enabled` (default `false`, so behavior and registry are
+  unchanged until enabled). Names documented in `docs/runbook.md` section 7.
 - [x] Q-03 (P3) `enforce` needs the risk view to be built before
   `size_signal_for` runs. **Resolved 2026-12-09**: `TradingService.size_signal`
   is async and awaits `ensure_portfolio_risk_view()` itself whenever the mode

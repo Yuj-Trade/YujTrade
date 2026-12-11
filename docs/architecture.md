@@ -382,6 +382,8 @@ services/trading_service.py
          solve_scale -> min(cluster, vol, cvar)                 -> binding check
          (cvar scale is re-checked after bisection and only ever
           shrunk by halving until feasible, else 0; ADR-0017)
+         metrics (only when metrics_enabled): decisions counter and
+         view-build counter in common/metrics.py (S6)
          effective bets below floor                             -> portfolio:effective_bets
          scale below min_portfolio_scale                       -> portfolio:<binding>
     -> shadow: log, return the original decision

@@ -147,6 +147,12 @@ Missing `TELEGRAM_BOT_TOKEN` or `ADMIN_CHAT_ID` ends the run with exit code
 
 - Metrics: set `metrics_enabled=true` to serve Prometheus on `127.0.0.1:9108`
   (`METRICS_PORT` overrides the port).
+- Portfolio risk metrics (recorded only while `metrics_enabled=true`):
+  `yujtrade_portfolio_decisions_total{decision="ok|rejected|corr_unavailable|shadow"}`
+  counts sizing decisions in `size_signal_for`, and
+  `yujtrade_portfolio_view_builds_total{status="ok|unavailable"}` counts
+  portfolio-view builds. With the default `metrics_enabled=false` both
+  counters stay untouched (registry unchanged) and behavior is identical.
 - Set `SENTRY_DSN` to enable Sentry, otherwise no-op.
 - Structured logs: `LOG_FORMAT=json`. Loguru writes stdout (INFO) and
   `logs/app.log` (DEBUG, 10 MB rotation, 7-day retention).
@@ -819,8 +825,9 @@ The refusal reasons are `portfolio:halt`, `portfolio:cluster`, `portfolio:vol`,
 - The CVaR check assumes CVaR95 is nondecreasing in the scale factor, which
   holds for the 5% tail of a linear combination but is not proven for every
   book.
-- Prometheus series for the portfolio checks are not emitted yet; the log
-  events are the only evidence. Tracked in `docs/open_issues.md`.
+- Prometheus counters for portfolio decisions and view builds are emitted
+  only when `metrics_enabled=true` (section 7); the structured log events
+  remain the always-on evidence.
 
 ## 20. Determinism test isolation incident (2026-12-11, third pass S1)
 

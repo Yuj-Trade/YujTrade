@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pandas as pd
+import pytest
 
 import trading.portfolio_risk_service as risk_module
 from common.core import SignalType, TradingSignal
@@ -145,6 +146,33 @@ async def test_off_size_signal_never_builds_a_view(monkeypatch):
     assert builds == 0
     assert reason == "ok"
     assert amount > 0
+
+
+async def test_portfolio_metrics_count_decision_and_view_build_when_enabled(monkeypatch):
+    from common import metrics
+
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        return _view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    if not metrics._PROM:
+        pytest.skip("prometheus_client is not installed")
+    decisions = metrics._portfolio_decisions_total.labels("ok")
+    builds = metrics._portfolio_view_builds_total.labels("ok")
+    decisions_before = decisions._value.get()
+    builds_before = builds._value.get()
+
+    monkeypatch.setattr(metrics, "_PORTFOLIO_METRICS_ENABLED", True)
+    amount, reason = await _service(mode="enforce").size_signal(_signal())
+    assert reason == "ok"
+    assert amount > 0
+    assert decisions._value.get() == decisions_before + 1
+    assert builds._value.get() == builds_before + 1
+
+    monkeypatch.setattr(metrics, "_PORTFOLIO_METRICS_ENABLED", False)
+    await _service(mode="enforce").size_signal(_signal())
+    assert decisions._value.get() == decisions_before + 1
+    assert builds._value.get() == builds_before + 1
 
 
 async def test_shadow_selection_sizes_every_candidate_without_changing_output(monkeypatch):

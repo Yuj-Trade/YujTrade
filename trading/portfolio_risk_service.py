@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from analysis.portfolio_covariance import build_portfolio_risk_view
+from common import metrics
 from common.exceptions import PortfolioRiskUnavailable
 from config.logger import logger
 from domain.portfolio_risk import (
@@ -233,19 +234,23 @@ class PortfolioRiskService:
             )
         except PortfolioRiskUnavailable as exc:
             logger.warning(f"portfolio_view_unavailable: {exc}")
+            metrics.record_portfolio_view_build("unavailable")
             self._invalidate(cycle_key)
             return None
         except Exception as exc:
             logger.warning(f"portfolio_view_unavailable: {exc}")
+            metrics.record_portfolio_view_build("unavailable")
             self._invalidate(cycle_key)
             return None
         try:
             derived = self._derive(view)
         except ValueError as exc:
             logger.warning(f"portfolio_view_unavailable: {exc}")
+            metrics.record_portfolio_view_build("unavailable")
             self._invalidate(cycle_key)
             return None
         self._store(cycle_key, view, derived)
+        metrics.record_portfolio_view_build("ok")
         return view
 
     def _invalidate(self, cycle_key: str | None) -> None:

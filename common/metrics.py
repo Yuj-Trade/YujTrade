@@ -30,6 +30,12 @@ try:
     _exchange_unknown_total = Counter(
         "yujtrade_exchange_unknown_total", "Exchange orders left in unknown state", ["exchange"]
     )
+    _portfolio_decisions_total = Counter(
+        "yujtrade_portfolio_decisions_total", "Portfolio risk sizing decisions", ["decision"]
+    )
+    _portfolio_view_builds_total = Counter(
+        "yujtrade_portfolio_view_builds_total", "Portfolio risk view builds", ["status"]
+    )
     _equity = Gauge("yujtrade_equity", "Portfolio equity")
     _exposure = Gauge("yujtrade_exposure_pct", "Portfolio exposure pct")
     _signal_latency = Histogram("yujtrade_signal_latency_seconds", "Signal pipeline latency")
@@ -37,8 +43,12 @@ try:
 except Exception:
     _PROM = False
 
+_PORTFOLIO_METRICS_ENABLED = False
+
 
 def start_metrics_server(enabled: bool = False, port: int = 9108) -> bool:
+    global _PORTFOLIO_METRICS_ENABLED
+    _PORTFOLIO_METRICS_ENABLED = bool(enabled and _PROM)
     if not enabled or not _PROM:
         return False
     from prometheus_client import start_http_server
@@ -104,6 +114,16 @@ def record_exchange_order(exchange_id: str, mode: str, status: str):
 def record_exchange_unknown(exchange_id: str):
     if _PROM:
         _exchange_unknown_total.labels(exchange_id).inc()
+
+
+def record_portfolio_decision(decision: str):
+    if _PROM and _PORTFOLIO_METRICS_ENABLED:
+        _portfolio_decisions_total.labels(decision).inc()
+
+
+def record_portfolio_view_build(status: str):
+    if _PROM and _PORTFOLIO_METRICS_ENABLED:
+        _portfolio_view_builds_total.labels(status).inc()
 
 
 def set_equity(value: float):

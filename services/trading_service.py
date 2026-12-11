@@ -193,7 +193,9 @@ def size_signal_for(
                 f"portfolio_view_unavailable: {signal.symbol}-{signal.timeframe} "
                 "has no built portfolio risk view"
             )
+            metrics.record_portfolio_decision("corr_unavailable")
             return 0.0, "portfolio:corr_unavailable"
+        metrics.record_portfolio_decision("shadow")
         return size, "ok"
     view, derived = resolved
     scale, reason = portfolio_risk.check_entry_with_view(
@@ -212,13 +214,18 @@ def size_signal_for(
             f"symbol={signal.symbol} timeframe={signal.timeframe} "
             f"k={scale} binding={reason} would_reject={scale <= 0.0}"
         )
+        metrics.record_portfolio_decision("shadow")
         return size, "ok"
     if scale <= 0.0:
         logger.warning(
             f"portfolio_risk_reject: symbol={signal.symbol} "
             f"timeframe={signal.timeframe} check={reason}"
         )
+        metrics.record_portfolio_decision(
+            "corr_unavailable" if reason == "corr_unavailable" else "rejected"
+        )
         return 0.0, f"portfolio:{reason}"
+    metrics.record_portfolio_decision("ok")
     return size * scale, "ok"
 
 

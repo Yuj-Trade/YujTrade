@@ -87,6 +87,26 @@ def test_order_counter_is_updated():
 
 
 @pytest.mark.skipif(not metrics._PROM, reason="prometheus_client is not installed")
+def test_portfolio_recorders_count_only_when_enabled(monkeypatch):
+    decisions = metrics._portfolio_decisions_total.labels("ok")
+    builds = metrics._portfolio_view_builds_total.labels("ok")
+    decisions_before = decisions._value.get()
+    builds_before = builds._value.get()
+
+    monkeypatch.setattr(metrics, "_PORTFOLIO_METRICS_ENABLED", True)
+    metrics.record_portfolio_decision("ok")
+    metrics.record_portfolio_view_build("ok")
+    assert decisions._value.get() == decisions_before + 1
+    assert builds._value.get() == builds_before + 1
+
+    monkeypatch.setattr(metrics, "_PORTFOLIO_METRICS_ENABLED", False)
+    metrics.record_portfolio_decision("ok")
+    metrics.record_portfolio_view_build("ok")
+    assert decisions._value.get() == decisions_before + 1
+    assert builds._value.get() == builds_before + 1
+
+
+@pytest.mark.skipif(not metrics._PROM, reason="prometheus_client is not installed")
 def test_payload_returns_prometheus_output():
     payload, content_type = metrics.metrics_payload()
 
