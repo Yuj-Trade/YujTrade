@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from typing import Any
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
@@ -48,6 +49,19 @@ EXCHANGE_FIELDS = ("api_key", "api_secret", "api_passphrase")
 CREDENTIAL_PATTERN = re.compile(r"^[A-Za-z0-9+/=_.:-]+$")
 CREDENTIAL_MIN_LENGTH = 20
 CREDENTIAL_MAX_LENGTH = 256
+
+STEP_ROUND_DOWN_KEYS = {
+    "risk_per_trade_pct",
+    "max_leverage",
+    "max_portfolio_exposure_pct",
+    "max_single_position_pct",
+    "max_daily_loss_pct",
+    "max_weekly_loss_pct",
+    "max_drawdown_pct",
+    "max_concurrent_positions",
+    "kelly_fraction",
+    "volatility_target_pct",
+}
 
 SOURCE_STRING_KEYS = {
     "text": "source_text",
@@ -998,10 +1012,16 @@ class TelegramProfileMenu:
             return
         step = effective_step(entry)
         current = float(self.service.current(key))
-        target = current + step if direction == "+" else current - step
-        decimals = len(f"{step:g}".split(".")[1]) if "." in f"{step:g}" else 0
-        target = round(target / step) * step
-        target = round(target, decimals)
+        step_decimal = Decimal(str(step))
+        rounding = ROUND_DOWN if key in STEP_ROUND_DOWN_KEYS else ROUND_HALF_UP
+        raw_target = (
+            Decimal(str(current)) + step_decimal
+            if direction == "+"
+            else Decimal(str(current)) - step_decimal
+        )
+        units = (raw_target / step_decimal).quantize(Decimal("1"), rounding=rounding)
+        snapped = (units * step_decimal).quantize(step_decimal, rounding=rounding)
+        target = float(snapped)
         if entry.minimum is not None:
             target = max(float(entry.minimum), target)
         if entry.maximum is not None:

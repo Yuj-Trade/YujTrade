@@ -233,6 +233,30 @@ def test_stop_and_target_steps_apply_immediately_with_value(handler, menu, key, 
     assert "profile_pending" not in context.chat_data
 
 
+@pytest.mark.parametrize(
+    "key,current,direction,expected",
+    [
+        ("risk_per_trade_pct", 1.25, "+", 1.3),
+        ("risk_per_trade_pct", 1.25, "-", 1.1),
+        ("risk_per_trade_pct", 1.2, "+", 1.3),
+        ("max_leverage", 3.25, "+", 3.3),
+        ("max_leverage", 3.25, "-", 3.1),
+        ("stop_percent", 1.75, "+", 2.5),
+        ("stop_percent", 2.75, "-", 2.5),
+        ("stop_percent", 2.0, "+", 2.5),
+        ("target_percent", 4.75, "+", 5.5),
+        ("target_percent", 4.75, "-", 4.5),
+    ],
+)
+def test_step_rounding_boundary_values(handler, menu, key, current, direction, expected):
+    handler.config_manager.set(key, current)
+    context = _context()
+    route = f"pf:step:{key}:{direction}"
+    asyncio.run(menu.route(route, _update(data=route), context))
+    assert handler.config_manager.get(key) == pytest.approx(expected)
+    assert "profile_confirm" not in context.chat_data
+
+
 def test_an_invalid_number_is_rejected_and_keeps_the_old_value(handler, menu):
     update = _update(data="pf:set:risk_per_trade_pct")
     context = _context()
