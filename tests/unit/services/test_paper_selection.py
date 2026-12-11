@@ -135,6 +135,30 @@ async def test_select_candidates_matches_previous_selection_logic():
     assert [signal.symbol for signal in result] == [signal.symbol for signal in expected]
 
 
+async def test_enforce_event_veto_lookup_failure_blocks_all_candidates():
+    signals = [_signal("BTC/USDT", 90.0), _signal("ETH/USDT", 80.0)]
+    veto = SimpleNamespace(
+        mode="enforce",
+        blocked_assets=AsyncMock(side_effect=RuntimeError("event store down")),
+        remember=MagicMock(),
+    )
+    service = _service(signals, per_tf_cap=5, event_veto=veto)
+    result = await service._select_candidates(list(signals))
+    assert result == []
+
+
+async def test_shadow_event_veto_lookup_failure_keeps_ranked_candidates():
+    signals = [_signal("BTC/USDT", 90.0), _signal("ETH/USDT", 80.0)]
+    veto = SimpleNamespace(
+        mode="shadow",
+        blocked_assets=AsyncMock(side_effect=RuntimeError("event store down")),
+        remember=MagicMock(),
+    )
+    service = _service(signals, per_tf_cap=5, event_veto=veto)
+    result = await service._select_candidates(list(signals))
+    assert [signal.symbol for signal in result] == ["BTC/USDT", "ETH/USDT"]
+
+
 async def test_paper_command_uses_run_paper_candidates():
     service = SimpleNamespace(
         run_paper_candidates=AsyncMock(return_value=[]),

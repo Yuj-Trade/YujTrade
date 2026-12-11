@@ -70,7 +70,7 @@ class EventVetoService:
                 await connection.close()
         except Exception as exc:
             logger.warning(f"Event veto read failed: {exc}")
-            return {}
+            raise RuntimeError("event veto read failed") from exc
         blocked: dict[str, str] = {}
         for row in rows:
             try:

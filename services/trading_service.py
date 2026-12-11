@@ -688,6 +688,8 @@ class TradingService(ModelDataProvider):
             blocked = await service.blocked_assets()
         except Exception as exc:
             logger.warning(f"Event veto lookup failed: {exc}")
+            if service.mode == "enforce":
+                return []
             return ranked_signals
         if not blocked:
             service.remember({})
