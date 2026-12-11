@@ -294,6 +294,17 @@ that value and re-running `scripts/encrypt_keys.py`. Never commit `.env`,
 (`.github/workflows/ci.yml`) runs ruff, ruff format check, mypy on `domain`,
 the default test gate, a `domain` coverage gate (>=90%), and a Docker build.
 
+`requirements.lock` (4964 lines, 156 pinned packages) is the hash-locked
+Linux resolution of `requirements.txt`; the direct pins in
+`requirements.txt` all match it exactly. Regenerate it on Linux only —
+never from Windows, whose wheels differ (for example `nvidia-nccl-cu13`
+has no Windows distribution, so a Windows
+`pip install --dry-run --require-hashes` fails there by design). Verify a
+lock change by building the Linux image
+(`podman build`/`docker build`), which installs the lock with
+`--require-hashes` and runs `python -c "import ccxt"`; the Dockerfile
+already does both.
+
 ## Troubleshooting
 
 | Symptom | Check |
