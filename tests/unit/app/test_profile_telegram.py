@@ -239,6 +239,10 @@ def test_stop_and_target_steps_apply_immediately_with_value(handler, menu, key, 
         ("risk_per_trade_pct", 1.25, "+", 1.3),
         ("risk_per_trade_pct", 1.25, "-", 1.1),
         ("risk_per_trade_pct", 1.2, "+", 1.3),
+        ("risk_per_trade_pct", 1.1999, "+", 1.2),
+        ("risk_per_trade_pct", 1.2999, "+", 1.3),
+        ("risk_per_trade_pct", 0.0, "+", 0.1),
+        ("risk_per_trade_pct", -1.0, "+", 0.1),
         ("max_leverage", 3.25, "+", 3.3),
         ("max_leverage", 3.25, "-", 3.1),
         ("stop_percent", 1.75, "+", 2.5),
@@ -255,6 +259,17 @@ def test_step_rounding_boundary_values(handler, menu, key, current, direction, e
     asyncio.run(menu.route(route, _update(data=route), context))
     assert handler.config_manager.get(key) == pytest.approx(expected)
     assert "profile_confirm" not in context.chat_data
+
+
+def test_step_with_non_numeric_current_value_raises(handler, menu, monkeypatch):
+    monkeypatch.setattr(menu.service, "current", lambda key: "not-a-number")
+    context = _context()
+    with pytest.raises(ValueError):
+        asyncio.run(
+            menu.step_value(
+                _update(data="pf:step:risk_per_trade_pct:+"), context, "risk_per_trade_pct", "+"
+            )
+        )
 
 
 def test_an_invalid_number_is_rejected_and_keeps_the_old_value(handler, menu):
@@ -385,7 +400,10 @@ def test_venue_paging_moves_forward(handler, menu):
     callbacks = [button.callback_data for row in keyboard.inline_keyboard for button in row]
     second = _update(data="pf:venue:list:2")
     asyncio.run(menu.route("pf:venue:list:2", second, context))
-    assert "pf:venue:list:2" in callbacks or True
+    assert callbacks
+    assert any(callback.startswith("pf:venue:") for callback in callbacks)
+    assert all(callback.startswith("pf:") for callback in callbacks)
+    second.callback_query.edit_message_text.assert_awaited()
 
 
 def test_reset_to_defaults_restores_every_saved_value(handler, menu):
