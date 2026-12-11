@@ -646,7 +646,7 @@ baselines are byte-identical. Decisions: ADR-0014.
   `portfolio:corr_unavailable`. The per-symbol fallback remains an owner
   decision needing an explicit risk threshold; see
   `docs/operator_pending.md` section 15.
-- [ ] Q-06 (P3) The book weight uses the last close of the view as the mark
+- [x] Q-06 (P3) The book weight uses the last close of the view as the mark
   price for symbols inside the view, not the entry or the current mark.
   **Partially resolved 2026-12-09 (G4)**: `_apply_portfolio_ranking` now
   builds its prices from the view plus the marks of open positions outside
@@ -654,6 +654,10 @@ baselines are byte-identical. Decisions: ADR-0014.
   (covered by `tests/unit/services/test_portfolio_ranking_valuation.py`).
   Still open: whether a view symbol's own reference price should be its
   last close or its current mark — same class of decision as L-05.
+  **Design decision recorded 2026-12-11 (third pass S9)**: the reference
+  price for valuation is the last close (ADR-0015 decision D-a); the order
+  itself still uses the signal entry. No code change. Closed on that
+  basis, subject to owner confirmation.
 - [x] Q-00 (P3) Layer and behavior guard: `domain/portfolio_risk.py` imports
   only the standard library, `tests/unit/test_architecture.py` passes,
   production code carries no comments or docstrings, and with the mode `off`
