@@ -57,7 +57,7 @@ EXCHANGE_REGISTRY: tuple[ExchangeSpec, ...] = (
         True,
         False,
         "base64",
-        None,
+        False,
         None,
     ),
     ExchangeSpec(
@@ -73,7 +73,7 @@ EXCHANGE_REGISTRY: tuple[ExchangeSpec, ...] = (
         True,
         False,
         "plain",
-        None,
+        False,
         None,
     ),
     ExchangeSpec(
@@ -85,14 +85,14 @@ EXCHANGE_REGISTRY: tuple[ExchangeSpec, ...] = (
         True,
         False,
         "plain",
-        None,
+        True,
         None,
     ),
     ExchangeSpec(
         "bybit", "Bybit", "bybit", SCOPE_GENERAL, STATUS_READY, True, False, "plain", True, None
     ),
     ExchangeSpec(
-        "bitget", "Bitget", "bitget", SCOPE_GENERAL, STATUS_READY, True, True, "plain", None, None
+        "bitget", "Bitget", "bitget", SCOPE_GENERAL, STATUS_READY, True, True, "plain", False, None
     ),
     ExchangeSpec(
         "gate",
@@ -103,12 +103,12 @@ EXCHANGE_REGISTRY: tuple[ExchangeSpec, ...] = (
         True,
         False,
         "plain",
-        None,
+        True,
         None,
         client_id_max_len=28,
     ),
     ExchangeSpec(
-        "gemini", "Gemini", "gemini", SCOPE_GENERAL, STATUS_READY, True, False, "plain", None, None
+        "gemini", "Gemini", "gemini", SCOPE_GENERAL, STATUS_READY, True, False, "plain", True, None
     ),
     ExchangeSpec(
         "bitfinex",
@@ -119,17 +119,17 @@ EXCHANGE_REGISTRY: tuple[ExchangeSpec, ...] = (
         True,
         False,
         "plain",
-        None,
+        False,
         None,
     ),
     ExchangeSpec(
         "kucoin", "KuCoin", "kucoin", SCOPE_GENERAL, STATUS_READY, True, True, "plain", False, None
     ),
     ExchangeSpec(
-        "mexc", "MEXC", "mexc", SCOPE_GENERAL, STATUS_READY, True, False, "plain", None, None
+        "mexc", "MEXC", "mexc", SCOPE_GENERAL, STATUS_READY, True, False, "plain", False, None
     ),
     ExchangeSpec(
-        "htx", "HTX", "htx", SCOPE_GENERAL, STATUS_READY, True, False, "plain", None, None
+        "htx", "HTX", "htx", SCOPE_GENERAL, STATUS_READY, True, False, "plain", False, None
     ),
     ExchangeSpec(
         "bullish",
@@ -152,11 +152,11 @@ EXCHANGE_REGISTRY: tuple[ExchangeSpec, ...] = (
         True,
         False,
         "plain",
-        None,
+        False,
         None,
     ),
     ExchangeSpec(
-        "bingx", "BingX", "bingx", SCOPE_GENERAL, STATUS_READY, True, False, "plain", None, None
+        "bingx", "BingX", "bingx", SCOPE_GENERAL, STATUS_READY, True, False, "plain", True, None
     ),
     ExchangeSpec(
         "bitvavo",
@@ -167,7 +167,7 @@ EXCHANGE_REGISTRY: tuple[ExchangeSpec, ...] = (
         True,
         False,
         "plain",
-        None,
+        False,
         None,
     ),
     ExchangeSpec(

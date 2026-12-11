@@ -199,3 +199,63 @@ Owner actions:
 - Supply the roadmap section 8 specification: it is not present
   anywhere in this repository (only references to it exist), so it
   cannot be proposed until you provide the text.
+
+## 17. Exchange verification backlog (2026-12-11, third pass S14)
+
+Status: `blocked_by_operator` / owner decisions, per item below. No
+live flag was changed and no venue was contacted by the agent.
+
+### Ourbit (blocked: official API documentation missing)
+
+`trading/exchanges/factory.py` raises `OurbitNotReady` and the registry
+spec is `STATUS_PENDING_DOCS` with `ccxt_id=None`. To unblock, supply:
+official REST base URL(s); authentication scheme (headers, signature
+algorithm, key format); order place/cancel/fetch endpoints and their
+parameter names; client-order-id support and limits; sandbox/testnet
+availability; rate limits; and symbol format. Until then every Ourbit
+step (endpoint inventory, gateway, signature test vector, promotion)
+stays blocked, as already recorded in section 7 above.
+
+### LBank permission rule (blocked: rule undefined)
+
+Exact question for the owner (or legal/venue documentation): for
+`supplement/api_Restrictions`, what exact response fields distinguish a
+key that may and may not withdraw, is there a sandbox equivalent, and
+should `(False, "lbank_rule_not_defined")` remain the behavior until
+that rule is written into ADR-0011? LBank has no ccxt testnet URL in
+the pinned ccxt (`sandbox_expected=False`).
+
+### Sandbox expectations (verified against pinned ccxt 4.5.90)
+
+Probed offline against the installed ccxt classes (evidence
+`S14-before.txt`): `urls['test']` present → `sandbox_expected=True` for
+`cryptocom`, `gate`, `gemini`, `bingx` (plus previously verified
+`binance`, `okx`, `bybit`, `phemex`, `bullish`, `deribit`); no test URL
+→ `False` for `coinbase`, `bitstamp`, `bitget`, `bitfinex`, `mexc`,
+`htx`, `whitebit`, `bitvavo` (plus `kraken`, `kucoin`, `lbank`).
+`ourbit` stays `None` (no ccxt class). Note `set_sandbox_mode` exists
+on the ccxt base class for every venue, so method presence alone was
+not treated as evidence.
+
+### Secret encoding for coinbase and bullish (confirmed with ccxt, not live)
+
+Test vectors against the installed ccxt: for a fixed secret, the
+signature produced through this codebase's base64 decode
+(`trading/exchanges/credentials.py:_decode`) equals the ccxt signature
+for the raw secret — bullish `BX-SIGNATURE` identical, coinbase legacy
+`CB-ACCESS-SIGN` identical (`5f3b6045…`). Status: confirmed with ccxt
+4.5.90 offline; not verified against a live endpoint. No code change.
+
+### client_id_supported (owner decision)
+
+Every venue currently defaults to `client_id_supported=False`
+(`client_id_max_len=32`, except `gate` at 28). Per-venue official
+confirmation of client order id support is required before flipping
+any of them; the reconciliation lookup by client id stays disabled
+until then.
+
+### I-03 balance/fee reconciliation (proposal ready)
+
+See `docs/exchange-reconciliation-proposal.md` for the proposed
+baseline (venue-reported balance and fees, never invented fills) and
+the four open questions it needs answered.

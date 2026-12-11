@@ -126,6 +126,19 @@ def test_sandbox_expectations_for_verified_venues():
         "kucoin": False,
         "kraken": False,
         "lbank": False,
+        "coinbase": False,
+        "bitstamp": False,
+        "cryptocom": True,
+        "bitget": False,
+        "gate": True,
+        "gemini": True,
+        "bitfinex": False,
+        "mexc": False,
+        "htx": False,
+        "whitebit": False,
+        "bingx": True,
+        "bitvavo": False,
     }
+    assert get_spec("ourbit").sandbox_expected is None
     for exchange_id, value in expected.items():
         assert get_spec(exchange_id).sandbox_expected is value, exchange_id
