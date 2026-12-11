@@ -10,6 +10,20 @@ pytestmark = pytest.mark.slow
 ROOT = Path(__file__).resolve().parents[3]
 
 
+@pytest.fixture(autouse=True)
+def _isolated_indicator_history(tmp_path, monkeypatch):
+    from data.warehouse import IndicatorHistoryWarehouse
+
+    isolated = tmp_path / "indicator_history.db"
+
+    def factory(path="runs/indicator_history.db"):
+        resolved = isolated.resolve()
+        assert resolved.is_relative_to(tmp_path.resolve())
+        return IndicatorHistoryWarehouse(resolved)
+
+    monkeypatch.setattr("strategy.signal_generator.IndicatorHistoryWarehouse", factory)
+
+
 def _load_run_holdout():
     spec = importlib.util.spec_from_file_location(
         "run_holdout_strategy", ROOT / "scripts/run_holdout.py"
@@ -100,7 +114,17 @@ def test_holdout_guardrails_without_confirm_single_use_and_rerun(tmp_path):
     assert forced["forced"] is True
 
 
-def test_historical_signals_are_causal(tmp_path):
+def test_historical_signals_are_causal(tmp_path, monkeypatch):
+    from data.warehouse import IndicatorHistoryWarehouse
+
+    isolated = tmp_path / "indicator_history.db"
+
+    def factory(path="runs/indicator_history.db"):
+        resolved = isolated.resolve()
+        assert resolved.is_relative_to(tmp_path.resolve())
+        return IndicatorHistoryWarehouse(resolved)
+
+    monkeypatch.setattr("strategy.signal_generator.IndicatorHistoryWarehouse", factory)
     historical = _load_historical_signals()
     module = _load_run_holdout()
     frame = pd.read_csv(ROOT / "tests/fixtures/ohlcv_1h.csv", index_col=0, parse_dates=True)

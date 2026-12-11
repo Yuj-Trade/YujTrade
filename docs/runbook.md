@@ -818,3 +818,21 @@ The refusal reasons are `portfolio:halt`, `portfolio:cluster`, `portfolio:vol`,
   book.
 - Prometheus series for the portfolio checks are not emitted yet; the log
   events are the only evidence. Tracked in `docs/open_issues.md`.
+
+## 20. Determinism test isolation incident (2026-12-11, third pass S1)
+
+The golden determinism test used to reset indicator history by deleting
+files. In the second remediation pass the reset was extended to also
+delete the file named by the `indicator_history_path` config key, which
+deleted the real configured history file on every slow run. The data in
+that file before the pass is lost from this workspace; recovery is an
+owner action from backup, recorded in `docs/operator_pending.md`.
+
+The test now never deletes or writes any runtime path. It monkeypatches
+the warehouse class in `strategy.signal_generator` so every connection
+lands on a fresh database under the test's `tmp_path`, and a guard test
+asserts the effective path stays under `tmp_path` and that the configured
+file's metadata is unchanged across a warehouse write/read. If you ever
+see a determinism failure mentioning indicator history, check the
+configured path first; never "fix" it by deleting configured runtime
+files from a test.

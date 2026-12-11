@@ -137,3 +137,22 @@ Status: `blocked_by_operator`. None of these were implemented in the v4 run.
   the `portfolio_risk_shadow` log lines are complete without any manual
   `/exchange_execute` run. Review them against the exit criteria in
   `docs/runbook.md` section 19.3 before setting `enforce`.
+
+## 13. Indicator-history file deleted by the determinism test (2026-12-11, third pass S1, priority high)
+
+Status: `blocked_by_operator` (recovery from the owner's own backup).
+The file configured by the `indicator_history_path` key in `config.json`
+was deleted on disk by the golden determinism test during the second
+remediation pass: that pass extended the test's reset step to unlink the
+configured path so the baselines would reproduce, and every later
+determinism run recreated the file fresh during signal generation. The
+data in the file before that pass is gone from this workspace; runtime
+data is never committed, so git holds no backup.
+
+Owner action: if that indicator history matters, restore it from your own
+backup (disk image, sync folder or a backup copy) and place it back at
+the configured path. Do not reconstruct it from estimates. The
+determinism test no longer deletes or writes that path (see
+`docs/runbook.md` section 20); it runs its warehouse under `tmp_path`
+only, verified by two consecutive slow runs with unchanged configured
+file metadata.

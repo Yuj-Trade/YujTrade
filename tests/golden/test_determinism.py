@@ -21,21 +21,42 @@ def _sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _reset_indicator_history():
-    for candidate in (ROOT / "runs").glob("indicator_history.db*"):
-        candidate.unlink()
+def _isolated_warehouse_class(tmp_path, monkeypatch):
+    from data.warehouse import IndicatorHistoryWarehouse
+
+    target = tmp_path / "indicator_history.db"
+
+    def factory(path="runs/indicator_history.db"):
+        resolved = target.resolve()
+        assert resolved.is_relative_to(tmp_path.resolve()), (
+            "indicator history must stay under tmp_path"
+        )
+        return IndicatorHistoryWarehouse(resolved)
+
+    monkeypatch.setattr("strategy.signal_generator.IndicatorHistoryWarehouse", factory)
+    return target
+
+
+def test_indicator_history_factory_stays_under_tmp_path(tmp_path, monkeypatch):
+    import strategy.signal_generator as signal_generator_module
     from config.settings import ConfigManager
 
     configured = Path(
         str(ConfigManager().get("indicator_history_path", "runs/indicator_history.db"))
     )
-    if configured.parent != ROOT / "runs":
-        for candidate in configured.parent.glob(configured.name + "*"):
-            candidate.unlink()
+    before = (configured.exists(), configured.stat().st_mtime_ns if configured.exists() else None)
+    target = _isolated_warehouse_class(tmp_path, monkeypatch)
+    warehouse = signal_generator_module.IndicatorHistoryWarehouse("runs/indicator_history.db")
+    assert warehouse.path == target.resolve()
+    asyncio.run(warehouse.write_many([("adx", "2026-01-01T00:00:00+00:00", 1.5)]))
+    assert target.exists()
+    assert asyncio.run(warehouse.read(["adx"])) == {"adx": [1.5]}
+    after = (configured.exists(), configured.stat().st_mtime_ns if configured.exists() else None)
+    assert after == before
 
 
-def test_baselines_reproduce_byte_identical(tmp_path):
-    _reset_indicator_history()
+def test_baselines_reproduce_byte_identical(tmp_path, monkeypatch):
+    _isolated_warehouse_class(tmp_path, monkeypatch)
     signals_path = ROOT / "tests/golden/signals_baseline.json"
     backtest_path = ROOT / "tests/golden/backtest_baseline.json"
     assert signals_path.exists()
