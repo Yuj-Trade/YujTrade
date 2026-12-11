@@ -593,16 +593,31 @@ baselines are byte-identical. Decisions: ADR-0014.
   `test_enforce_size_signal_reports_unavailable_view`,
   `test_shadow_size_signal_logs_and_keeps_size`,
   `test_off_size_signal_never_builds_a_view`).
-- [ ] Q-04 (P3) The CVaR check assumes `cvar95` is nondecreasing in the scale
+- [x] Q-04 (P3) The CVaR check assumes `cvar95` is nondecreasing in the scale
   factor. It holds for the 5% tail of a linear combination of return series,
   but the bisection result is not proven optimal for every book; the existing
   contract only asserts the cap holds at the returned `k`.
+  **Resolved 2026-12-11 (third pass S4, ADR-0017)**: CVaR is not monotonic
+  (227/500 seeded samples decrease at some step), but the bisection `low`
+  endpoint stays feasible and the impact analysis found 0 infeasible
+  returns in 500 samples and 0 changed sizes on 42 golden-derived inputs.
+  `_cvar_bisect` now re-checks feasibility after bisection and only shrinks
+  by halving (else `0.0`, fail-closed); the `xfail` is replaced by a
+  500-sample property test (feasible and never larger than bisection).
 - [ ] Q-05 (P3) The covariance is estimated on the symbols of `symbols.txt`.
   A candidate whose symbol is absent from the list, or whose overlap fell
   below `portfolio_corr_min_overlap_days`, is refused with
   `portfolio:corr_unavailable` in enforce, although `RiskManager` could size
   it. A per-symbol fallback (for example treating the candidate as its own
   cluster with its own volatility) would need its own proposal.
+  **Decision recorded 2026-12-11 (third pass S5)**: the refusal stays
+  conservative; only its reason changed. A symbol absent from the built
+  view now refuses in enforce with `portfolio:symbol_outside_universe`
+  (and a warning log in shadow, where the decision is unchanged; `off`
+  is unaffected). A view that cannot be built at all still reports
+  `portfolio:corr_unavailable`. The per-symbol fallback remains an owner
+  decision needing an explicit risk threshold; see
+  `docs/operator_pending.md` section 15.
 - [ ] Q-06 (P3) The book weight uses the last close of the view as the mark
   price for symbols inside the view, not the entry or the current mark.
   **Partially resolved 2026-12-09 (G4)**: `_apply_portfolio_ranking` now

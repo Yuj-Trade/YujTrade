@@ -343,7 +343,13 @@ def _cvar_bisect(
             low = middle
         else:
             high = middle
-    return low
+    scale = low
+    for _ in range(60):
+        candidate = tuple(book_series[t] + scale * cand_series[t] for t in range(len(book_series)))
+        if cvar95(candidate) <= cvar_cap:
+            return scale
+        scale *= 0.5
+    return 0.0
 
 
 def solve_scale(

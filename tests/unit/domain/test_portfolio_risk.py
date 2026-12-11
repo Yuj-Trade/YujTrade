@@ -23,23 +23,63 @@ def test_cvar95_tail_mean_manual_values():
     assert cvar95([0.02] * 20) == pytest.approx(-0.02)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R-15: CVaR95(book + k*candidate) is not monotonic non-decreasing in k; "
-    "adding an uncorrelated candidate first lowers the tail. Owner decision needed.",
-)
-def test_cvar_is_monotonic_in_candidate_scale():
+def _neutral_solve_scale(book, candidate, cap):
+    zeros = [0.0, 0.0]
+    scale, binding = solve_scale(
+        zeros,
+        [0.0, 0.1],
+        [1],
+        10.0,
+        10.0,
+        cap,
+        [[0.01, 0.0], [0.0, 0.01]],
+        book,
+        candidate,
+    )
+    return scale, binding
+
+
+def _old_bisection(book, candidate, cap):
+    mixed = [book[t] + candidate[t] for t in range(len(book))]
+    if cvar95(mixed) <= cap:
+        return 1.0
+    low, high = 0.0, 1.0
+    for _ in range(60):
+        middle = (low + high) / 2.0
+        trial = [book[t] + middle * candidate[t] for t in range(len(book))]
+        if cvar95(trial) <= cap:
+            low = middle
+        else:
+            high = middle
+    return low
+
+
+def test_cvar_returned_scale_is_feasible_and_never_exceeds_bisection():
     rng = random.Random(20261211)
     for _ in range(500):
         book = [rng.gauss(0.0, 0.02) for _ in range(100)]
         candidate = [rng.gauss(0.0, 0.02) for _ in range(100)]
-        values = [
-            cvar95([book[t] + k * candidate[t] for t in range(100)])
-            for k in (i / 20 for i in range(21))
-        ]
-        assert all(
-            later >= earlier - 1e-12 for earlier, later in zip(values, values[1:], strict=True)
-        )
+        cap = cvar95(book) + 0.01
+        scale, _binding = _neutral_solve_scale(book, candidate, cap)
+        reference = _old_bisection(book, candidate, cap)
+        assert scale <= reference + 1e-12
+        scaled = [book[t] + scale * candidate[t] for t in range(100)]
+        assert cvar95(scaled) <= cap + 1e-12
+
+
+def test_cvar_manual_boundary_case():
+    book = [-0.04, 0.0] + [0.0] * 18
+    candidate = [0.10, -0.12] + [0.0] * 18
+    cap = 0.045
+    scale, binding = _neutral_solve_scale(book, candidate, cap)
+    assert scale == pytest.approx(0.375)
+    assert binding == "cvar"
+    scaled = [book[t] + scale * candidate[t] for t in range(20)]
+    assert cvar95(scaled) <= cap + 1e-12
+    bad_book = [-0.10] + [0.0] * 19
+    scale, binding = _neutral_solve_scale(bad_book, candidate, cap)
+    assert scale == 0.0
+    assert binding == "cvar"
 
 
 def test_correlation_and_distance_manual_values():

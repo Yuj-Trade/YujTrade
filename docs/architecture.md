@@ -380,6 +380,8 @@ services/trading_service.py
     -> PortfolioRiskService.check_entry_with_view(...)          (sync, memoized view)
          halt (book CVaR over cap or book variance over budget) -> portfolio:halt
          solve_scale -> min(cluster, vol, cvar)                 -> binding check
+         (cvar scale is re-checked after bisection and only ever
+          shrunk by halving until feasible, else 0; ADR-0017)
          effective bets below floor                             -> portfolio:effective_bets
          scale below min_portfolio_scale                       -> portfolio:<binding>
     -> shadow: log, return the original decision
