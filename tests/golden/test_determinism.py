@@ -24,6 +24,14 @@ def _sha256(path):
 def _reset_indicator_history():
     for candidate in (ROOT / "runs").glob("indicator_history.db*"):
         candidate.unlink()
+    from config.settings import ConfigManager
+
+    configured = Path(
+        str(ConfigManager().get("indicator_history_path", "runs/indicator_history.db"))
+    )
+    if configured.parent != ROOT / "runs":
+        for candidate in configured.parent.glob(configured.name + "*"):
+            candidate.unlink()
 
 
 def test_baselines_reproduce_byte_identical(tmp_path):
