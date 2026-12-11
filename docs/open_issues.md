@@ -835,7 +835,7 @@ Decisions: ADR-0016. Evidence files live under
 | R-15 Q-04 CVaR monotonicity / Q-06 / G-23 | category C for Q-04 (xfail recorded; owner decision) / documented | `R-15.txt` (227/500 violations) | `16b658d` |
 | R-16 Q-05 off-universe symbol in enforce | category C (needs a behavior proposal; owner) | Q-05 above | — |
 | R-17 Q-02 portfolio Prometheus metric | category C (owner) | Q-02 above | — |
-| R-18 intrabar feed, roadmap sections 7-8 | category C (new capability; owner) | — | — |
+| R-18 intrabar feed, roadmap sections 7-8 | category C (new capability; owner) — proposal awaiting approval (`openspec/changes/add-intrabar-outcome-feed/`, no runtime code; section 8 spec not in repo, owner to supply). Third pass S13. | `S13-before.txt` | `add-intrabar-outcome-feed` proposal (uncommitted SHA: see third-pass table S16) |
 | R-19 default-off features and shadow mode | category C (documented only; keys from `ConfigManager.DEFAULT_CONFIG`, no change) | `R-19-defaults.txt` | — |
 | R-20 ADR-0011..0014, docker-compose, exchange layer, key rotation | category C (owner) | — | — |
 

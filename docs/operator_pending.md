@@ -180,3 +180,22 @@ volatility) needs an owner-approved risk threshold: which symbols
 qualify, the volatility source, and the maximum size multiplier. No
 threshold is hardcoded in code; provide the decision and it becomes a
 separate proposal.
+
+## 16. Intrabar feed approval and roadmap section 8 spec (2026-12-11, third pass S13)
+
+Status: `blocked_by_operator` (proposal awaiting approval). The OpenSpec
+proposal `openspec/changes/add-intrabar-outcome-feed/` (proposal,
+design, tasks, delta spec) is ready for review; no runtime code was
+written. The `openspec` CLI is not installed in this environment, so
+`openspec validate` could not be run; validate it on a machine with the
+CLI before approval.
+
+Owner actions:
+
+- Choose the intrabar data source (poll provider ticker, websocket
+  stream, or ccxt venue ticker), the freshness bound, and whether an
+  intrabar touch resolves the ledger early or only notifies earlier
+  (questions in the proposal's `design.md`).
+- Supply the roadmap section 8 specification: it is not present
+  anywhere in this repository (only references to it exist), so it
+  cannot be proposed until you provide the text.
