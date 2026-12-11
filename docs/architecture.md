@@ -95,6 +95,11 @@ candles, asks the domain and hands the outcome to the ledger; it never
 computes an exit price itself and never uses the current market price as
 an exit. The ledger row is written before the tracker is synchronised, so
 a failed write leaves the signal pending and the next cycle retries it.
+`PaperLedger` and `SchedulerStore` open one aiosqlite connection per
+method call (WAL + 30 s busy timeout + schema-once per instance); a
+shared long-lived connection was tried in third-pass S7 and reverted
+because unclosed instances leak non-daemon aiosqlite worker threads that
+block process exit (G-23, accepted).
 
 ```
 PaperLedger.signal_resolutions

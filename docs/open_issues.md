@@ -528,10 +528,19 @@ until the remediation run closes it or states why it stays open.
   Remediated in R5.
 - [x] G-22 (fixed in R12) `scripts/seed_exchange_env_names.py` is outside the playbook.
   Remediated in R12.
-- [ ] G-23 every ledger method opens a new connection. Accepted limitation, no
+- [x] G-23 every ledger method opens a new connection. Accepted limitation, no
   change planned. (2026-12-09, G8: `PaperLedger` and `SchedulerStore` no
   longer repeat their schema DDL per connection, and both use WAL with a
   30 s busy timeout; the per-call connection itself is unchanged.)
+  **Attempted and reverted 2026-12-11 (third pass S7)**: a shared
+  long-lived connection per instance passed its new concurrency/close
+  tests (26 passed in 1.93 s) but the test process then failed to exit:
+  aiosqlite worker threads are non-daemon, so every instance that is
+  never explicitly closed (the common case in tests and scripts) keeps
+  the interpreter alive after its event loop closes. Per the S7 rule
+  the change was reverted uncommitted; G-23 stays accepted with the
+  per-call connection model. Revisit only with an owned lifecycle
+  (every construction site closes, verified by a process-exit test).
 - [ ] G-24 halt does not cancel open orders. By design; documented in R13.
 - [ ] G-25 LBank never reaches live because the permission rule is undefined.
   By design; documented in R13.

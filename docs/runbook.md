@@ -166,6 +166,14 @@ never skipped silently. If the DB is deleted, every job is treated as never
 run and the next cycle executes on schedule. No manual recovery step exists —
 verify via `/health` that the loop resumed.
 
+`PaperLedger` and `SchedulerStore` open one connection per method call
+(WAL, 30 s busy timeout, schema-once per instance). A shared
+long-lived connection was attempted in third-pass S7 and reverted:
+aiosqlite worker threads are non-daemon, so any instance that is not
+explicitly closed keeps the process alive at exit after its event loop
+has closed. If the test process ever appears finished but does not exit,
+look for an unclosed ledger/scheduler instance first.
+
 ## 9. Runbook
 
 - Run the bot: `python main.py`. Paper execution is the default.
