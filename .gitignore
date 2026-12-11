@@ -201,3 +201,7 @@ config.json
 # Local audits and sensitive reports
 /docs/local/
 
+# Credential-bearing working reports (third pass S3; never commit)
+/PROFILE_IMPLEMENTATION_REPORT.md
+/i18n_dump.txt
+

@@ -156,3 +156,16 @@ determinism test no longer deletes or writes that path (see
 `docs/runbook.md` section 20); it runs its warehouse under `tmp_path`
 only, verified by two consecutive slow runs with unchanged configured
 file metadata.
+
+## 14. Credential-bearing working reports (2026-12-11, third pass S3, priority high)
+
+Status: `blocked_by_operator`. The prescribed keyword scan matched at
+`PROFILE_IMPLEMENTATION_REPORT.md:49,69,80,83,98,129,138,139,160` and
+`i18n_dump.txt:85,121,154,155` (line numbers only; matched values were
+never printed by the agent). Both files are untracked and are now named
+in `.gitignore`, so `git status` no longer lists them.
+
+Owner action: review those lines, rotate any real key they name, then
+delete both files after keeping your own backup. The agent does not
+delete or edit them. The only `PRIVATE KEY` header in HEAD is the dummy
+PEM fixture in `tests/unit/trading/test_exchange_credentials.py`.
