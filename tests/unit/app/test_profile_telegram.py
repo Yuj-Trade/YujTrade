@@ -189,6 +189,50 @@ def test_a_number_input_is_saved_and_confirmed(handler, menu):
     assert "profile_confirm" not in context.chat_data
 
 
+def test_first_contact_with_empty_chat_data_keeps_pending_until_confirm(handler, menu):
+    context = _context()
+    assert context.chat_data == {}
+    update = _update(data="pf:set:risk_per_trade_pct")
+    asyncio.run(menu.route("pf:set:risk_per_trade_pct", update, context))
+    pending = context.chat_data["profile_pending"]
+    assert pending["key"] == "risk_per_trade_pct"
+    assert pending["mode"] == "setting"
+    assert pending["expires_at"] > time.monotonic()
+    text_update = _update(text="3")
+    assert asyncio.run(menu.consume_text(text_update, context)) is True
+    assert "profile_pending" not in context.chat_data
+    assert context.chat_data["profile_confirm"]["changes"] == {"risk_per_trade_pct": 3.0}
+    assert handler.config_manager.get("risk_per_trade_pct") == 1.0
+    asyncio.run(menu.route("pf:confirm:yes", _update(data="pf:confirm:yes"), context))
+    assert handler.config_manager.get("risk_per_trade_pct") == 3.0
+    assert "profile_confirm" not in context.chat_data
+
+
+def test_leverage_above_safe_limit_waits_for_confirm(handler, menu):
+    context = _context()
+    update = _update(data="pf:set:max_leverage")
+    asyncio.run(menu.route("pf:set:max_leverage", update, context))
+    assert context.chat_data["profile_pending"]["key"] == "max_leverage"
+    assert asyncio.run(menu.consume_text(_update(text="6"), context)) is True
+    assert context.chat_data["profile_confirm"]["changes"] == {"max_leverage": 6.0}
+    assert handler.config_manager.get("max_leverage") == 3.0
+    asyncio.run(menu.route("pf:confirm:yes", _update(data="pf:confirm:yes"), context))
+    assert handler.config_manager.get("max_leverage") == 6.0
+
+
+@pytest.mark.parametrize(
+    "key,expected",
+    [("stop_percent", 2.5), ("target_percent", 4.5)],
+)
+def test_stop_and_target_steps_apply_immediately_with_value(handler, menu, key, expected):
+    context = _context()
+    route = f"pf:step:{key}:+"
+    asyncio.run(menu.route(route, _update(data=route), context))
+    assert handler.config_manager.get(key) == expected
+    assert "profile_confirm" not in context.chat_data
+    assert "profile_pending" not in context.chat_data
+
+
 def test_an_invalid_number_is_rejected_and_keeps_the_old_value(handler, menu):
     update = _update(data="pf:set:risk_per_trade_pct")
     context = _context()
