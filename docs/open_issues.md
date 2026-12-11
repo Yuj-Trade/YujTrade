@@ -854,3 +854,60 @@ the event-veto case fixed above. R-19 keys recorded without change include
 `orderbook_recorder_enabled`, `llm_enabled`, `execution_dry_run`,
 `exchange_live_enabled` and the `model_learning`/`paper_cost_model`
 groups, all at their shipped defaults.
+
+## Integration remediation 2026-12-11 (third pass, S0 to S18)
+
+Final owner instruction (replaces the second-pass brief), executed on
+`main` without stopping. Base: instructed `6bb460a` plus `9e70357`
+(their start), HEAD `15e5cdf` (end of pass two); bundle
+`yuj-pre-v3.bundle`; golden hashes equal to pass-two B0 throughout.
+S0 note: `9e70357` touched only `copyfile/copy.py` (the pre-existing
+exporter commit); recorded here as the base discrepancy, code
+unchanged. Decisions: ADR-0017. Evidence under
+`$env:TEMP\yuj-evidence\Sx-*.txt`.
+
+### Steps S0–S15
+
+| Step | Status | Evidence | Commit |
+|---|---|---|---|
+| S0 baseline bundle/gate/hash | done, no code change | `S0-before.txt`, `yuj-gate-S0.txt` (2521 passed) | — |
+| S1 determinism isolation (R-10 incident) | fixed; configured history file deleted in pass two, recovery is an operator action (priority high) | `S1-before.txt`, `S1-slow-runs2.txt` (2 slow runs, real-path metadata unchanged, 20 passed) | `c874920` |
+| S2 prior-pass claims review | fixed (shadow raise limited to enforce; Decimal boundary tests; no pragma/omit; OhlcvStore confirmed) | `S2-before.txt`, `S2-gate.txt` | `90536cb`, `c2b0c9e` |
+| S3 credential-bearing reports | ignored via `.gitignore`; owner rotation/deletion pending | `S3-before.txt` | `269001d` |
+| S4 Q-04 CVaR guard | closed with evidence (ADR-0017; 0/42 golden sizes changed) | `S4-before.txt`, `S4-gate.txt`, `S4-slow.txt` | `3e6562d` |
+| S5 Q-05 explicit reason | fixed; fallback remains owner decision | `S5-before.txt`, `S5-gate.txt` | `b91c8ba` |
+| S6 Q-02 portfolio metrics | closed (`yujtrade_portfolio_decisions_total`, `yujtrade_portfolio_view_builds_total`, gated on `metrics_enabled`) | `S6-before.txt`, `S6-gate.txt` | `b3d2f45` |
+| S7 G-23 shared connection | attempted, reverted uncommitted (non-daemon aiosqlite threads block exit); G-23 stays accepted | this section S7 note in G-23/Q-04 area | `e74d4cf` (docs) |
+| S8 ML decorrelation | documented only (design: scoring-path only) | `S8-before.txt` | `8f16471` |
+| S9 Q-06 last-close reference | recorded as accepted design decision | this section | `f70bd05` |
+| S10 requirements sync test | added, green (lock already in sync) | `S10-before.txt`, `S10-gate.txt` | `e5a641b` |
+| S11 docker-compose | added; `podman compose config` exit 0; no-secrets test green | `S11-before.txt`, `S11-gate.txt` | `117f077` |
+| S12 rollout plan | docs only, no default changed | `docs/rollout-plan.md` | `ebed5f7` |
+| S13 intrabar proposal | proposal awaiting owner approval; no runtime code; section 8 spec missing from repo | `S13-before.txt` | `d022e73` |
+| S14 exchange verification | sandbox expectations set from pinned ccxt (12 venues); secret vectors confirmed with ccxt; Ourbit/LBank/client_id/I-03 owner-blocked | `S14-before.txt`, `S14-gate.txt` | `f2dde6c` |
+| S15 ADR-0011..0014 checklists | owner acceptance checklists added; statuses unchanged (`proposed`) | `docs/operator_pending.md` §18 | `67a569d` |
+
+### R-01 to R-20 in this pass
+
+| Issue | Third-pass status |
+|---|---|
+| R-01 | confirmed documented (ADR-0016), no change |
+| R-02 | confirmed equivalent, no change |
+| R-03 | guard tests retained; S2 sample audit found value asserts throughout |
+| R-04 | measurement stands (max deviation 4.787e-07), no change |
+| R-05 | coverage re-verified ≥90% at every domain-touching gate |
+| R-06 | re-confirmed WAL/busy_timeout/schema-once by grep (S2) |
+| R-07 | refined in S2 (raise only in enforce) |
+| R-08 | boundary tests extended in S2 (1.1999→1.2, 1.2999→1.3, zero, negative, non-numeric) |
+| R-09 | lock unchanged; sync now enforced by S10 test |
+| R-10 | superseded by S1 (isolation fix; incident recorded) |
+| R-11 | stands (parity test divergence-verified in pass two) |
+| R-12 | superseded by S16 (this section) |
+| R-13 | superseded by S3 (gitignore + owner rotation) |
+| R-14 | superseded by S8 (documented design confirmation) |
+| R-15/Q-04 | closed by S4 (ADR-0017) |
+| R-16/Q-05 | S5 reason recorded; fallback owner decision |
+| R-17/Q-02 | closed by S6 |
+| R-18 | S13 proposal awaiting approval; section 8 spec missing |
+| R-19 | S12 rollout plan (no defaults changed) |
+| R-20 | S14 verification + S15 checklists; Ourbit/LBank/client_id/I-03 owner-blocked |

@@ -134,3 +134,12 @@ decision, unchanged). Git tags are release labels and move independently.
 - Q-04 (CVaR monotonicity, R-15) is recorded as an expected failure
   (`xfail(strict=True)`) and moved to the owner-decision category; the
   bisection contract is not silently changed here.
+
+## Follow-up (third pass, 2026-12-11)
+
+ADR-0017 records the third-pass behavior changes that supersede parts
+of this ADR: the CVaR feasibility guard (closing Q-04), the event-veto
+shadow refinement (S2), the explicit outside-universe reason (S5),
+gated portfolio metrics (S6), the reverted shared-connection attempt
+(S7/G-23), and the sandbox-expectation corrections (S14). This ADR's
+second-pass decisions otherwise stand.

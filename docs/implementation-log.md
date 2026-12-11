@@ -526,3 +526,35 @@ R-11 (parity test already present and divergence-sensitive) and R-13/R-14
 (report-only) changed no code. R-16 to R-20 are category C. No branch,
 tag, amend, rebase, reset, push or `--no-verify` was used; every commit
 staged only its own issue's files.
+
+## Integration remediation 2026-12-11 (third pass, S0 to S18)
+
+Final owner instruction executed on `main` without stopping. Base
+`15e5cdf`; bundle `yuj-pre-v3.bundle`; golden hashes equal to the
+second-pass B0 at S0 and at every gate. Decisions: ADR-0017 (CVaR guard
+plus appendices for S1/S2/S5/S6/S7/S14). Owner actions:
+`docs/operator_pending.md` sections 13–18.
+
+| Step | Commit | Result |
+|---|---|---|
+| S1 determinism isolation | `c874920` | tests no longer delete/write configured runtime paths; two slow runs with unchanged real-file metadata (20 passed) |
+| S2 shadow raise limit | `90536cb` [behavior-change] | event-veto read failures raise only in enforce |
+| S2 Decimal boundary tests | `c2b0c9e` | 1.1999→1.2, 1.2999→1.3, zero/negative/non-numeric cases |
+| S3 ignore working reports | `269001d` | both files gitignored (untracked, untouched); rotation pending owner |
+| S4 CVaR feasibility guard | `3e6562d` [behavior-change] | shrink-only post-bisection guard; 0/42 golden sizes changed; xfail removed |
+| S5 outside-universe reason | `b91c8ba` [behavior-change] | `portfolio:symbol_outside_universe` in enforce, warning-only shadow |
+| S6 portfolio metrics | `b3d2f45` [behavior-change] | decisions/view-build counters gated on `metrics_enabled` |
+| S7 shared connection | `e74d4cf` (docs) | attempted and reverted uncommitted: non-daemon aiosqlite threads block process exit; G-23 stays accepted |
+| S8 decorrelation design | `8f16471` | documented: scoring-path only, ML path unchanged |
+| S9 Q-06 decision | `f70bd05` | last-close valuation recorded as accepted design |
+| S10 requirements sync test | `e5a641b` | direct pins match lock; every lock pin hashed |
+| S11 compose file | `117f077` | `podman compose config` exit 0; no-secrets test |
+| S12 rollout plan | `ebed5f7` | default-off activation order, no default changed |
+| S13 intrabar proposal | `d022e73` | OpenSpec proposal awaiting owner approval; no runtime code |
+| S14 exchange verification | `f2dde6c` | sandbox expectations set from pinned ccxt; secret vectors confirmed with ccxt; I-03 proposal doc |
+| S15 ADR checklists | `67a569d` | acceptance checklists for ADR-0011..0014; statuses unchanged |
+| S16 ADR-0017/docs/counts | this entry | third-pass table above; counts updated to the final gate |
+
+S0 changed no code (base discrepancy `9e70357` touching only
+`copyfile/copy.py` recorded in the third-pass table). No branch, tag,
+amend, rebase, reset, push or `--no-verify` was used.
