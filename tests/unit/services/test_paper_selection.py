@@ -159,6 +159,19 @@ async def test_shadow_event_veto_lookup_failure_keeps_ranked_candidates():
     assert [signal.symbol for signal in result] == ["BTC/USDT", "ETH/USDT"]
 
 
+async def test_off_event_veto_never_looks_up_or_blocks():
+    signals = [_signal("BTC/USDT", 90.0), _signal("ETH/USDT", 80.0)]
+    veto = SimpleNamespace(
+        mode="off",
+        blocked_assets=AsyncMock(side_effect=RuntimeError("event store down")),
+        remember=MagicMock(),
+    )
+    service = _service(signals, per_tf_cap=5, event_veto=veto)
+    result = await service._select_candidates(list(signals))
+    assert [signal.symbol for signal in result] == ["BTC/USDT", "ETH/USDT"]
+    veto.blocked_assets.assert_not_awaited()
+
+
 async def test_paper_command_uses_run_paper_candidates():
     service = SimpleNamespace(
         run_paper_candidates=AsyncMock(return_value=[]),
