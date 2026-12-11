@@ -24,7 +24,7 @@ openspec validate <change-id> --strict
 openspec archive <change-id> --yes
 ```
 
-The default suite currently reports 2441 passed, 5 skipped, 19 deselected.
+The default suite currently reports 2521 passed, 5 skipped, 19 deselected, 1 xfailed.
 Verify changes with the gates below, never by eyeballing entrypoints alone:
 
 ```bash

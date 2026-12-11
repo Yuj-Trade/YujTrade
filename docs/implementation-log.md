@@ -492,3 +492,37 @@ Tests added: `test_sizing_parity.py`, `test_paper_selection.py`,
 `test_size_signal_async.py`, `test_portfolio_ranking_valuation.py`, plus
 dead-code guards in `test_dead_code_guard.py`. No branch was created, no
 commit was rewritten, and nothing was pushed.
+
+## Integration remediation 2026-12-10 (second pass, R-01 to R-20)
+
+Final owner instruction executed on `main` without stopping. Base
+`9e70357` (instructed `6bb460a` plus one `copyfile/copy.py` commit);
+B0 gate 2441 passed / 5 skipped / 19 deselected; golden hashes recorded
+before any change (`signals_baseline.json` starts `5fb62233`). Decisions
+and per-issue evidence: ADR-0016 and the second-pass table in
+`docs/open_issues.md`.
+
+| Issue | Commit | Result |
+|---|---|---|
+| R-03 profile guard tests | `01b6868` | empty-`chat_data` pending + confirm-before-apply guards |
+| R-08 Decimal step rounding | `b80f876` [behavior-change] | risk/leverage `ROUND_DOWN`, stop/target `ROUND_HALF_UP` |
+| R-07 event-veto fail-closed | `795e87a` [behavior-change] | enforce lookup failure blocks all candidates |
+| R-15 CVaR monotonicity xfail | `16b658d` | category C, owner decision |
+| R-05 CPCV tests | `b06bcc1` | counts, partitions, purge/embargo |
+| R-05 validation stats tests | `84ceb4f` | DSR/PBO manual values and boundaries |
+| R-05 regime HMM tests | `94e758f` | two-cluster fit, filter, unknown flag |
+| R-05 execution model tests | `80d5a50` | book walk, impact, funding manual values |
+| R-05 meta-label tests | `0988efd` | calibration, Brier, reliability bins |
+| R-05 event schema tests | `a6a6520` | valid/invalid payloads, veto thresholds |
+| R-05 portfolio risk tests | `89b1acb` | correlation, HRP, solve_scale bindings |
+| R-09 lock documentation | `5f3dc26` | Linux-only lock workflow in README |
+| R-10 determinism history reset | `e268ea7` | reset clears the configured `indicator_history_path`, not only `runs/`; goldens byte-identical |
+| R-12 ADR/counts/docs | this entry | ADR-0016, open-issues table, gate counts |
+
+R-01 (11 `strict=True` sites, lengths guaranteed), R-02 (`e359289` AST
+equivalent), R-04 (recorder rounding only, max deviation 4.787e-07),
+R-06 (`OhlcvStore` already WAL + busy timeout; concurrency repro clean),
+R-11 (parity test already present and divergence-sensitive) and R-13/R-14
+(report-only) changed no code. R-16 to R-20 are category C. No branch,
+tag, amend, rebase, reset, push or `--no-verify` was used; every commit
+staged only its own issue's files.

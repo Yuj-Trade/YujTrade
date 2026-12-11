@@ -29,7 +29,7 @@ Layer map:
 | `app/` | `telegram_bot.py` (TelegramBotHandler). |
 | `utils/` | `background_manager`, `circuit_breaker`, `resource_manager`, `security` (`KeyEncryptor`), `scheduler_store`. |
 | `scripts/` | Operator entry points (see Commands). |
-| `tests/` | 2441 passed, 5 skipped, 19 deselected in the default gate, plus slow golden/holdout tests (`tests/golden/`). |
+| `tests/` | 2521 passed, 5 skipped, 19 deselected, 1 xfailed in the default gate, plus slow golden/holdout tests (`tests/golden/`). |
 
 ## Installation
 
@@ -179,7 +179,7 @@ See `docs/runbook.md` for the daily checks and
 | `python scripts/record_backtest.py` | none | Re-record the legacy backtest golden baseline (unchanged) |
 | `python scripts/review_learning_artifacts.py` | `[artifact-root] [out]` | Read-only learning artifact review; exit `0` only when every current artifact verifies |
 | `python tests/golden/record_signals.py` | none | Re-record signals golden baseline |
-| `python -m pytest -m "not slow and not ml" -q` | — | Default gate (2441 passed, 5 skipped, 19 deselected) |
+| `python -m pytest -m "not slow and not ml" -q` | — | Default gate (2521 passed, 5 skipped, 19 deselected, 1 xfailed) |
 | `python -m pytest -m slow -q` | — | Determinism proof (byte-identical goldens) |
 | `ruff check .` / `ruff format --check .` | — | Lint + format gates (must be zero) |
 | `mypy domain` | — | Strict types on the pure core |

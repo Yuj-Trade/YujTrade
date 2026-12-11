@@ -759,3 +759,51 @@ decisions recorded here; everything else follows the brief.
   LBank, whose scope is `SCOPE_IRAN_ONLY`. LBank keys can be stored from the
   menu, but the access profile still decides whether the venue is reachable,
   and no profile command changes that.
+
+## Integration remediation 2026-12-10 (second pass)
+
+Final owner instruction (replaces the earlier R-01 to R-20 brief), executed
+on `main` without stopping. Base HEAD `9e70357` (instructed base `6bb460a`
+plus one `copyfile/copy.py` commit); all instructed report SHAs verified.
+Decisions: ADR-0016. Evidence files live under
+`$env:TEMP\yuj-evidence\` (`R-01.txt` ... `R-15.txt`, gate logs
+`yuj-gate-*.txt`, `yuj-golden-B0.json`).
+
+| Issue | Status | Evidence | Commit |
+|---|---|---|---|
+| R-01 `zip(strict=True)` lengths | no code change (documented, lengths guaranteed) | `R-01.txt` (11 sites in `6707af2`) | — (ADR-0016) |
+| R-02 `e359289` format equivalence | verified equivalent, no change | `R-02.txt` (12 files, 0 AST differences) | — |
+| R-03 profile test strength | fixed (guard tests) | `R-03.txt`, `R-03-diff.txt` (6 removed / 8 added asserts; none weakened) | `01b6868` |
+| R-04 confidence rounding | no code change (recorder-only; category C for any production-path rounding, none found) | `R-04.txt`, `R-04-maxdiff.txt` (max abs diff 4.787e-07 over 64 signals) | — (ADR-0016) |
+| R-05 domain coverage | fixed (tests per module) | `yuj-cov-B0.txt`, `yuj-gate-R05a/b/c.txt` | `b06bcc1`, `84ceb4f`, `94e758f`, `80d5a50`, `0988efd`, `a6a6520`, `89b1acb` |
+| R-06 `OhlcvStore` WAL/busy_timeout | unconfirmed (already implemented; 0 failures in 2x200 concurrent writes) | `R-06.txt`, `R-06-concurrency.txt` | — |
+| R-07 `except Exception` in execution paths | fixed (event veto fail-closed) | `R-07.txt`, `R-07-context2.txt` | `795e87a` |
+| R-08 profile step rounding | fixed (`Decimal` ROUND_DOWN risk/leverage, ROUND_HALF_UP stop/target) | `R-08.txt`, `R-08-bankers.txt` | `b80f876` |
+| R-09 lock and install | documented (4964 lines; 14/14 direct pins match; Windows dry-run fails on `nvidia-nccl-cu13`; Linux podman build + `import ccxt` ok) | `R-09.txt`, `R-09-pins.txt`, `R-09-dryrun.txt`, `R-09-podman.txt` | `5f3dc26` |
+| R-10 slow suite and goldens | fixed (reset also clears the configured history path; goldens unchanged before/after) | `R-10.txt`, `R-10-slow.txt`, `R-10-diff.txt` (initial failure reproduced: 60 generated signals from a polluted scratch history DB) | `e268ea7` |
+| R-11 paper/exchange sizing parity | no code change (existing parity test; synthetic divergence detected: 1000.0 vs 500.0) | `R-11.txt`, `R-11-divergence.txt` | — |
+| R-12 docs and counts | fixed (ADR-0016, this table, implementation log, gate counts) | this section | this commit |
+| R-13 untracked files and secret scan | report only — امنیتی-بحرانی؛ نیازمند اقدام مالک (چرخش کلید): prescribed scan matched keyword words (`secret`/`token`/`password`) at `PROFILE_IMPLEMENTATION_REPORT.md:49,69,80,83,98,129,138,139,160` and `i18n_dump.txt:85,121,154,155`; matched values were never printed, files untouched and uncommitted; HEAD match is the dummy PEM at `tests/unit/trading/test_exchange_credentials.py:72`; `docs/remediation` diff is 1 file, 1+/1- | `R-13.txt`, `R-13-kinds.txt` | — |
+| R-14 ML path and decorrelation | no code change (documented; changing features needs retraining) | `R-14.txt` (`modeling/models.py:44,53,57,58,173,180,231,356,475,483,516,664`, `model_manager.py:269,557`, `optimization.py:170`) | — |
+| R-15 Q-04 CVaR monotonicity / Q-06 / G-23 | category C for Q-04 (xfail recorded; owner decision) / documented | `R-15.txt` (227/500 violations) | `16b658d` |
+| R-16 Q-05 off-universe symbol in enforce | category C (needs a behavior proposal; owner) | Q-05 above | — |
+| R-17 Q-02 portfolio Prometheus metric | category C (owner) | Q-02 above | — |
+| R-18 intrabar feed, roadmap sections 7-8 | category C (new capability; owner) | — | — |
+| R-19 default-off features and shadow mode | category C (documented only; keys from `ConfigManager.DEFAULT_CONFIG`, no change) | `R-19-defaults.txt` | — |
+| R-20 ADR-0011..0014, docker-compose, exchange layer, key rotation | category C (owner) | — | — |
+
+R-07 remaining sites, classified: exchange submission/port/reconciliation
+failures already return explicit `ok=False`/blocker results and log;
+permission verdict failure is fail-closed (`False`); gateway close and
+notification failures log at debug/error and change no order outcome;
+sizing input failure returns `(0.0, "portfolio_unavailable")` and
+`execute_signal` returns explicit `ok=False` reasons on every path;
+meta-label, portfolio-view, orderbook and outcome-dispatch failures log
+and degrade to an explicit `None`/empty/refusal that callers check, except
+the event-veto case fixed above. R-19 keys recorded without change include
+`enable_scheduled_analysis`, `model_auto_train_on_predict`,
+`feature_store_enabled`, `metrics_enabled`, `portfolio_risk_mode`,
+`meta_label_mode`, `event_veto_mode`, `outcome_notifications_mode`,
+`orderbook_recorder_enabled`, `llm_enabled`, `execution_dry_run`,
+`exchange_live_enabled` and the `model_learning`/`paper_cost_model`
+groups, all at their shipped defaults.
