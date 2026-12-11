@@ -340,6 +340,19 @@ Evidence: `docs/remediation/app-log-2026-10-22.md`. Baseline tag
   the ML feature path still consumes raw indicator columns via
   `create_features`; decorrelation weights remain a scoring-path concept,
   now with history available on both sides.
+  **Reconfirmed 2026-12-11 (third pass S8)**: `create_features` call sites
+  are `modeling/models.py:231,356,516,664`,
+  `modeling/model_manager.py:269,557` and `modeling/optimization.py:170`,
+  all fed by a `FeatureEngineer` built with the shared
+  `history_provider` (`modeling/models.py:44,53,57,58,173,180,475,483`);
+  decorrelation weights are applied only in scoring
+  (`strategy/signal_generator.py:142` via
+  `features/feature_engineering.py:189-190` ->
+  `analysis/correlation.py:48`). `docs/architecture.md` does not require
+  decorrelation on the ML path, so no code changed: applying scoring
+  weights inside `create_features` would change model inputs and require
+  retraining every artifact. If that is ever wanted, it needs its own
+  proposal with a default-off switch and a retraining plan.
 
 ## app.log remediation 2026-10-24 - resolved
 
