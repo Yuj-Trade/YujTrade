@@ -34,6 +34,46 @@ class MainApp:
             logger.info(f"Shutdown signal {sig} received. Initiating graceful shutdown...")
             self.shutdown_event.set()
 
+    def _check_startup_dependencies(self, config_manager) -> None:
+        meta_mode = str(config_manager.get("meta_label_mode", "off") or "off").strip().lower()
+        if meta_mode in ("shadow", "enforce") and not config_manager.get(
+            "feature_store_enabled", False
+        ):
+            logger.error(
+                "meta_label_mode is shadow/enforce but feature_store_enabled is false; "
+                "refusing to start without the feature store. "
+                "Enable feature_store_enabled or set meta_label_mode=off."
+            )
+            raise SystemExit(2)
+        veto_mode = str(config_manager.get("event_veto_mode", "off") or "off").strip().lower()
+        if veto_mode in ("shadow", "enforce") and not config_manager.get("llm_enabled", False):
+            logger.warning(
+                "event veto mode is shadow/enforce but llm_enabled is false; "
+                "the veto store is only populated by scripts/extract_events.py "
+                "until extraction is scheduled."
+            )
+        regime_mode = (
+            str(config_manager.get("regime_mode", "heuristic") or "heuristic").strip().lower()
+        )
+        if regime_mode in ("hmm", "hmm_shadow"):
+            regime = getattr(self.trading_service, "regime_model", None)
+            symbols = config_manager.get("symbols", []) or []
+            timeframes = config_manager.get("timeframes", []) or []
+            has_any = False
+            if regime is not None:
+                for symbol in symbols:
+                    for timeframe in timeframes:
+                        if regime.has_artifact(str(symbol), str(timeframe)):
+                            has_any = True
+                            break
+                    if has_any:
+                        break
+            if not has_any:
+                logger.warning(
+                    "regime_mode is hmm/hmm_shadow but no regime artifact exists for any "
+                    "configured symbol/timeframe; HMM states will be unavailable."
+                )
+
     async def _start_telegram_with_retry(self, attempts: int = 4, base_delay: float = 3.0) -> None:
         application = self.bot_handler.application
         delay = base_delay
@@ -249,6 +289,7 @@ class MainApp:
                 port=int(config_manager.get("METRICS_PORT", 9108)),
             )
             init_sentry(str(SecretsManager.SENTRY_DSN or ""))
+            self._check_startup_dependencies(config_manager)
             logger.info(f"YujTrade v{config_manager.get('app_version', '?')} initialized.")
 
             policy = self._load_outcome_policy(config_manager)

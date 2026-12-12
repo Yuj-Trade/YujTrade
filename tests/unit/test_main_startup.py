@@ -41,6 +41,114 @@ def test_missing_bot_credentials_exit_code_2_after_cleanup(monkeypatch, token, a
     service.cleanup.assert_awaited_once()
 
 
+class _Config:
+    def __init__(self, values):
+        self._values = values
+
+    def get(self, key, default=None):
+        return self._values.get(key, default)
+
+
+def _app_with_regime(monkeypatch, has_artifact):
+    app = MainApp()
+    regime = MagicMock()
+    regime.has_artifact = lambda symbol, timeframe: has_artifact
+    app.trading_service = MagicMock(regime_model=regime)
+    return app
+
+
+@pytest.mark.parametrize("mode", ["shadow", "enforce"])
+def test_meta_mode_without_feature_store_refuses_startup(mode):
+    app = _app_with_regime(None, True)
+    config = _Config({"meta_label_mode": mode, "feature_store_enabled": False})
+    with pytest.raises(SystemExit) as exc_info:
+        app._check_startup_dependencies(config)
+    assert exc_info.value.code == 2
+
+
+def test_meta_off_without_feature_store_is_never_refused():
+    app = _app_with_regime(None, True)
+    config = _Config({"meta_label_mode": "off", "feature_store_enabled": False})
+    assert app._check_startup_dependencies(config) is None
+
+
+def test_event_veto_without_llm_warns_once():
+    from config.logger import logger
+
+    app = _app_with_regime(None, True)
+    config = _Config({"meta_label_mode": "off", "event_veto_mode": "enforce", "llm_enabled": False})
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        app._check_startup_dependencies(config)
+    finally:
+        logger.remove(handler_id)
+    matched = [event for event in events if "event veto" in event.lower()]
+    assert len(matched) == 1
+
+
+def test_event_veto_off_without_llm_does_not_warn():
+    from config.logger import logger
+
+    app = _app_with_regime(None, True)
+    config = _Config({"meta_label_mode": "off", "event_veto_mode": "off", "llm_enabled": False})
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        app._check_startup_dependencies(config)
+    finally:
+        logger.remove(handler_id)
+    assert not any("event veto" in event.lower() for event in events)
+
+
+def test_regime_without_any_artifact_warns_once():
+    from config.logger import logger
+
+    app = _app_with_regime(None, False)
+    config = _Config(
+        {
+            "meta_label_mode": "off",
+            "regime_mode": "hmm",
+            "symbols": ["BTC/USDT"],
+            "timeframes": ["1h"],
+        }
+    )
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        app._check_startup_dependencies(config)
+    finally:
+        logger.remove(handler_id)
+    matched = [event for event in events if "regime" in event.lower()]
+    assert len(matched) == 1
+
+
+def test_run_refuses_meta_without_feature_store_after_cleanup(monkeypatch):
+    service = _stack(monkeypatch)
+    monkeypatch.setattr(SecretsManager, "TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setattr(SecretsManager, "ADMIN_CHAT_ID", "")
+
+    async def _create():
+        manager = MagicMock()
+        values = {"meta_label_mode": "shadow", "feature_store_enabled": False}
+        manager.get.side_effect = lambda key, default=None: values.get(key, default)
+        return manager, MagicMock(cleanup=AsyncMock()), MagicMock(close=AsyncMock()), service
+
+    monkeypatch.setattr("services.trading_service.create_trading_stack", _create)
+    from config.logger import logger
+
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="ERROR")
+    try:
+        with pytest.raises(SystemExit) as exc_info:
+            asyncio.run(MainApp().run())
+    finally:
+        logger.remove(handler_id)
+    assert exc_info.value.code == 2
+    assert any("feature_store_enabled" in event for event in events)
+    service.cleanup.assert_awaited_once()
+
+
 def test_present_bot_credentials_start_without_exit_code(monkeypatch):
     _stack(monkeypatch)
     monkeypatch.setattr(SecretsManager, "TELEGRAM_BOT_TOKEN", "token")

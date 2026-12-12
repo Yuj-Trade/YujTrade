@@ -582,3 +582,4 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | C4 artifact cache with refresh | this entry | `common/artifact_cache.py` (fingerprint + None-refresh semantics); regime params/multipliers and meta models cached through it; `artifact_refresh_seconds=300` |
 | D1 meta sizing consistency | this entry | `size_signal` primes meta-label; enforce without probability returns `meta:unavailable`; shadow/off unchanged |
 | D2 meta feature-set contract | this entry | `store_feature_set_hash` (base features) written to payload+metadata; missing features raise; store lookup filtered by hash; training picks largest hash group; hash-less artifacts unusable |
+| D3 startup dependency checks | this entry | meta without feature store exits 2 at startup; event-veto/regime dependency warnings once; off never refused |

@@ -1059,3 +1059,14 @@ rows by store hash and trains only the largest group meeting
 `min_samples` (others logged as skipped), and artifacts without a
 store hash are unusable (`...; retrain`) — retraining meta artifacts
 is an operator action. Runbook section 21 (F1) records this.
+
+### D3 — Startup dependency checks (2026-12-12)
+
+`MainApp._check_startup_dependencies` runs once at startup after the
+stack is built: meta-label in shadow/enforce without
+`feature_store_enabled` refuses to start with exit code 2 (through the
+existing cleanup path); event veto in shadow/enforce without
+`llm_enabled` logs one warning (the store may still be populated by
+`scripts/extract_events.py`); regime in hmm/hmm_shadow with no artifact
+for any configured symbol/timeframe logs one warning. Off modes are
+never refused. Runbook sections 21 and 25 (F1) record the rollout.
