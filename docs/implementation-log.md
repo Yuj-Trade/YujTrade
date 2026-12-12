@@ -585,3 +585,4 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | D3 startup dependency checks | this entry | meta without feature store exits 2 at startup; event-veto/regime dependency warnings once; off never refused |
 | D4 bounded meta probability cache | this entry | insertion-ordered cache capped at 5000 entries (oldest evicted); `cached_probability` unchanged |
 | E1 prompt escaping for news | this entry | `_render_batch` XML-escapes id/published/title (incl. quotes), strips control characters, truncates titles to 500 chars |
+| E2 timezone-safe veto window | this entry | stored `published_at` normalized to UTC; veto compares via `julianday` (verified against target SQLite) |

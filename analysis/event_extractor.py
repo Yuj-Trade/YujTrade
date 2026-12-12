@@ -179,7 +179,13 @@ class EventExtractor:
                     event.direction,
                     int(event.severity),
                     float(event.confidence),
-                    event.published_at.isoformat(),
+                    (
+                        event.published_at.replace(tzinfo=UTC)
+                        if event.published_at.tzinfo is None
+                        else event.published_at
+                    )
+                    .astimezone(UTC)
+                    .isoformat(),
                     _now(),
                     event.model,
                     event.prompt_version,

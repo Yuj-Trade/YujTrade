@@ -1047,6 +1047,16 @@ availability: in `enforce` mode a missing probability refuses sizing
 with `meta:unavailable` instead of silently falling back to
 win-rate 0.5 / payoff 2.0. Shadow and off sizing are unchanged.
 
+### E2 — Timezone-safe event veto window (2026-12-12)
+
+`EventExtractor._store` now stores `published_at` normalized to UTC,
+and `EventVetoService.blocked_assets` compares with
+`julianday(published_at) >= julianday(cutoff)` instead of text
+comparison, so offset timestamps (e.g. `10:00+03:30` = 06:30 UTC) fall
+on the correct side of the window. Verified against the target
+Python SQLite (julianday handles offsets). Runbook section 25 (F1)
+records the event layer.
+
 ### D2 — Meta-label feature-set contract (2026-12-12)
 
 `MetaLabelFit` gains `store_feature_set_hash` over base features only

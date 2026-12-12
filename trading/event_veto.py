@@ -62,7 +62,7 @@ class EventVetoService:
                 cursor = await connection.execute(
                     "SELECT asset, event_type, severity, confidence, published_at, "
                     "content_hash, source_id, model, prompt_version FROM market_events "
-                    "WHERE published_at >= ?",
+                    "WHERE julianday(published_at) >= julianday(?)",
                     (cutoff,),
                 )
                 rows = await cursor.fetchall()
