@@ -67,6 +67,42 @@ class _CapturingBooster:
         return [[0.25, 0.75]]
 
 
+async def test_probability_cache_evicts_oldest_beyond_limit(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    service = MetaLabelService(
+        _Config({"meta_label_mode": "enforce"}),
+        feature_store_path=tmp_path / "feature_store.db",
+    )
+    fake_model = SimpleNamespace(
+        feature_list=("f1",),
+        fit=SimpleNamespace(store_feature_set_hash="hash-b"),
+        probability=lambda feature_list, values: 0.7,
+    )
+    monkeypatch.setattr(service, "model_for", lambda symbol, timeframe: fake_model)
+
+    async def fake_vector(symbol, timeframe, candle_time, store_hash=""):
+        return {"f1": 1.0}
+
+    monkeypatch.setattr(service, "_stored_vector", fake_vector)
+    base = datetime(2026, 1, 1, tzinfo=UTC)
+    signals = [
+        SimpleNamespace(
+            symbol="BTC/USDT",
+            timeframe="1h",
+            timestamp=base + timedelta(minutes=index),
+            confidence_score=80.0,
+            signal_type=SimpleNamespace(value="buy"),
+        )
+        for index in range(5001)
+    ]
+    for signal in signals:
+        await service.probability_for(signal)
+    assert len(service._cache) == 5000
+    assert service.cached_probability("BTC/USDT", "1h", signals[0].timestamp) is None
+    assert service.cached_probability("BTC/USDT", "1h", signals[-1].timestamp) == 0.7
+
+
 async def test_probability_for_uses_only_the_store_hash_vector(tmp_path, monkeypatch):
     store_path = tmp_path / "feature_store.db"
     connection = sqlite3.connect(store_path)

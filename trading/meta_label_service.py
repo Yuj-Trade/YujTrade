@@ -1,5 +1,6 @@
 import json
 import math
+from collections import OrderedDict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from modeling.meta_model import META_MODEL_TYPE, MetaLabelFit, MetaLabelModel, l
 
 MODES = ("off", "shadow", "enforce")
 VECTOR_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S.%f+00:00"
+MAX_CACHED_PROBABILITIES = 5000
 
 
 def _timeframe_code(timeframe: str) -> float:
@@ -47,7 +49,7 @@ class MetaLabelService:
             refresh_seconds=float(config_manager.get("artifact_refresh_seconds", 300))
         )
         self._fits: dict[tuple[str, str], MetaLabelFit] = {}
-        self._cache: dict[str, float] = {}
+        self._cache: OrderedDict[str, float] = OrderedDict()
 
     def model_for(self, symbol: str, timeframe: str) -> MetaLabelModel | None:
         key = (symbol, timeframe)
@@ -158,6 +160,8 @@ class MetaLabelService:
         if not math.isfinite(probability):
             return None
         self._cache[self._stamp(signal.symbol, signal.timeframe, signal.timestamp)] = probability
+        while len(self._cache) > MAX_CACHED_PROBABILITIES:
+            self._cache.popitem(last=False)
         return probability
 
     def _stamp(self, symbol: str, timeframe: str, candle_time: Any) -> str:
