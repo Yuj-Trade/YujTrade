@@ -911,3 +911,18 @@ unchanged. Decisions: ADR-0017. Evidence under
 | R-18 | S13 proposal awaiting approval; section 8 spec missing |
 | R-19 | S12 rollout plan (no defaults changed) |
 | R-20 | S14 verification + S15 checklists; Ourbit/LBank/client_id/I-03 owner-blocked |
+
+## Decisions recorded by capability completion
+
+### A1 — PBO (CSCV) corrected (2026-12-12)
+
+`domain/validation_stats.pbo_cscv` had two bugs: combinations used block
+indices as row indices (rows past the first `splits` rows never entered
+any sample), and the OOS rank was descending, so a winner that also won
+out of sample counted as overfit. Both are fixed: samples are the actual
+`_blocks` rows in time order, and the rank is the ascending midrank
+(`r = 1 + below + 0.5 * tied`, overfit when `logit(r/(N+1)) <= 0`). The
+dominant-configuration reproduction now returns `0.0` (was `1.0`); the
+constant-series premise of the old pass-two test was false (both Sharpes
+tie at 0) and is replaced by a numerically verified construction plus a
+seeded reference comparison. PBO is not in any golden baseline.

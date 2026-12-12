@@ -558,3 +558,13 @@ plus appendices for S1/S2/S5/S6/S7/S14). Owner actions:
 S0 changed no code (base discrepancy `9e70357` touching only
 `copyfile/copy.py` recorded in the third-pass table). No branch, tag,
 amend, rebase, reset, push or `--no-verify` was used.
+
+## Capability completion 2026-12-12 (A1)
+
+| Step | Commit | Result |
+|---|---|---|
+| A1 PBO correction | this entry | `_blocks` row samples + ascending midrank; dominant case 1.0→0.0; seeded reference equality; last-block rows now matter |
+
+Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
+`S0.md`, default gate 2538 passed / 5 skipped / 20 deselected /
+0 xfailed, domain coverage 93.53%. No push or tag in this run.

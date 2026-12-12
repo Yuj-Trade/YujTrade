@@ -120,7 +120,7 @@ def _blocks(rows: list[list[float]], splits: int) -> list[list[int]]:
     return result
 
 
-def _logit(rank: int, configurations: int) -> float:
+def _logit(rank: float, configurations: int) -> float:
     omega = min(1.0 - 1e-12, max(1e-12, rank / (configurations + 1.0)))
     return math.log(omega / (1.0 - omega))
 
@@ -132,27 +132,36 @@ def pbo_cscv(returns_matrix: Sequence[Sequence[float]], splits: int) -> float:
         raise ValueError("splits must be even and at least four")
     if groups > len(rows):
         raise ValueError("splits must not exceed the number of observations")
-    _blocks(rows, groups)
+    blocks = _blocks(rows, groups)
     configurations = len(rows[0])
     if configurations < 2:
         raise ValueError("pbo_cscv needs at least two configurations")
     half = groups // 2
     failures = 0
     paths = 0
-    for sample_indices in combinations(range(groups), half):
-        sample = set(sample_indices)
-        out_of_sample = [index for index in range(groups) if index not in sample]
-        in_sample_sharpes: list[float] = []
-        out_of_sample_sharpes: list[float] = []
-        for configuration in range(configurations):
-            in_sample = [value for index in sample for value in (rows[index][configuration],)]
-            out_of_sample_values = [
-                value for index in out_of_sample for value in (rows[index][configuration],)
-            ]
-            in_sample_sharpes.append(sharpe(in_sample))
-            out_of_sample_sharpes.append(sharpe(out_of_sample_values))
+    for combo in combinations(range(groups), half):
+        sample = set(combo)
+        in_sample_rows = [row for block in combo for row in blocks[block]]
+        out_of_sample_rows = [
+            row for block in range(groups) if block not in sample for row in blocks[block]
+        ]
+        in_sample_sharpes = [
+            sharpe([rows[row][configuration] for row in in_sample_rows])
+            for configuration in range(configurations)
+        ]
+        out_of_sample_sharpes = [
+            sharpe([rows[row][configuration] for row in out_of_sample_rows])
+            for configuration in range(configurations)
+        ]
         best = max(range(configurations), key=lambda index: in_sample_sharpes[index])
-        rank = 1 + sum(1 for value in out_of_sample_sharpes if value > out_of_sample_sharpes[best])
+        target = out_of_sample_sharpes[best]
+        below = sum(1 for value in out_of_sample_sharpes if value < target)
+        tied = sum(
+            1
+            for configuration, value in enumerate(out_of_sample_sharpes)
+            if configuration != best and value == target
+        )
+        rank = 1 + below + 0.5 * tied
         if _logit(rank, configurations) <= 0.0:
             failures += 1
         paths += 1

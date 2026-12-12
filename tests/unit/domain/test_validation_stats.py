@@ -1,4 +1,5 @@
 import math
+import random
 
 import pytest
 
@@ -48,23 +49,95 @@ def test_deflated_sharpe_zero_and_one_boundaries():
         deflated_sharpe(math.inf, 100, 0.0, 3.0, 0.0)
 
 
-def test_pbo_is_one_when_in_sample_winner_always_loses_out_of_sample():
-    rows = [[0.02, -0.02]] * 8
+def _reference_sharpe(values):
+    if len(values) < 2:
+        return 0.0
+    mean = sum(values) / len(values)
+    variance = sum((value - mean) ** 2 for value in values) / (len(values) - 1)
+    if variance <= 0.0:
+        return 0.0
+    return mean / math.sqrt(variance)
+
+
+def _reference_pbo(rows, splits):
+    from itertools import combinations
+
+    block_size = len(rows) // splits
+    blocks = [list(range(index * block_size, (index + 1) * block_size)) for index in range(splits)]
+    configurations = len(rows[0])
+    failures = 0
+    total = 0
+    for combo in combinations(range(splits), splits // 2):
+        combo_set = set(combo)
+        is_rows = [row for block in combo for row in blocks[block]]
+        oos_rows = [
+            row for block in range(splits) if block not in combo_set for row in blocks[block]
+        ]
+        is_sharpes = [
+            _reference_sharpe([rows[row][config] for row in is_rows])
+            for config in range(configurations)
+        ]
+        oos_sharpes = [
+            _reference_sharpe([rows[row][config] for row in oos_rows])
+            for config in range(configurations)
+        ]
+        best = max(range(configurations), key=lambda config: is_sharpes[config])
+        target = oos_sharpes[best]
+        below = sum(1 for value in oos_sharpes if value < target)
+        tied = sum(
+            1 for config, value in enumerate(oos_sharpes) if config != best and value == target
+        )
+        rank = 1 + below + 0.5 * tied
+        omega = min(1.0 - 1e-12, max(1e-12, rank / (configurations + 1.0)))
+        if math.log(omega / (1.0 - omega)) <= 0.0:
+            failures += 1
+        total += 1
+    return failures / total
+
+
+def _seeded_matrix(seed, rows_count, configurations):
+    rng = random.Random(seed)
+    return [[rng.gauss(0.0, 0.02) for _ in range(configurations)] for _ in range(rows_count)]
+
+
+def test_pbo_is_one_when_in_sample_winner_never_wins_out_of_sample():
+    rows = [
+        [-0.03, -0.01, 0.01],
+        [0.04, 0.01, -0.03],
+        [0.01, 0.04, -0.03],
+        [-0.01, 0.00, 0.02],
+        [-0.03, 0.01, 0.00],
+        [-0.01, 0.02, 0.01],
+        [-0.01, -0.03, 0.04],
+        [-0.01, 0.01, 0.00],
+    ]
+    assert _reference_pbo(rows, splits=4) == pytest.approx(1.0)
     assert pbo_cscv(rows, splits=4) == pytest.approx(1.0)
 
 
-def test_pbo_alternating_blocks_is_one_third():
-    rows = [
-        [0.04, 0.00],
-        [0.02, 0.01],
-        [0.00, 0.04],
-        [0.01, 0.02],
-        [0.04, 0.00],
-        [0.02, 0.01],
-        [0.00, 0.04],
-        [0.01, 0.02],
-    ]
-    assert pbo_cscv(rows, splits=4) == pytest.approx(1 / 3)
+def test_pbo_dominant_configuration_is_zero():
+    rows = [[0.02 + 0.01 * (i % 2), -0.01 - 0.01 * (i % 2)] for i in range(8)]
+    assert pbo_cscv(rows, splits=4) == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize(
+    "seed,rows_count,configurations,splits",
+    [(20261212, 16, 5, 4), (20261213, 32, 4, 8)],
+)
+def test_pbo_matches_reference_on_seeded_matrices(seed, rows_count, configurations, splits):
+    rows = _seeded_matrix(seed, rows_count, configurations)
+    result = pbo_cscv(rows, splits=splits)
+    assert result == pytest.approx(_reference_pbo(rows, splits), abs=1e-12)
+    assert 0.0 <= result <= 1.0
+
+
+def test_pbo_uses_rows_in_the_last_block():
+    rows = _seeded_matrix(20261214, 16, 3)
+    changed = [list(row) for row in rows]
+    for index in range(12, 16):
+        changed[index] = [-value for value in changed[index]]
+    assert pbo_cscv(changed, splits=4) == pytest.approx(_reference_pbo(changed, 4), abs=1e-12)
+    assert pbo_cscv(rows, splits=4) != pytest.approx(pbo_cscv(changed, splits=4))
 
 
 def test_pbo_rejects_invalid_shapes():
