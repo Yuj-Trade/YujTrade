@@ -563,7 +563,7 @@ amend, rebase, reset, push or `--no-verify` was used.
 
 | Step | Commit | Result |
 |---|---|---|
-| A1 PBO correction | this entry | `_blocks` row samples + ascending midrank; dominant case 1.0→0.0; seeded reference equality; last-block rows now matter |
+| A1 PBO correction | 1eeaf9d | `_blocks` row samples + ascending midrank; dominant case 1.0→0.0; seeded reference equality; last-block rows now matter |
 
 Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 `S0.md`, default gate 2538 passed / 5 skipped / 20 deselected /
@@ -571,20 +571,20 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 
 | Step | Commit | Result |
 |---|---|---|
-| A2 trial registry v2 + study_statistics | this entry | objective/series_kind columns with legacy migration; WF series recorded; domain `study_statistics` single-sourced (optimizer + validate_study delegate); disjoint windows verified |
-| A3 CPCV full paths | this entry | `cpcv_full_paths` (phi paths, each a full permutation); CPCV objective = median path Sharpe recorded as `cpcv_median_path`; `cpcv_report` benchmark only when inputs are provided |
-| A4 validation gate (default off) | this entry | optional `validation_stats` gate on `evaluate_promotion` (off/shadow/enforce, fail-closed); new default-off config keys; ADR-0018 |
-| B1 single funding term in v3 | this entry | fees/slippage helper split; v2 bit-identical (200 seeded exact-equality cases); v3 buy 0.2 / sell −0.2 / disabled 0.0 on the reproduction profile |
-| B2 paper v3 funding parity | this entry | paper close uses `ExecutionCostV3.funding_fraction` when configured; simulator/paper parity within 1e-12 buy and sell; legacy path unchanged |
-| C1 HMM history filter window | this entry | `regime_filter_window` (default 200, min 2); resolve filters the window and takes the last state; heuristic unchanged |
-| C2 persisted standardization stats | this entry | `observation_mean/deviation` on params + sidecar; artifacts without them fail safe (retrain); resolve uses stored stats |
-| C3 entry-time HMM state | this entry | `TradingSignal.hmm_state` → tracker details → ledger `hmm_state_source` (`entry`/`legacy`, old rows `resolution`); calibration uses entry rows only |
-| C4 artifact cache with refresh | this entry | `common/artifact_cache.py` (fingerprint + None-refresh semantics); regime params/multipliers and meta models cached through it; `artifact_refresh_seconds=300` |
-| D1 meta sizing consistency | this entry | `size_signal` primes meta-label; enforce without probability returns `meta:unavailable`; shadow/off unchanged |
-| D2 meta feature-set contract | this entry | `store_feature_set_hash` (base features) written to payload+metadata; missing features raise; store lookup filtered by hash; training picks largest hash group; hash-less artifacts unusable |
-| D3 startup dependency checks | this entry | meta without feature store exits 2 at startup; event-veto/regime dependency warnings once; off never refused |
-| D4 bounded meta probability cache | this entry | insertion-ordered cache capped at 5000 entries (oldest evicted); `cached_probability` unchanged |
-| E1 prompt escaping for news | this entry | `_render_batch` XML-escapes id/published/title (incl. quotes), strips control characters, truncates titles to 500 chars |
-| E2 timezone-safe veto window | this entry | stored `published_at` normalized to UTC; veto compares via `julianday` (verified against target SQLite) |
-| E3 thread-safe LLM budget | this entry | hourly call slot reserved under a lock before the request; token usage added under the same lock; 50-thread test caps at the hourly limit |
-| E4 scheduled event extraction | this entry | shared `extract_events_from_news` (script delegates, exits unchanged); `_event_extraction_loop` default-off behind both enable keys, scheduler-store job `event_extraction` |
+| A2 trial registry v2 + study_statistics | cda8ced | objective/series_kind columns with legacy migration; WF series recorded; domain `study_statistics` single-sourced (optimizer + validate_study delegate); disjoint windows verified |
+| A3 CPCV full paths | 8625391 | `cpcv_full_paths` (phi paths, each a full permutation); CPCV objective = median path Sharpe recorded as `cpcv_median_path`; `cpcv_report` benchmark only when inputs are provided |
+| A4 validation gate (default off) | 3e19743 | optional `validation_stats` gate on `evaluate_promotion` (off/shadow/enforce, fail-closed); new default-off config keys; ADR-0018 |
+| B1 single funding term in v3 | 2dca7af | fees/slippage helper split; v2 bit-identical (200 seeded exact-equality cases); v3 buy 0.2 / sell −0.2 / disabled 0.0 on the reproduction profile |
+| B2 paper v3 funding parity | 289eda1 | paper close uses `ExecutionCostV3.funding_fraction` when configured; simulator/paper parity within 1e-12 buy and sell; legacy path unchanged |
+| C1 HMM history filter window | c564416 | `regime_filter_window` (default 200, min 2); resolve filters the window and takes the last state; heuristic unchanged |
+| C2 persisted standardization stats | 7532b3f | `observation_mean/deviation` on params + sidecar; artifacts without them fail safe (retrain); resolve uses stored stats |
+| C3 entry-time HMM state | 369fcc6 | `TradingSignal.hmm_state` → tracker details → ledger `hmm_state_source` (`entry`/`legacy`, old rows `resolution`); calibration uses entry rows only |
+| C4 artifact cache with refresh | 1f46bf1 | `common/artifact_cache.py` (fingerprint + None-refresh semantics); regime params/multipliers and meta models cached through it; `artifact_refresh_seconds=300` |
+| D1 meta sizing consistency | b6830d3 | `size_signal` primes meta-label; enforce without probability returns `meta:unavailable`; shadow/off unchanged |
+| D2 meta feature-set contract | 30b60f8 | `store_feature_set_hash` (base features) written to payload+metadata; missing features raise; store lookup filtered by hash; training picks largest hash group; hash-less artifacts unusable |
+| D3 startup dependency checks | 03f5c7b | meta without feature store exits 2 at startup; event-veto/regime dependency warnings once; off never refused |
+| D4 bounded meta probability cache | 2ee8d8d | insertion-ordered cache capped at 5000 entries (oldest evicted); `cached_probability` unchanged |
+| E1 prompt escaping for news | ad25043 | `_render_batch` XML-escapes id/published/title (incl. quotes), strips control characters, truncates titles to 500 chars |
+| E2 timezone-safe veto window | 5dbe3c3 | stored `published_at` normalized to UTC; veto compares via `julianday` (verified against target SQLite) |
+| E3 thread-safe LLM budget | f2b7c1f | hourly call slot reserved under a lock before the request; token usage added under the same lock; 50-thread test caps at the hourly limit |
+| E4 scheduled event extraction | abb2b35 | shared `extract_events_from_news` (script delegates, exits unchanged); `_event_extraction_loop` default-off behind both enable keys, scheduler-store job `event_extraction` |
