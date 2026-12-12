@@ -6,6 +6,7 @@ from typing import Any
 
 import aiosqlite
 
+from common.artifact_cache import ArtifactCache, artifact_fingerprint
 from common.constants import TIME_FRAMES
 from config.logger import logger
 from domain.meta_label import CONFIDENCE_FEATURE, DIRECTION_FEATURE, TIMEFRAME_FEATURE
@@ -42,27 +43,30 @@ class MetaLabelService:
             else str(config_manager.get("feature_store_path", "runs/feature_store.db"))
         )
         self.registry = ArtifactRegistry()
-        self._models: dict[tuple[str, str], MetaLabelModel | None] = {}
+        self._artifact_cache = ArtifactCache(
+            refresh_seconds=float(config_manager.get("artifact_refresh_seconds", 300))
+        )
         self._fits: dict[tuple[str, str], MetaLabelFit] = {}
         self._cache: dict[str, float] = {}
 
     def model_for(self, symbol: str, timeframe: str) -> MetaLabelModel | None:
         key = (symbol, timeframe)
-        if key in self._models:
-            return self._models[key]
         directory = self.registry.current_dir(META_MODEL_TYPE, symbol, timeframe)
-        if directory is None:
-            self._models[key] = None
-            return None
-        try:
-            model = load_model(directory)
-        except Exception as exc:
-            logger.warning(f"Meta-label artifact unreadable for {symbol}-{timeframe}: {exc}")
-            model = None
-        self._models[key] = model
-        if model is not None:
+        fingerprint = artifact_fingerprint(directory, "")
+
+        def loader():
+            current = self.registry.current_dir(META_MODEL_TYPE, symbol, timeframe)
+            if current is None:
+                return None
+            try:
+                model = load_model(current)
+            except Exception as exc:
+                logger.warning(f"Meta-label artifact unreadable for {symbol}-{timeframe}: {exc}")
+                return None
             self._fits[key] = model.fit
-        return model
+            return model
+
+        return self._artifact_cache.get(key, loader, fingerprint)
 
     def has_model(self, symbol: str, timeframe: str) -> bool:
         return self.model_for(symbol, timeframe) is not None

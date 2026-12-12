@@ -136,6 +136,95 @@ def test_payload_round_trips_standardization_statistics(tmp_path):
     assert loaded.observation_deviation == (2.0, 3.0)
 
 
+def _sidecar_payload():
+    return {
+        "means": [[-1.0, 0.0], [1.0, 0.0]],
+        "variances": [[0.5, 1.0], [0.5, 1.0]],
+        "transitions": [[0.95, 0.05], [0.05, 0.95]],
+        "initial": [0.5, 0.5],
+        "log_likelihood_threshold": -1e9,
+        "state_names": ["bear", "bull"],
+        "observation_mean": [0.0, 0.0],
+        "observation_deviation": [1.0, 1.0],
+    }
+
+
+def test_parameters_for_reloads_when_sidecar_changes(tmp_path, monkeypatch):
+    from common.artifact_cache import ArtifactCache
+
+    now = [5000.0]
+    service = RegimeService(_Config({"regime_mode": "hmm"}))
+    service._cache = ArtifactCache(refresh_seconds=300, clock=lambda: now[0])
+    sidecar = tmp_path / "regime_hmm.json"
+    sidecar.write_text(json.dumps(_sidecar_payload()), encoding="utf-8")
+
+    class FakeRegistry:
+        def current_dir(self, *args):
+            return tmp_path
+
+    service.registry = FakeRegistry()
+    original_load = regime_model_module._load_parameters
+    calls = []
+
+    def counting_load(directory):
+        calls.append(directory)
+        return original_load(directory)
+
+    monkeypatch.setattr(regime_model_module, "_load_parameters", counting_load)
+    first = service.parameters_for("BTC/USDT", "1h")
+    assert first is not None
+    assert service.parameters_for("BTC/USDT", "1h") is first
+    assert len(calls) == 1
+    import os
+
+    stat = sidecar.stat()
+    os.utime(sidecar, (stat.st_atime, stat.st_mtime + 10))
+    reloaded = service.parameters_for("BTC/USDT", "1h")
+    assert reloaded is not first
+    assert len(calls) == 2
+
+
+def test_parameters_for_missing_artifact_reloads_after_refresh(tmp_path):
+    from common.artifact_cache import ArtifactCache
+
+    now = [6000.0]
+    service = RegimeService(_Config({"regime_mode": "hmm"}))
+    service._cache = ArtifactCache(refresh_seconds=300, clock=lambda: now[0])
+
+    class FakeRegistry:
+        def current_dir(self, *args):
+            return tmp_path
+
+    service.registry = FakeRegistry()
+    assert service.parameters_for("BTC/USDT", "1h") is None
+    (tmp_path / "regime_hmm.json").write_text(json.dumps(_sidecar_payload()), encoding="utf-8")
+    assert service.parameters_for("BTC/USDT", "1h") is None
+    now[0] += 300
+    assert service.parameters_for("BTC/USDT", "1h") is not None
+
+
+def test_multiplier_for_reads_metadata_once_within_interval(tmp_path):
+    service = RegimeService(_Config({"regime_mode": "hmm"}))
+    service._states[("BTC/USDT", "1h")] = "bear"
+    (tmp_path / "metadata.json").write_text("{}", encoding="utf-8")
+
+    class FakeRegistry:
+        def __init__(self):
+            self.count = 0
+
+        def current_dir(self, *args):
+            return tmp_path
+
+        def read_metadata(self, *args):
+            self.count += 1
+            return {"oos_metrics": {"state_multipliers": {"bear": 0.7}}}
+
+    service.registry = FakeRegistry()
+    assert service.multiplier_for("BTC/USDT", "1h") == pytest.approx(0.7)
+    assert service.multiplier_for("BTC/USDT", "1h") == pytest.approx(0.7)
+    assert service.registry.count == 1
+
+
 def test_default_filter_window_is_200():
     from config.settings import ConfigManager
 

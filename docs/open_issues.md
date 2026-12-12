@@ -1026,3 +1026,15 @@ absent values record `None`/`'legacy'` — resolution-time
 `resolution`); `load_labeled_resolutions` now returns both fields, and
 `train_regime._state_stats` calibrates only from `entry` rows with a
 non-empty state. Runbook section 24 (F1) records the contract.
+
+### C4 — Artifact cache with refresh (2026-12-12)
+
+New `common/artifact_cache.py`: `ArtifactCache.get(key, loader,
+fingerprint, clock=...)` caches loaded values while the fingerprint
+(artifact directory + sidecar/metadata mtime) is unchanged, caches
+`None` (missing artifact) for `artifact_refresh_seconds` (new key,
+default 300, must be ≥ 0) before retrying, and reloads on fingerprint
+change. `RegimeService.parameters_for`, regime multiplier lookups and
+`MetaLabelService.model_for` use it, so an artifact promoted after
+startup is picked up without a restart and multiplier lookups no
+longer read registry metadata from disk on every sizing call.

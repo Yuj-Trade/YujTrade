@@ -5,6 +5,7 @@ from typing import Any
 
 import pandas as pd
 
+from common.artifact_cache import ArtifactCache, artifact_fingerprint
 from config.logger import logger
 from domain.regime_hmm import HMMParameters, filter_states, fit_regime
 from modeling.artifacts import ArtifactRegistry
@@ -106,17 +107,21 @@ class RegimeService:
         if self.filter_window < 2:
             raise ValueError("regime_filter_window must be at least 2")
         self.registry = ArtifactRegistry()
-        self._parameters: dict[tuple[str, str], HMMParameters | None] = {}
+        self._cache = ArtifactCache(
+            refresh_seconds=float(config_manager.get("artifact_refresh_seconds", 300))
+        )
         self._states: dict[tuple[str, str], str] = {}
 
     def parameters_for(self, symbol: str, timeframe: str) -> HMMParameters | None:
         key = (symbol, timeframe)
-        if key in self._parameters:
-            return self._parameters[key]
         directory = _artifact_dir(self.registry, symbol, timeframe)
-        parameters = None if directory is None else _load_parameters(directory)
-        self._parameters[key] = parameters
-        return parameters
+        fingerprint = artifact_fingerprint(directory, SIDECAR_FILE)
+
+        def loader():
+            current = _artifact_dir(self.registry, symbol, timeframe)
+            return None if current is None else _load_parameters(current)
+
+        return self._cache.get(key, loader, fingerprint)
 
     def resolve(
         self,
@@ -177,9 +182,16 @@ class RegimeService:
     def multiplier_for(self, symbol: str, timeframe: str) -> float:
         if self.mode != "hmm":
             return 1.0
-        metadata = self._read_multipliers(symbol, timeframe)
         state = self._states.get((symbol, timeframe), "")
-        if not state or not metadata:
+        if not state:
+            return 1.0
+        directory = _artifact_dir(self.registry, symbol, timeframe)
+        metadata = self._cache.get(
+            ("multipliers", symbol, timeframe),
+            lambda: self._read_multipliers(symbol, timeframe),
+            artifact_fingerprint(directory, "metadata.json"),
+        )
+        if not metadata:
             return 1.0
         value = metadata.get(state)
         if value is None:
