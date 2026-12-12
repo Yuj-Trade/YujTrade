@@ -55,6 +55,16 @@ class TestFoldBoundaries:
         trains = [len(f.train) for f in folds]
         assert trains == sorted(trains)
 
+    def test_test_windows_are_disjoint(self):
+        data = list(range(200))
+        folds = WalkForwardValidator(folds=4, min_train_fraction=0.5).split(data)
+        seen: set[int] = set()
+        for fold in folds:
+            window = set(fold.test)
+            assert seen.isdisjoint(window)
+            seen |= window
+        assert len(seen) == sum(len(fold.test) for fold in folds)
+
     def test_invalid_configuration_rejected(self):
         with pytest.raises(ValueError):
             WalkForwardValidator(folds=0).split(list(range(100)))

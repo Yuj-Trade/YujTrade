@@ -10,6 +10,7 @@ from domain.validation_stats import (
     pbo_cscv,
     sharpe,
     skewness,
+    study_statistics,
 )
 
 
@@ -138,6 +139,82 @@ def test_pbo_uses_rows_in_the_last_block():
         changed[index] = [-value for value in changed[index]]
     assert pbo_cscv(changed, splits=4) == pytest.approx(_reference_pbo(changed, 4), abs=1e-12)
     assert pbo_cscv(rows, splits=4) != pytest.approx(pbo_cscv(changed, splits=4))
+
+
+def _trial(trial_id, values, kind="walk_forward_oos", objective=9.9):
+    return {
+        "trial_id": trial_id,
+        "sharpe": sharpe(values),
+        "n_obs": len(values),
+        "returns": list(values),
+        "series_kind": kind,
+        "objective": objective,
+        "params": {},
+    }
+
+
+def test_study_statistics_excludes_legacy_rows():
+    valid_a = _trial("a", [0.01, 0.02, 0.03, 0.02, 0.01, 0.02, 0.03, 0.02])
+    valid_b = _trial("b", [-0.01, 0.0, 0.01, 0.0, -0.01, 0.0, 0.01, 0.0])
+    legacy = _trial("old", [0.5] * 8, kind="legacy")
+    legacy["sharpe"] = 99.0
+    stats = study_statistics([valid_a, valid_b, legacy], 0.95, 4)
+    assert stats["trials_total"] == 3
+    assert stats["trials_valid"] == 2
+    assert stats["best_trial_id"] == "a"
+    assert stats["best_sharpe"] == pytest.approx(valid_a["sharpe"])
+
+
+def test_study_statistics_benchmark_uses_valid_trial_count():
+    rows = [
+        _trial("a", [0.01, 0.02, 0.03, 0.02]),
+        _trial("b", [0.02, 0.03, 0.04, 0.03]),
+        _trial("c", [0.03, 0.04, 0.05, 0.04]),
+    ]
+    for index in range(5):
+        rows.append(_trial(f"legacy-{index}", [0.5, 0.5, 0.5, 0.5], kind="legacy"))
+    for row, value in zip(rows[:3], [0.5, 1.0, 1.5], strict=True):
+        row["sharpe"] = value
+    stats = study_statistics(rows, 0.95, 4)
+    assert stats["trials_valid"] == 3
+    assert stats["sharpe_variance"] == pytest.approx(0.25)
+    assert stats["expected_max_sharpe"] == pytest.approx(expected_max_sharpe(3, 0.25))
+
+
+def test_study_statistics_pbo_reasons():
+    one = [_trial("a", [0.01, 0.02, 0.03, 0.02, 0.01, 0.02, 0.03, 0.02])]
+    stats = study_statistics(one, 0.95, 4)
+    assert stats["pbo"] is None
+    assert stats["pbo_reason"] == "too_few_trials"
+
+    mismatched = study_statistics([one[0], _trial("b", [0.01] * 16)], 0.95, 4)
+    assert mismatched["pbo"] is None
+    assert mismatched["pbo_reason"] == "length_mismatch"
+
+    identical = study_statistics([one[0], _trial("b", one[0]["returns"])], 0.95, 4)
+    assert identical["pbo"] is None
+    assert identical["pbo_reason"] == "identical_configurations"
+
+    dominant = study_statistics(
+        [
+            _trial("win", [0.03, 0.02] * 4),
+            _trial("lose", [-0.02, -0.03] * 4),
+        ],
+        0.95,
+        4,
+    )
+    assert dominant["pbo_reason"] == "ok"
+    assert dominant["pbo"] == pytest.approx(0.0)
+
+
+def test_study_statistics_no_valid_rows_fails_closed():
+    stats = study_statistics([_trial("old", [0.01] * 8, kind="legacy")], 0.95, 4)
+    assert stats["trials_valid"] == 0
+    assert stats["best_sharpe"] is None
+    assert stats["best_trial_id"] is None
+    assert stats["deflated_sharpe"] is None
+    assert stats["dsr_passes"] is False
+    assert stats["pbo_reason"] == "too_few_trials"
 
 
 def test_pbo_rejects_invalid_shapes():

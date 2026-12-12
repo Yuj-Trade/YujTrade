@@ -2,6 +2,7 @@ import math
 from collections.abc import Sequence
 from itertools import combinations
 from statistics import NormalDist
+from typing import Any
 
 EULER_MASCHERONI = 0.5772156649
 
@@ -123,6 +124,73 @@ def _blocks(rows: list[list[float]], splits: int) -> list[list[int]]:
 def _logit(rank: float, configurations: int) -> float:
     omega = min(1.0 - 1e-12, max(1e-12, rank / (configurations + 1.0)))
     return math.log(omega / (1.0 - omega))
+
+
+def study_statistics(
+    rows: Sequence[dict[str, Any]], dsr_min_confidence: float, pbo_splits: int
+) -> dict[str, Any]:
+    valid_kinds = {"walk_forward_oos", "cpcv_median_path"}
+    valid = [row for row in rows if str(row.get("series_kind", "legacy")) in valid_kinds]
+    valid_sharpes = [float(row.get("sharpe", 0.0)) for row in valid]
+    if len(valid_sharpes) >= 2:
+        mean = math.fsum(valid_sharpes) / len(valid_sharpes)
+        variance = math.fsum((value - mean) ** 2 for value in valid_sharpes) / (
+            len(valid_sharpes) - 1
+        )
+    else:
+        variance = 0.0
+    benchmark = expected_max_sharpe(len(valid), variance)
+    best_sharpe = None
+    best_trial_id = None
+    n_obs_best = 0
+    deflated = None
+    dsr_passes = False
+    if valid:
+        best = max(valid, key=lambda row: float(row.get("sharpe", 0.0)))
+        best_sharpe = float(best.get("sharpe", 0.0))
+        best_trial_id = str(best.get("trial_id", ""))
+        best_returns = [float(value) for value in (best.get("returns") or [])]
+        n_obs_best = int(best.get("n_obs") or len(best_returns))
+        deflated = deflated_sharpe(
+            best_sharpe,
+            n_obs_best,
+            skewness(best_returns),
+            kurtosis(best_returns),
+            benchmark,
+        )
+        dsr_passes = deflated >= float(dsr_min_confidence)
+    pbo = None
+    if len(valid) < 2:
+        pbo_reason = "too_few_trials"
+    else:
+        series_list = [[float(value) for value in (row.get("returns") or [])] for row in valid]
+        lengths = {len(series) for series in series_list}
+        if len(lengths) != 1:
+            pbo_reason = "length_mismatch"
+        elif all(series == series_list[0] for series in series_list[1:]):
+            pbo_reason = "identical_configurations"
+        else:
+            length = lengths.pop()
+            matrix = [[column[t] for column in series_list] for t in range(length)]
+            try:
+                pbo = pbo_cscv(matrix, int(pbo_splits))
+                pbo_reason = "ok"
+            except ValueError:
+                pbo = None
+                pbo_reason = "length_mismatch"
+    return {
+        "trials_total": len(rows),
+        "trials_valid": len(valid),
+        "best_sharpe": best_sharpe,
+        "best_trial_id": best_trial_id,
+        "n_obs_best": n_obs_best,
+        "sharpe_variance": float(variance),
+        "expected_max_sharpe": float(benchmark),
+        "deflated_sharpe": deflated,
+        "dsr_passes": dsr_passes,
+        "pbo": pbo,
+        "pbo_reason": pbo_reason,
+    }
 
 
 def pbo_cscv(returns_matrix: Sequence[Sequence[float]], splits: int) -> float:

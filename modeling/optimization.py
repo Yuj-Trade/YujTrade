@@ -16,12 +16,8 @@ from backtesting.walk_forward import (
 from config.logger import logger
 from config.settings import ConfigManager
 from domain.validation_stats import (
-    deflated_sharpe,
-    expected_max_sharpe,
-    kurtosis,
-    pbo_cscv,
     sharpe,
-    skewness,
+    study_statistics,
 )
 from modeling.artifacts import ArtifactRegistry, build_metadata
 from modeling.models import LSTMModel, XGBoostModel
@@ -149,6 +145,7 @@ class HyperparameterOptimizer:
             run_id = f"trial-{trial.number}-{uuid.uuid4().hex[:8]}"
             registry = ArtifactRegistry(self.artifact_root)
             sharpes: list[float] = []
+            fold_series_all: list[float] = []
             for fold in validator.split(self.data):
                 fold_dir = self.artifact_root / "fold-runs" / run_id / f"fold-{fold.index}"
                 model = model_class(
@@ -159,11 +156,14 @@ class HyperparameterOptimizer:
                 is_trained = await self.loop.run_in_executor(None, model.fit, fold.train)
                 if not is_trained:
                     raise self.optuna.exceptions.TrialPruned()
-                score = (
-                    self.validation_runner(model, fold.test)
-                    if self.validation_runner
-                    else self._default_validation_score(model, fold.train, fold.test)
-                )
+                if self.validation_runner:
+                    score = self.validation_runner(model, fold.test)
+                else:
+                    fold_series = self._default_validation_series(model, fold.train, fold.test)
+                    fold_series_all.extend(float(value) for value in fold_series)
+                    score = self._default_validation_score(
+                        model, fold.train, fold.test, fold_series
+                    )
                 score = float(score) if math.isfinite(float(score)) else -1.0
                 sharpes.append(score)
                 source_files = list(fold_dir.glob("*"))
@@ -191,7 +191,28 @@ class HyperparameterOptimizer:
                 if trial.should_prune():
                     raise self.optuna.exceptions.TrialPruned()
             value = purged_objective_score(sharpes)
-            await self._record_trial(trial, params, value, sharpes, len(sharpes))
+            if self.validation_runner:
+                await self._record_trial(
+                    trial,
+                    params,
+                    value,
+                    [],
+                    0,
+                    objective=value,
+                    series_kind="unavailable",
+                    registry_sharpe=0.0,
+                )
+            else:
+                await self._record_trial(
+                    trial,
+                    params,
+                    value,
+                    fold_series_all,
+                    len(fold_series_all),
+                    objective=value,
+                    series_kind="walk_forward_oos",
+                    registry_sharpe=sharpe(fold_series_all),
+                )
             return value
         except Exception as e:
             logger.opt(exception=True).error(f"Trial {trial.number} failed: {e}")
@@ -255,6 +276,9 @@ class HyperparameterOptimizer:
         value: float,
         returns: list[float],
         n_obs: int,
+        objective: float | None = None,
+        series_kind: str = "legacy",
+        registry_sharpe: float | None = None,
     ) -> None:
         try:
             await self.registry.initialize()
@@ -262,9 +286,11 @@ class HyperparameterOptimizer:
                 self.study_id,
                 str(trial.number),
                 dict(params),
-                float(value),
+                float(value if registry_sharpe is None else registry_sharpe),
                 int(n_obs),
                 list(returns),
+                objective=objective,
+                series_kind=series_kind,
             )
         except Exception as exc:
             logger.debug(f"Trial registry record skipped: {exc}")
@@ -273,26 +299,9 @@ class HyperparameterOptimizer:
         rows = await self.registry.trials(self.study_id)
         if not rows:
             return {}
-        sharpes = [float(row["sharpe"]) for row in rows]
-        best = max(rows, key=lambda row: float(row["sharpe"]))
-        best_returns = [float(value) for value in best["returns"]]
-        observations = int(best["n_obs"]) or len(best_returns)
-        benchmark = expected_max_sharpe(len(rows), _variance(sharpes))
-        stats: dict[str, Any] = {
-            "trials": len(rows),
-            "best_sharpe": float(best["sharpe"]),
-            "sharpe_variance": _variance(sharpes),
-            "expected_max_sharpe": benchmark,
-            "deflated_sharpe": deflated_sharpe(
-                float(best["sharpe"]),
-                observations,
-                skewness(best_returns),
-                kurtosis(best_returns),
-                benchmark,
-            ),
-            "dsr_min_confidence": self.dsr_min_confidence,
-            "pbo": _pbo(rows, self.pbo_splits),
-        }
+        stats = study_statistics(rows, self.dsr_min_confidence, self.pbo_splits)
+        stats["trials"] = stats["trials_total"]
+        stats["dsr_min_confidence"] = self.dsr_min_confidence
         return stats
 
     @staticmethod
@@ -314,8 +323,11 @@ class HyperparameterOptimizer:
         return [float(value) for value in strategy_returns]
 
     @classmethod
-    def _default_validation_score(cls, model, train: pd.DataFrame, test: pd.DataFrame) -> float:
-        series = cls._default_validation_series(model, train, test)
+    def _default_validation_score(
+        cls, model, train: pd.DataFrame, test: pd.DataFrame, series=None
+    ) -> float:
+        if series is None:
+            series = cls._default_validation_series(model, train, test)
         if not series:
             return -1.0
         std = float(pd.Series(series).std())
@@ -382,26 +394,3 @@ def purged_objective_score(sharpes: list[float]) -> float:
         return -1.0
     series = pd.Series(sharpes, dtype=float)
     return float(series.median() - 0.5 * series.std(ddof=0))
-
-
-def _variance(values: list[float]) -> float:
-    if len(values) < 2:
-        return 0.0
-    mean = sum(values) / len(values)
-    return sum((value - mean) ** 2 for value in values) / (len(values) - 1)
-
-
-def _pbo(rows: list[dict[str, Any]], splits: int) -> float | None:
-    usable = [row for row in rows if len(row["returns"]) >= 4]
-    if len(usable) < 2:
-        return None
-    length = len(usable[0]["returns"])
-    if any(len(row["returns"]) != length for row in usable):
-        return None
-    if splits < 4 or splits % 2 != 0 or splits > length or length % splits != 0:
-        return None
-    matrix = [[row["returns"][step] for row in usable] for step in range(length)]
-    try:
-        return pbo_cscv(matrix, splits)
-    except ValueError:
-        return None

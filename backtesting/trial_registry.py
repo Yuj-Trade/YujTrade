@@ -14,9 +14,13 @@ CREATE TABLE IF NOT EXISTS trials (
     n_obs INTEGER NOT NULL,
     returns_json TEXT NOT NULL,
     created_at TEXT NOT NULL,
+    objective REAL,
+    series_kind TEXT NOT NULL DEFAULT 'legacy',
     PRIMARY KEY (study, trial_id)
 );
 """
+
+SERIES_KINDS = {"legacy", "walk_forward_oos", "cpcv_median_path", "unavailable"}
 
 
 class TrialRegistry:
@@ -31,6 +35,14 @@ class TrialRegistry:
     async def _connect(self) -> aiosqlite.Connection:
         connection = await aiosqlite.connect(self.path)
         await connection.executescript(SCHEMA)
+        cursor = await connection.execute("PRAGMA table_info(trials)")
+        columns = {str(row[1]) for row in await cursor.fetchall()}
+        if "objective" not in columns:
+            await connection.execute("ALTER TABLE trials ADD COLUMN objective REAL")
+        if "series_kind" not in columns:
+            await connection.execute(
+                "ALTER TABLE trials ADD COLUMN series_kind TEXT NOT NULL DEFAULT 'legacy'"
+            )
         await connection.commit()
         return connection
 
@@ -42,12 +54,17 @@ class TrialRegistry:
         sharpe: float,
         n_obs: int,
         returns: list[float],
+        objective: float | None = None,
+        series_kind: str = "legacy",
     ) -> bool:
+        if series_kind not in SERIES_KINDS:
+            raise ValueError(f"unknown series_kind {series_kind!r}")
         connection = await self._connect()
         try:
             await connection.execute(
                 "INSERT OR REPLACE INTO trials(study, trial_id, params_json, sharpe, n_obs, "
-                "returns_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "returns_json, created_at, objective, series_kind) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     str(study),
                     str(trial_id),
@@ -56,6 +73,8 @@ class TrialRegistry:
                     int(n_obs),
                     json.dumps([float(value) for value in returns]),
                     datetime.now(UTC).isoformat(),
+                    None if objective is None else float(objective),
+                    str(series_kind),
                 ),
             )
             await connection.commit()
@@ -72,8 +91,8 @@ class TrialRegistry:
         connection = await self._connect()
         try:
             cursor = await connection.execute(
-                "SELECT trial_id, params_json, sharpe, n_obs, returns_json, created_at "
-                "FROM trials WHERE study = ? ORDER BY created_at, trial_id",
+                "SELECT trial_id, params_json, sharpe, n_obs, returns_json, created_at, "
+                "objective, series_kind FROM trials WHERE study = ? ORDER BY created_at, trial_id",
                 (str(study),),
             )
             rows = await cursor.fetchall()
@@ -96,6 +115,8 @@ class TrialRegistry:
                     if isinstance(returns, list)
                     else [],
                     "created_at": str(row[5]),
+                    "objective": None if row[6] is None else float(row[6]),
+                    "series_kind": str(row[7]) if row[7] is not None else "legacy",
                 }
             )
         return result

@@ -926,3 +926,20 @@ dominant-configuration reproduction now returns `0.0` (was `1.0`); the
 constant-series premise of the old pass-two test was false (both Sharpes
 tie at 0) and is replaced by a numerically verified construction plus a
 seeded reference comparison. PBO is not in any golden baseline.
+
+### A2 — Trial registry v2 and correct study statistics inputs (2026-12-12)
+
+`TrialRegistry` gains `objective` and `series_kind` columns (migration
+via `PRAGMA table_info` + guarded `ALTER TABLE`; pre-existing rows read
+as `legacy` and are excluded from statistics). Walk-forward trials now
+record the concatenated per-fold out-of-sample series with
+`series_kind=walk_forward_oos`, `sharpe` = domain Sharpe of that series
+and `objective` = the unchanged purged Optuna score; custom
+`validation_runner` trials record `unavailable` (sharpe 0, n_obs 0,
+empty series). `domain.validation_stats.study_statistics` is the single
+statistics implementation (optimizer and `validate_study` delegate to
+it): DSR/PBO use valid trials only, with `pbo_reason` in
+`ok|too_few_trials|length_mismatch|identical_configurations`.
+Verified: `WalkForwardValidator.split` test windows are disjoint
+(`test_test_windows_are_disjoint`), so no deduplication was needed
+before concatenation. CPCV recording remains legacy until A3.

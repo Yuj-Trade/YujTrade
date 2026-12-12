@@ -568,3 +568,7 @@ amend, rebase, reset, push or `--no-verify` was used.
 Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 `S0.md`, default gate 2538 passed / 5 skipped / 20 deselected /
 0 xfailed, domain coverage 93.53%. No push or tag in this run.
+
+| Step | Commit | Result |
+|---|---|---|
+| A2 trial registry v2 + study_statistics | this entry | objective/series_kind columns with legacy migration; WF series recorded; domain `study_statistics` single-sourced (optimizer + validate_study delegate); disjoint windows verified |
