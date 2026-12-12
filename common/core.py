@@ -224,6 +224,7 @@ class TradingSignal:
     market_indices: dict[str, Any] | None = None
     ml_confidence: float | None = None
     regime_unknown: bool = False
+    hmm_state: str = ""
     threshold_used: float | None = None
     threshold_regime: str | None = None
     expiry_time: datetime | None = None

@@ -258,6 +258,7 @@ class SignalGenerator:
             },
             market_context=market_context.__dict__,
             regime_unknown=bool(market_regime.get("hmm_unknown", False)),
+            hmm_state=str(market_regime.get("hmm_state", "") or ""),
             dynamic_levels=levels,
             analysis_timestamp=analysis_timestamp,
             fundamental_analysis=external_data.get("fundamental"),

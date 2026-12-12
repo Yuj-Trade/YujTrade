@@ -1014,3 +1014,15 @@ unknown) — retraining regime artifacts with `scripts/train_regime.py`
 is an operator action. `resolve` now scales with the stored statistics,
 never the current window's. Runbook section 24 (F1) records the
 artifact contract.
+
+### C3 — Entry-time HMM state for calibration (2026-12-12)
+
+`TradingSignal.hmm_state` is set at generation from the resolved regime,
+stored in tracker details next to `threshold_regime`, and recorded by
+`_store_resolution` as the entry-time state (`hmm_state_source='entry'`;
+absent values record `None`/`'legacy'` — resolution-time
+`RegimeService.last_state` is no longer consulted). `PaperLedger` gains
+`hmm_state_source` via guarded ALTER (pre-existing rows read
+`resolution`); `load_labeled_resolutions` now returns both fields, and
+`train_regime._state_stats` calibrates only from `entry` rows with a
+non-empty state. Runbook section 24 (F1) records the contract.

@@ -61,7 +61,7 @@ async def test_the_ledger_is_written_before_the_tracker_is_synchronised():
     calls: list[str] = []
     ledger = SimpleNamespace(
         has_resolution=AsyncMock(side_effect=lambda *_: calls.append("has") or False),
-        record_resolution=AsyncMock(side_effect=lambda *_: calls.append("record") or True),
+        record_resolution=AsyncMock(side_effect=lambda *_a, **_k: calls.append("record") or True),
     )
     tracker = SimpleNamespace(
         get_pending_expired=AsyncMock(return_value=[{"signal_id": "sig-1", "details": _details()}]),

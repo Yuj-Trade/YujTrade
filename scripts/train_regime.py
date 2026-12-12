@@ -46,6 +46,8 @@ async def _fetch_candles(provider, symbol: str, timeframe: str, bars: int) -> pd
 def _state_stats(ledger_rows: list[dict[str, Any]]) -> dict[str, tuple[int, int]]:
     stats: dict[str, tuple[int, int]] = {}
     for row in ledger_rows:
+        if str(row.get("hmm_state_source", "")) != "entry":
+            continue
         state = row.get("hmm_state")
         if not state:
             continue

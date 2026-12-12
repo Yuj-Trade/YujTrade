@@ -175,6 +175,69 @@ async def test_portfolio_metrics_count_decision_and_view_build_when_enabled(monk
     assert builds._value.get() == builds_before + 1
 
 
+class _CapturingLedger:
+    def __init__(self):
+        self.calls = []
+
+    async def has_resolution(self, signal_id):
+        return False
+
+    async def record_resolution(self, record, hmm_state=None, **kwargs):
+        self.calls.append((record, hmm_state, kwargs.get("hmm_state_source")))
+        return True
+
+
+def _resolution_service(ledger):
+    from datetime import UTC, datetime
+
+    from domain.outcome import Resolution
+
+    service = TradingService.__new__(TradingService)
+    service.performance_ledger = ledger
+    service.regime_model = SimpleNamespace(mode="hmm", last_state=lambda symbol, timeframe: "bull")
+    created = datetime(2026, 1, 1, tzinfo=UTC)
+    resolution = Resolution(
+        exit_reason="target",
+        exit_price=120.0,
+        exit_at=datetime(2026, 1, 2, tzinfo=UTC),
+        candles_used=3,
+        entry_quote_volume=1000.0,
+    )
+    details = {
+        "signal_type": "buy",
+        "entry": 100.0,
+        "stop": 90.0,
+        "target": 120.0,
+        "hmm_state": "bear",
+    }
+    return service, details, created, resolution
+
+
+async def test_store_resolution_uses_entry_time_hmm_state():
+    ledger = _CapturingLedger()
+    service, details, created, resolution = _resolution_service(ledger)
+    stored = await service._store_resolution(
+        "sig-entry", "BTC/USDT", "1h", details, created, resolution
+    )
+    assert stored is True
+    _record, hmm_state, source = ledger.calls[0]
+    assert hmm_state == "bear"
+    assert source == "entry"
+
+
+async def test_store_resolution_without_entry_state_records_legacy():
+    ledger = _CapturingLedger()
+    service, details, created, resolution = _resolution_service(ledger)
+    del details["hmm_state"]
+    stored = await service._store_resolution(
+        "sig-legacy", "BTC/USDT", "1h", details, created, resolution
+    )
+    assert stored is True
+    _record, hmm_state, source = ledger.calls[0]
+    assert hmm_state is None
+    assert source == "legacy"
+
+
 async def test_shadow_selection_sizes_every_candidate_without_changing_output(monkeypatch):
     from config.logger import logger
 

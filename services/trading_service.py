@@ -600,6 +600,7 @@ class TradingService(ModelDataProvider):
                             "candle_time": signal.timestamp.isoformat(),
                             "threshold_used": signal.threshold_used,
                             "threshold_regime": signal.threshold_regime,
+                            "hmm_state": signal.hmm_state,
                         },
                     )
                 except Exception as e:
@@ -1096,11 +1097,14 @@ class TradingService(ModelDataProvider):
             entry_quote_volume=resolution.entry_quote_volume,
         )
         try:
-            hmm_state = None
-            regime = getattr(self, "regime_model", None)
-            if regime is not None and regime.mode == "hmm":
-                hmm_state = regime.last_state(symbol, timeframe) or None
-            return await ledger.record_resolution(record, hmm_state)
+            entry_state = details.get("hmm_state")
+            if entry_state:
+                hmm_state = str(entry_state)
+                hmm_source = "entry"
+            else:
+                hmm_state = None
+                hmm_source = "legacy"
+            return await ledger.record_resolution(record, hmm_state, hmm_state_source=hmm_source)
         except Exception as e:
             logger.error(f"Performance ledger write failed for {signal_id}: {e}")
             return False

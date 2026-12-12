@@ -1,7 +1,9 @@
 import json
+from datetime import UTC, datetime, timedelta
 
 import aiosqlite
 
+from domain.performance import ResolutionRecord
 from trading.ledger import PaperLedger
 
 
@@ -78,3 +80,56 @@ async def test_missing_mark_price_excludes_position_and_marks_stale(tmp_path):
         tmp_path / "paper_ledger.db", "SELECT stale FROM positions WHERE id = 1"
     )
     assert stale[0] == 1
+
+
+def _resolution(signal_id):
+    created = datetime(2026, 1, 1, tzinfo=UTC)
+    return ResolutionRecord(
+        signal_id=signal_id,
+        symbol="BTC/USDT",
+        timeframe="1h",
+        side="buy",
+        entry=100.0,
+        stop=90.0,
+        target=120.0,
+        created_at=created,
+        exit_at=created + timedelta(hours=2),
+        exit_price=120.0,
+        exit_reason="target",
+        candles_used=3,
+        resolver_version="test",
+        entry_quote_volume=1000.0,
+    )
+
+
+async def test_hmm_state_source_recording_and_migration(tmp_path):
+    db_path = tmp_path / "paper_ledger.db"
+    ledger = _ledger(tmp_path)
+    await ledger.initialize()
+    assert (
+        await ledger.record_resolution(_resolution("sig-entry"), "bear", hmm_state_source="entry")
+        is True
+    )
+    row = await _fetch_one(
+        db_path,
+        "SELECT hmm_state, hmm_state_source FROM signal_resolutions WHERE signal_id = 'sig-entry'",
+    )
+    assert row == ("bear", "entry")
+
+    async with aiosqlite.connect(db_path) as connection:
+        await connection.execute("ALTER TABLE signal_resolutions DROP COLUMN hmm_state_source")
+        await connection.commit()
+
+    reopened = _ledger(tmp_path)
+    await reopened.initialize()
+    migrated = await _fetch_one(
+        db_path,
+        "SELECT hmm_state_source FROM signal_resolutions WHERE signal_id = 'sig-entry'",
+    )
+    assert migrated[0] == "resolution"
+    assert await reopened.record_resolution(_resolution("sig-legacy"), None) is True
+    legacy_row = await _fetch_one(
+        db_path,
+        "SELECT hmm_state, hmm_state_source FROM signal_resolutions WHERE signal_id = 'sig-legacy'",
+    )
+    assert legacy_row == (None, "legacy")
