@@ -6,7 +6,7 @@ from typing import Any
 import pandas as pd
 
 from config.logger import logger
-from domain.regime_hmm import HMMParameters, filter_states, fit_regime, standardize
+from domain.regime_hmm import HMMParameters, filter_states, fit_regime
 from modeling.artifacts import ArtifactRegistry
 
 REGIME_MODEL_TYPE = "regime_hmm"
@@ -58,6 +58,20 @@ def _load_parameters(directory: Path) -> HMMParameters | None:
         logger.warning(f"Regime artifact unreadable: {exc}")
         return None
     try:
+        mean_pair = tuple(float(value) for value in payload["observation_mean"])
+        deviation_pair = tuple(float(value) for value in payload["observation_deviation"])
+    except (KeyError, TypeError, ValueError):
+        logger.warning("regime artifact lacks standardization statistics; retrain")
+        return None
+    if (
+        len(mean_pair) != 2
+        or len(deviation_pair) != 2
+        or not all(math.isfinite(value) for value in mean_pair + deviation_pair)
+        or any(value == 0.0 for value in deviation_pair)
+    ):
+        logger.warning("regime artifact lacks standardization statistics; retrain")
+        return None
+    try:
         return HMMParameters(
             means=tuple(tuple(row) for row in payload["means"]),
             variances=tuple(tuple(row) for row in payload["variances"]),
@@ -65,6 +79,8 @@ def _load_parameters(directory: Path) -> HMMParameters | None:
             initial=tuple(payload["initial"]),
             log_likelihood_threshold=float(payload["log_likelihood_threshold"]),
             state_names=tuple(payload["state_names"]),
+            observation_mean=(mean_pair[0], mean_pair[1]),
+            observation_deviation=(deviation_pair[0], deviation_pair[1]),
         )
     except (KeyError, TypeError, ValueError) as exc:
         logger.warning(f"Regime artifact parameters invalid: {exc}")
@@ -128,8 +144,12 @@ class RegimeService:
             )
             return dict(heuristic)
         windowed = observations[-self.filter_window :]
-        scaled, mean, deviation = standardize(windowed)
-        path = filter_states(windowed, parameters, mean, deviation)
+        path = filter_states(
+            windowed,
+            parameters,
+            parameters.observation_mean,
+            parameters.observation_deviation,
+        )
         latest = path[-1] if path else {"state": "", "confidence": 0.0, "unknown": True}
         if self.mode == "hmm_shadow":
             logger.info(

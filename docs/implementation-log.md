@@ -577,3 +577,4 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | B1 single funding term in v3 | this entry | fees/slippage helper split; v2 bit-identical (200 seeded exact-equality cases); v3 buy 0.2 / sell −0.2 / disabled 0.0 on the reproduction profile |
 | B2 paper v3 funding parity | this entry | paper close uses `ExecutionCostV3.funding_fraction` when configured; simulator/paper parity within 1e-12 buy and sell; legacy path unchanged |
 | C1 HMM history filter window | this entry | `regime_filter_window` (default 200, min 2); resolve filters the window and takes the last state; heuristic unchanged |
+| C2 persisted standardization stats | this entry | `observation_mean/deviation` on params + sidecar; artifacts without them fail safe (retrain); resolve uses stored stats |

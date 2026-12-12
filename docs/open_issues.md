@@ -1002,3 +1002,15 @@ history). It now filters the last `regime_filter_window` observations
 (default 200, minimum 2) and takes the final state, for both `hmm` and
 `hmm_shadow`; heuristic mode is unchanged. HMMParameters standardization
 statistics are persisted next (C2).
+
+### C2 — Persisted HMM standardization statistics (2026-12-12)
+
+`HMMParameters` gains `observation_mean`/`observation_deviation`
+(default empty for compatibility); `fit_regime` stores the training
+window's statistics and the sidecar payload carries them. Artifacts
+without valid statistics are unusable in `hmm`/`hmm_shadow`
+(`regime artifact lacks standardization statistics; retrain`, fail-safe
+unknown) — retraining regime artifacts with `scripts/train_regime.py`
+is an operator action. `resolve` now scales with the stored statistics,
+never the current window's. Runbook section 24 (F1) records the
+artifact contract.

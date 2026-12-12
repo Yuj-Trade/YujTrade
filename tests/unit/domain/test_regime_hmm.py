@@ -39,6 +39,13 @@ def test_state_names_order_by_first_mean():
     assert state_names(((0.0, 0.0), (1.0, 1.0))) == ("state_0", "state_1")
 
 
+def test_fit_regime_stores_standardization_statistics():
+    observations = [(0.0, 10.0), (2.0, 20.0), (4.0, 30.0), (1.0, 15.0), (3.0, 25.0)]
+    parameters, _ll, _threshold = fit_regime(observations, 2, 3, 5.0)
+    assert parameters.observation_mean == pytest.approx((2.0, 20.0))
+    assert parameters.observation_deviation == pytest.approx((2.0**0.5, 50.0**0.5))
+
+
 def test_fit_regime_separates_two_known_clusters():
     observations = _synthetic()
     parameters, log_likelihood, threshold = fit_regime(observations, 2, 25, 5.0)

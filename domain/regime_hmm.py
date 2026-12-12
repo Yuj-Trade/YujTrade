@@ -13,6 +13,8 @@ class HMMParameters:
     initial: tuple[float, ...]
     log_likelihood_threshold: float
     state_names: tuple[str, ...]
+    observation_mean: tuple[float, ...] = ()
+    observation_deviation: tuple[float, ...] = ()
 
 
 def _mean(values: Sequence[float]) -> float:
@@ -281,7 +283,7 @@ def fit_regime(
         raise ValueError("states must be at least two")
     if len(observations) < states:
         raise ValueError("observations must outnumber the states")
-    scaled, _, _ = standardize(observations)
+    scaled, mean, deviation = standardize(observations)
     means, variances = _initial_parameters(scaled, states)
     parameters, log_likelihood = _baum_welch(
         scaled, means, variances, iterations, diagonal_transition
@@ -297,6 +299,8 @@ def fit_regime(
             initial=parameters.initial,
             log_likelihood_threshold=threshold,
             state_names=names,
+            observation_mean=(float(mean[0]), float(mean[1])),
+            observation_deviation=(float(deviation[0]), float(deviation[1])),
         ),
         log_likelihood,
         threshold,

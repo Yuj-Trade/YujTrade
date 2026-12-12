@@ -64,6 +64,8 @@ def _payload(parameters, log_likelihood: float, threshold: float) -> dict[str, A
         "initial": list(parameters.initial),
         "log_likelihood_threshold": threshold,
         "state_names": list(parameters.state_names),
+        "observation_mean": list(parameters.observation_mean),
+        "observation_deviation": list(parameters.observation_deviation),
         "log_likelihood": log_likelihood,
     }
 
