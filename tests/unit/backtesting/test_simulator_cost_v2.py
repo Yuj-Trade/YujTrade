@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from backtesting.simulator import EventDrivenSimulator, SimulatorConfig
-from domain.costs import CostProfile, legacy_simulator_profile, net_r
+from domain.costs import CostProfile, ExecutionCostV3, legacy_simulator_profile, net_r
 
 BASE = datetime(2025, 1, 1, tzinfo=UTC)
 
@@ -181,6 +181,49 @@ def test_the_legacy_branch_is_unchanged_on_a_fixture():
 def test_the_stats_carry_the_unfilled_field():
     _, stats = EventDrivenSimulator().run_with_stats([], [], 10000.0)
     assert stats.skipped_unfilled == 0
+
+
+def test_v3_short_receives_funding_income():
+    profile = CostProfile(
+        version="cost-model-v2",
+        maker_fee_rate=0.0,
+        taker_fee_rate=0.0,
+        entry_liquidity="taker",
+        target_exit_liquidity="taker",
+        stop_exit_liquidity="taker",
+        expiry_exit_liquidity="taker",
+        entry_slippage_rate=0.0,
+        market_exit_slippage_rate=0.0,
+        target_exit_slippage_rate=0.0,
+        funding_rate_per_period=0.001,
+        funding_period_hours=8.0,
+        max_volume_participation=1.0,
+    )
+    candles = [_candle(0, 100, 100, 100)]
+    for index in range(1, 18):
+        price = 100.0 - (index - 1) * 0.625
+        candles.append(_candle(index, price, price + 0.5, price - 0.5, volume=100000.0))
+    signal = _signal(side="sell", stop=110.0, target=90.0)
+
+    def run(accrual):
+        config = SimulatorConfig(
+            cost_profile=profile,
+            execution_model_version="v3",
+            execution_cost=ExecutionCostV3(
+                profile=profile, impact_coefficient_k=0.0, funding_accrual_enabled=accrual
+            ),
+        )
+        trades, _stats = EventDrivenSimulator(config).run_with_stats(candles, [signal], 10000.0)
+        assert len(trades) == 1
+        return trades[0]
+
+    on = run(True)
+    off = run(False)
+    assert on.exit_reason == "target"
+    assert on.qty == pytest.approx(off.qty)
+    gross = (on.entry_price - on.exit_price) * on.qty
+    assert off.pnl == pytest.approx(gross)
+    assert on.pnl == pytest.approx(gross + 0.2 * on.qty)
 
 
 def test_a_maker_target_is_not_slipped_in_v2():

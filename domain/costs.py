@@ -195,6 +195,27 @@ def cost_per_unit(
     return (fee_e + slip_e) * entry + (fee_x + slip_x) * exit_price + funding_unit
 
 
+def _fees_and_slippage_per_unit(
+    entry: float,
+    exit_price: float,
+    exit_reason: str,
+    profile: CostProfile,
+) -> float:
+    liquidity_x = _exit_liquidity(profile, exit_reason)
+    fee_e = fee_rate(profile, profile.entry_liquidity)
+    slip_e = profile.entry_slippage_rate if profile.entry_liquidity == "taker" else 0.0
+    fee_x = fee_rate(profile, liquidity_x)
+    if liquidity_x == "taker":
+        slip_x = (
+            profile.target_exit_slippage_rate
+            if exit_reason == "target"
+            else profile.market_exit_slippage_rate
+        )
+    else:
+        slip_x = 0.0
+    return (fee_e + slip_e) * entry + (fee_x + slip_x) * exit_price
+
+
 def net_r(
     entry: float,
     stop: float,
@@ -272,10 +293,15 @@ class ExecutionCostV3:
         daily_vol: float,
         side: str,
     ) -> float:
-        base = cost_per_unit(entry, exit_price, exit_reason, holding_hours, self.profile)
+        entry = _finite(entry, "entry")
+        exit_price = _finite(exit_price, "exit_price")
+        holding_hours = _finite(holding_hours, "holding_hours")
+        if holding_hours < 0.0:
+            raise ValueError("holding_hours must be non-negative")
+        base = _fees_and_slippage_per_unit(entry, exit_price, exit_reason, self.profile)
         impact = self.impact_fraction(quantity, adv, daily_vol)
         funding = self.funding_fraction(side, holding_hours)
-        return base + (impact + funding) * entry
+        return base + impact * entry + funding * entry
 
 
 def first_candle_quote_volume(

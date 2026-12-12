@@ -6,6 +6,7 @@ from domain.costs import (
     LEGACY_REPORT_VERSION,
     LEGACY_SIMULATOR_VERSION,
     CostProfile,
+    ExecutionCostV3,
     cost_per_unit,
     cost_profile_from_config,
     fee_rate,
@@ -282,6 +283,110 @@ def test_first_candle_quote_volume_uses_the_first_eligible_candle():
 def test_first_candle_quote_volume_rejects_a_naive_bound():
     with pytest.raises(ValueError):
         first_candle_quote_volume(_candles(), datetime(2026, 10, 1))
+
+
+def _zero_fee_funding_profile() -> CostProfile:
+    return _profile(
+        maker_fee_rate=0.0,
+        taker_fee_rate=0.0,
+        entry_slippage_rate=0.0,
+        market_exit_slippage_rate=0.0,
+        target_exit_slippage_rate=0.0,
+        funding_rate_per_period=0.001,
+        funding_period_hours=8.0,
+        max_volume_participation=1.0,
+    )
+
+
+def test_v3_funding_is_counted_once_with_side_sign():
+    profile = _zero_fee_funding_profile()
+    buy = ExecutionCostV3(profile=profile, impact_coefficient_k=0.0)
+    assert buy.cost_per_unit(
+        100.0, 100.0, "expired", 16.0, 1.0, 10000.0, 0.02, "buy"
+    ) == pytest.approx(0.2)
+    assert buy.cost_per_unit(
+        100.0, 100.0, "expired", 16.0, 1.0, 10000.0, 0.02, "sell"
+    ) == pytest.approx(-0.2)
+    disabled = ExecutionCostV3(
+        profile=profile, impact_coefficient_k=0.0, funding_accrual_enabled=False
+    )
+    assert disabled.cost_per_unit(
+        100.0, 100.0, "expired", 16.0, 1.0, 10000.0, 0.02, "buy"
+    ) == pytest.approx(0.0)
+    assert cost_per_unit(100.0, 100.0, "expired", 16.0, profile) == pytest.approx(0.2)
+
+
+def _legacy_cost_per_unit(entry, exit_price, exit_reason, holding, profile):
+    liquidity_x = {
+        "target": profile.target_exit_liquidity,
+        "stop": profile.stop_exit_liquidity,
+        "expired": profile.expiry_exit_liquidity,
+    }[exit_reason]
+    fee_e = fee_rate(profile, profile.entry_liquidity)
+    slip_e = profile.entry_slippage_rate if profile.entry_liquidity == "taker" else 0.0
+    fee_x = fee_rate(profile, liquidity_x)
+    if liquidity_x == "taker":
+        slip_x = (
+            profile.target_exit_slippage_rate
+            if exit_reason == "target"
+            else profile.market_exit_slippage_rate
+        )
+    else:
+        slip_x = 0.0
+    funding_unit = (
+        profile.funding_rate_per_period * (holding / profile.funding_period_hours) * entry
+    )
+    return (fee_e + slip_e) * entry + (fee_x + slip_x) * exit_price + funding_unit
+
+
+def test_v2_cost_per_unit_is_bit_identical_to_legacy_formula():
+    import random
+
+    rng = random.Random(20261212)
+    for _ in range(200):
+        profile = _profile(
+            maker_fee_rate=rng.uniform(0.0, 0.003),
+            taker_fee_rate=rng.uniform(0.0, 0.003),
+            entry_liquidity=rng.choice(["maker", "taker"]),
+            target_exit_liquidity=rng.choice(["maker", "taker"]),
+            stop_exit_liquidity=rng.choice(["maker", "taker"]),
+            expiry_exit_liquidity=rng.choice(["maker", "taker"]),
+            entry_slippage_rate=rng.uniform(0.0, 0.001),
+            market_exit_slippage_rate=rng.uniform(0.0, 0.001),
+            target_exit_slippage_rate=rng.uniform(0.0, 0.001),
+            funding_rate_per_period=rng.uniform(0.0, 0.001),
+            funding_period_hours=rng.choice([1.0, 8.0, 24.0]),
+            max_volume_participation=rng.uniform(0.01, 1.0),
+        )
+        entry = rng.uniform(10.0, 500.0)
+        exit_price = rng.uniform(10.0, 500.0)
+        holding = rng.uniform(0.0, 100.0)
+        reason = rng.choice(["target", "stop", "expired"])
+        assert cost_per_unit(entry, exit_price, reason, holding, profile) == _legacy_cost_per_unit(
+            entry, exit_price, reason, holding, profile
+        )
+
+
+def test_v3_minus_v2_equals_expected_funding_difference():
+    profile = _zero_fee_funding_profile()
+    enabled = ExecutionCostV3(profile=profile, impact_coefficient_k=0.0)
+    disabled = ExecutionCostV3(
+        profile=profile, impact_coefficient_k=0.0, funding_accrual_enabled=False
+    )
+    legacy = cost_per_unit(100.0, 100.0, "expired", 16.0, profile)
+    assert legacy == pytest.approx(0.2)
+    assert enabled.cost_per_unit(
+        100.0, 100.0, "expired", 16.0, 1.0, 10000.0, 0.02, "buy"
+    ) - legacy == pytest.approx(0.0)
+    assert enabled.cost_per_unit(
+        100.0, 100.0, "expired", 16.0, 1.0, 10000.0, 0.02, "sell"
+    ) - legacy == pytest.approx(-0.4)
+    assert disabled.cost_per_unit(
+        100.0, 100.0, "expired", 16.0, 1.0, 10000.0, 0.02, "buy"
+    ) - legacy == pytest.approx(-0.2)
+    assert disabled.cost_per_unit(
+        100.0, 100.0, "expired", 16.0, 1.0, 10000.0, 0.02, "sell"
+    ) - legacy == pytest.approx(-0.2)
 
 
 def test_legacy_versions_are_distinct():

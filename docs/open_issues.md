@@ -971,3 +971,16 @@ path consumes optimizer study results: both callers
 out-of-sample metrics only, so the gate is advisory until one exists.
 Owner decision: confirm both thresholds before any enforce use.
 Decision record: ADR-0018.
+
+### B1 — Single funding term in execution model v3 (2026-12-12)
+
+`ExecutionCostV3.cost_per_unit` previously added its signed funding
+term on top of the v2 cost, which already contains the legacy
+side-agnostic funding term: a long paid funding twice (0.4 instead of
+0.2 on the brief's reproduction) and a short's funding income was
+cancelled (0.0 instead of -0.2). The v2 cost is now split into a
+fees-and-slippage helper; v2 output is bit-identical (200 seeded
+inputs, exact float equality against a literal copy of the old
+formula), and v3 is fees/slippage + impact + exactly one signed
+funding term (positive rate: longs pay, shorts receive). v3 remains
+off by default (`execution_model_version` default v2).
