@@ -1094,3 +1094,51 @@ existing cleanup path); event veto in shadow/enforce without
 `scripts/extract_events.py`); regime in hmm/hmm_shadow with no artifact
 for any configured symbol/timeframe logs one warning. Off modes are
 never refused. Runbook sections 21 and 25 (F1) record the rollout.
+
+### BLOCKED by capability completion
+
+- **Section 7 runtime (real intrabar feed / websocket)**: blocked on
+  owner approval of `openspec/changes/add-intrabar-outcome-feed/`
+  (data-source choice in its design.md). `NullIntrabarPriceFeed` is
+  unchanged. Needed: owner decision. Evidence: `S13-before.txt`.
+- **Section 8 (autonomous research agent)**: blocked — no specification
+  exists in this repository. Needed: owner supplies the spec text.
+  Evidence: `S13-before.txt`, operator_pending section 16.
+- **Live execution / live gates / exchange adapters / permission
+  endpoints / withdrawal paths**: out of scope by brief section 5.2;
+  unchanged. Needed: a future brief. Owner: operator.
+- **Operator items (brief 5.3)**: key rotation and deletion of the
+  credential-bearing reports, Redis/Binance/CoinDesk/Messari/
+  CryptoPanic host work, enterprise plans, sandbox probes, the Q-01
+  14-day shadow soak, real-data training/holdout, and enabling modes
+  in `config.json` were not performed. Tracked in
+  `docs/operator_pending.md` sections 13–19.
+- **Capability steps**: none of S0/A1–A4/B1–B2/C1–C4/D1–D4/E1–E4/X1/F1
+  ended BLOCKED or BLOCKED-DEP in this run. (Third-pass S7, from the
+  previous brief, remains reverted with G-23 accepted; see the G-23
+  entry above.)
+
+### Owner decisions
+
+- **Q-05 fallback** (per-symbol sizing outside the universe): needs an
+  owner-approved risk threshold; conservative refusal stands (S5
+  explicit reason). Operator_pending section 15.
+- **Validation gate thresholds** (`validation_gate_max_pbo=0.5`,
+  `validation_gate_min_dsr=0.95`): confirm before any enforce use;
+  no promotion path consumes study results yet (A4).
+- **I-03** balance/fee reconciliation baseline, **I-04** client order
+  id support, **I-05** LBank permission rule, **I-06** Ourbit official
+  documentation, **I-07** sandbox expectations/probe, **L-06** older
+  signals via `/exchange_execute`: all undecided by design here;
+  questions recorded in operator_pending sections 17–19 and
+  `docs/exchange-reconciliation-proposal.md`.
+- **G-13, G-24, G-25, G-26**: unchanged accepted/by-design items; not
+  decided in this run.
+- **P-01**: most venues have no permission endpoint; attestation is
+  the only guard until venue endpoints exist (operator item).
+- **Proposals first (brief 5.5)**: memoized run-level fetches, feature
+  store for training reuse, and `add-asset-reference-store` remain
+  proposal-only and were not implemented.
+- **ADR-0011..0014 acceptance**: checklists in operator_pending
+  section 18; statuses remain `proposed` until the operator confirms
+  in writing.
