@@ -84,7 +84,7 @@ class MetaLabelService:
         return self.cached_probability(signal.symbol, signal.timeframe, signal.timestamp)
 
     async def _stored_vector(
-        self, symbol: str, timeframe: str, candle_time: Any
+        self, symbol: str, timeframe: str, candle_time: Any, store_hash: str = ""
     ) -> dict[str, float] | None:
         moment = candle_time
         if hasattr(moment, "to_pydatetime"):
@@ -101,8 +101,9 @@ class MetaLabelService:
             try:
                 cursor = await connection.execute(
                     "SELECT feature_list_json, values_json FROM feature_vectors "
-                    "WHERE symbol = ? AND timeframe = ? AND candle_time_utc = ?",
-                    (symbol, timeframe, stamp),
+                    "WHERE symbol = ? AND timeframe = ? AND candle_time_utc = ? "
+                    "AND feature_set_hash = ?",
+                    (symbol, timeframe, stamp, store_hash),
                 )
                 row = await cursor.fetchone()
             finally:
@@ -137,7 +138,12 @@ class MetaLabelService:
         model = self.model_for(signal.symbol, signal.timeframe)
         if model is None:
             return None
-        vector = await self._stored_vector(signal.symbol, signal.timeframe, signal.timestamp)
+        vector = await self._stored_vector(
+            signal.symbol,
+            signal.timeframe,
+            signal.timestamp,
+            str(getattr(model.fit, "store_feature_set_hash", "")),
+        )
         if vector is None:
             return None
         values: dict[str, float] = dict(vector)

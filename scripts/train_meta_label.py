@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import aiosqlite
 
+from config.logger import logger
 from config.settings import ConfigManager
 from domain.meta_label import MetaLabelRow, label_from_reason
 from modeling.artifacts import ArtifactRegistry
@@ -76,15 +77,15 @@ def _confidences(tracker: SignalTracker) -> dict[str, tuple[float, str, str, str
 
 async def _stored_vectors(
     store_path: Path, keys: list[tuple[str, str, str, str]]
-) -> dict[str, dict[str, float]]:
-    vectors: dict[str, dict[str, float]] = {}
+) -> dict[str, tuple[dict[str, float], str]]:
+    vectors: dict[str, tuple[dict[str, float], str]] = {}
     if not keys or not store_path.exists():
         return vectors
     connection = await aiosqlite.connect(store_path)
     try:
         for signal_id, symbol, timeframe, candle_time in keys:
             cursor = await connection.execute(
-                "SELECT feature_list_json, values_json FROM feature_vectors "
+                "SELECT feature_list_json, values_json, feature_set_hash FROM feature_vectors "
                 "WHERE symbol = ? AND timeframe = ? AND candle_time_utc = ?",
                 (symbol, timeframe, candle_time),
             )
@@ -111,7 +112,7 @@ async def _stored_vectors(
                     break
                 vector[str(name)] = number
             if vector:
-                vectors[signal_id] = vector
+                vectors[signal_id] = (vector, str(row[2]))
     finally:
         await connection.close()
     return vectors
@@ -134,14 +135,16 @@ async def collect_rows(min_samples: int) -> tuple[list[MetaLabelRow], dict[str, 
     store_path = Path(str(config.get("feature_store_path", "runs/feature_store.db")))
     vectors = await _stored_vectors(store_path, keys)
     rows: list[MetaLabelRow] = []
+    row_hashes: list[str] = []
     for resolution in resolutions:
         signal_id = resolution["signal_id"]
         entry = entries.get(signal_id)
         if entry is None:
             continue
-        vector = vectors.get(signal_id)
-        if vector is None:
+        stored = vectors.get(signal_id)
+        if stored is None:
             continue
+        vector, feature_hash = stored
         label = label_from_reason(resolution["exit_reason"])
         if label is None:
             continue
@@ -156,11 +159,36 @@ async def collect_rows(min_samples: int) -> tuple[list[MetaLabelRow], dict[str, 
                 values=vector,
             )
         )
+        row_hashes.append(feature_hash)
     counts: dict[str, int] = {}
     for row in rows:
         key = f"{row.symbol}|{row.timeframe}"
         counts[key] = counts.get(key, 0) + 1
-    limited = [row for row in rows if counts[f"{row.symbol}|{row.timeframe}"] >= min_samples]
+    grouped: dict[tuple[str, str, str], list[MetaLabelRow]] = {}
+    for row, feature_hash in zip(rows, row_hashes, strict=True):
+        grouped.setdefault((row.symbol, row.timeframe, feature_hash), []).append(row)
+    limited: list[MetaLabelRow] = []
+    for symbol_timeframe in sorted({(row.symbol, row.timeframe) for row in rows}):
+        candidates = [
+            (feature_hash, group)
+            for (symbol, timeframe, feature_hash), group in grouped.items()
+            if (symbol, timeframe) == symbol_timeframe
+        ]
+        candidates.sort(key=lambda item: (-len(item[1]), item[0]))
+        chosen_hash, chosen = candidates[0]
+        for feature_hash, group in candidates:
+            if feature_hash != chosen_hash:
+                logger.warning(
+                    f"skipped meta-label group {symbol_timeframe[0]}-{symbol_timeframe[1]} "
+                    f"hash {feature_hash}: {len(group)} rows not selected"
+                )
+        if len(chosen) >= min_samples:
+            limited.extend(chosen)
+        else:
+            logger.warning(
+                f"skipped meta-label group {symbol_timeframe[0]}-{symbol_timeframe[1]} "
+                f"hash {chosen_hash}: {len(chosen)} rows below {min_samples}"
+            )
     return limited, counts
 
 

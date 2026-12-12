@@ -1046,3 +1046,16 @@ longer read registry metadata from disk on every sizing call.
 availability: in `enforce` mode a missing probability refuses sizing
 with `meta:unavailable` instead of silently falling back to
 win-rate 0.5 / payoff 2.0. Shadow and off sizing are unchanged.
+
+### D2 — Meta-label feature-set contract (2026-12-12)
+
+`MetaLabelFit` gains `store_feature_set_hash` over base features only
+(the model-side `feature_set_hash` still covers the full feature list
+including auxiliaries; both are written to payload and metadata).
+`raw_probability` raises `ValueError` for any missing model feature
+instead of imputing 0.0 (the service already maps that to `None`).
+Inference filters stored vectors by the store hash, training groups
+rows by store hash and trains only the largest group meeting
+`min_samples` (others logged as skipped), and artifacts without a
+store hash are unusable (`...; retrain`) — retraining meta artifacts
+is an operator action. Runbook section 21 (F1) records this.

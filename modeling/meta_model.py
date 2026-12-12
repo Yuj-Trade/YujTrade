@@ -97,6 +97,7 @@ class MetaLabelFit:
     feature_set_hash: str
     bins: tuple[ReliabilityBin, ...]
     positive_rate: float
+    store_feature_set_hash: str = ""
 
 
 class MetaLabelModel:
@@ -113,7 +114,10 @@ class MetaLabelModel:
         self.fit = fit
 
     def raw_probability(self, feature_list: Sequence[str], values: Mapping[str, float]) -> float:
-        frame = np.asarray([[float(values.get(name, 0.0)) for name in self.feature_list]])
+        missing = [name for name in self.feature_list if name not in values]
+        if missing:
+            raise ValueError(f"missing model features: {missing}")
+        frame = np.asarray([[float(values[name]) for name in self.feature_list]])
         prediction = self.booster.predict_proba(frame)
         return float(prediction[0][1])
 
@@ -187,6 +191,7 @@ def build_model(rows: Sequence[MetaLabelRow]) -> tuple[MetaLabelModel, MetaLabel
         feature_set_hash=canonical_feature_set_hash(list(feature_list)),
         bins=tuple(bins),
         positive_rate=float(positive_rate),
+        store_feature_set_hash=canonical_feature_set_hash(list(base_features)),
     )
     return MetaLabelModel(booster, calibrator, feature_list, fit), fit
 
@@ -203,6 +208,7 @@ def fit_payload(fit: MetaLabelFit, calibrator: Calibrator) -> dict[str, Any]:
         "calibration_method": fit.calibration_method,
         "brier": fit.brier,
         "feature_set_hash": fit.feature_set_hash,
+        "store_feature_set_hash": fit.store_feature_set_hash,
         "positive_rate": fit.positive_rate,
         "reliability_bins": [
             {
@@ -248,6 +254,8 @@ def load_model(directory: Path) -> MetaLabelModel:
         slope=float(calibrator_payload.get("slope", 1.0)),
         intercept=float(calibrator_payload.get("intercept", 0.0)),
     )
+    if not payload.get("store_feature_set_hash"):
+        raise ValueError("meta-label artifact lacks store_feature_set_hash; retrain")
     feature_list = [str(name) for name in payload.get("feature_list", [])]
     booster = XGBClassifier()
     booster.load_model(str(directory / MODEL_FILE))
@@ -272,6 +280,7 @@ def load_model(directory: Path) -> MetaLabelModel:
             for item in payload.get("reliability_bins", [])
         ),
         positive_rate=float(payload.get("positive_rate", 0.0)),
+        store_feature_set_hash=str(payload.get("store_feature_set_hash", "")),
     )
     return MetaLabelModel(booster, calibrator, feature_list, fit)
 
@@ -293,6 +302,7 @@ def training_metadata(
         "train_window_start": fit.train_window[0],
         "train_window_end": fit.train_window[1],
         "feature_set_hash": fit.feature_set_hash,
+        "store_feature_set_hash": fit.store_feature_set_hash,
         "positive_rate": fit.positive_rate,
         "reliability_bins": [
             {

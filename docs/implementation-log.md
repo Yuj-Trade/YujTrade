@@ -581,3 +581,4 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | C3 entry-time HMM state | this entry | `TradingSignal.hmm_state` → tracker details → ledger `hmm_state_source` (`entry`/`legacy`, old rows `resolution`); calibration uses entry rows only |
 | C4 artifact cache with refresh | this entry | `common/artifact_cache.py` (fingerprint + None-refresh semantics); regime params/multipliers and meta models cached through it; `artifact_refresh_seconds=300` |
 | D1 meta sizing consistency | this entry | `size_signal` primes meta-label; enforce without probability returns `meta:unavailable`; shadow/off unchanged |
+| D2 meta feature-set contract | this entry | `store_feature_set_hash` (base features) written to payload+metadata; missing features raise; store lookup filtered by hash; training picks largest hash group; hash-less artifacts unusable |
