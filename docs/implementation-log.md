@@ -586,3 +586,4 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | D4 bounded meta probability cache | this entry | insertion-ordered cache capped at 5000 entries (oldest evicted); `cached_probability` unchanged |
 | E1 prompt escaping for news | this entry | `_render_batch` XML-escapes id/published/title (incl. quotes), strips control characters, truncates titles to 500 chars |
 | E2 timezone-safe veto window | this entry | stored `published_at` normalized to UTC; veto compares via `julianday` (verified against target SQLite) |
+| E3 thread-safe LLM budget | this entry | hourly call slot reserved under a lock before the request; token usage added under the same lock; 50-thread test caps at the hourly limit |

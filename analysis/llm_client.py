@@ -1,4 +1,5 @@
 import asyncio
+import threading
 import time
 from collections import deque
 from datetime import UTC, datetime
@@ -48,6 +49,7 @@ class LlmClient:
             except Exception as exc:
                 logger.warning(f"LLM key lookup failed: {exc}")
         self._client: Any = None
+        self._budget_lock = threading.Lock()
         self._calls: deque[float] = deque()
         self._day = datetime.now(UTC).date()
         self._tokens_today = 0
@@ -76,7 +78,7 @@ class LlmClient:
             self._day = today
             self._tokens_today = 0
 
-    def _budget_left(self) -> bool:
+    def _budget_left_locked(self) -> bool:
         self._roll_day()
         while self._calls and self._calls[0] < time.monotonic() - 3600.0:
             self._calls.popleft()
@@ -85,13 +87,14 @@ class LlmClient:
         return self._tokens_today < self.daily_token_budget
 
     def _note_usage(self, usage: Any) -> None:
-        self._roll_day()
-        total = 0
-        if usage is not None:
-            total = int(getattr(usage, "input_tokens", 0) or 0) + int(
-                getattr(usage, "output_tokens", 0) or 0
-            )
-        self._tokens_today += total
+        with self._budget_lock:
+            self._roll_day()
+            total = 0
+            if usage is not None:
+                total = int(getattr(usage, "input_tokens", 0) or 0) + int(
+                    getattr(usage, "output_tokens", 0) or 0
+                )
+            self._tokens_today += total
 
     def call_tool(
         self,
@@ -103,13 +106,14 @@ class LlmClient:
         if self._client is None:
             logger.debug(f"LLM call skipped: {self._disabled_reason}")
             return None
-        if not self._budget_left():
-            logger.warning("LLM call refused: hourly or daily budget exhausted")
-            return None
+        with self._budget_lock:
+            if not self._budget_left_locked():
+                logger.warning("LLM call refused: hourly or daily budget exhausted")
+                return None
+            self._calls.append(time.monotonic())
         attempts = 3
         for attempt in range(attempts):
             try:
-                self._calls.append(time.monotonic())
                 response = self._client.messages.create(
                     model=self.model,
                     max_tokens=int(max_tokens),
