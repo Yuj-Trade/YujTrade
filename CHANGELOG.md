@@ -3,6 +3,31 @@
 All notable changes to this project are documented here.
 This project follows Semantic Versioning.
 
+## [Unreleased]
+
+Capability completion pass (2026-12-12), one bullet per step:
+
+- A1: PBO (CSCV) corrected — real block sampling and ascending midrank (dominant case 1.0 → 0.0).
+- A2: Trial registry v2 (`objective`, `series_kind`, legacy migration); single domain `study_statistics`; walk-forward series recorded correctly.
+- A3: CPCV full paths; median-path objective recorded as `cpcv_median_path`; `cpcv_report` benchmark only when inputs are provided.
+- A4: Validation gate on promotion decisions, default off (no caller passes study statistics yet).
+- B1: Execution model v3 charges funding exactly once with sign (v2 bit-identical).
+- B2: Paper engine v3 funding parity with the simulator.
+- C1: HMM filter runs over a fixed history window (`regime_filter_window`, default 200).
+- C2: HMM standardization statistics persisted in artifacts; stat-less artifacts fail safe.
+- C3: Regime calibration uses entry-time states (`hmm_state_source`).
+- C4: Shared artifact cache with fingerprint + refresh for regime and meta-label loads.
+- D1: Sizing primes meta-label; enforce without probability returns `meta:unavailable`.
+- D2: Meta feature-set contract (store hash, no imputation, hash-filtered lookup, grouped training).
+- D3: Startup dependency checks (meta needs the feature store; veto/regime warnings).
+- D4: Meta probability cache bounded at 5000 entries.
+- E1: News fields XML-escaped in LLM prompts (control chars stripped, titles capped).
+- E2: Timezone-safe event veto window (UTC storage + `julianday` comparison).
+- E3: Thread-safe LLM budget (slot reserved under lock).
+- E4: Scheduled event extraction loop (default off, both enable keys required).
+- X1: Portfolio-risk defaults re-verified against runbook section 19 (no change).
+- S1–S16 (third pass): determinism isolation after the configured-history incident, CVaR guard (ADR-0017), outside-universe reason, gated portfolio metrics, compose file, rollout plan, intrabar proposal, ADR checklists.
+
 ## [4.1.0] - 2026-11-06
 
 Release label `4.1.0` (annotated tag `v4.1.0`); `app_version` in

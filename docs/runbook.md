@@ -858,3 +858,214 @@ file's metadata is unchanged across a warehouse write/read. If you ever
 see a determinism failure mentioning indicator history, check the
 configured path first; never "fix" it by deleting configured runtime
 files from a test.
+
+## 21. Meta-label
+
+### 21.1 What it does
+
+A calibrated XGBoost meta-model scores each candidate signal with a
+probability that the signal succeeds. Ranking uses it to re-order (and
+in `enforce`, drop candidates without a probability); sizing uses it as
+the Kelly win-rate. Probabilities come from stored feature vectors
+(feature store) plus the three auxiliary features (direction,
+timeframe, confidence) computed at inference.
+
+### 21.2 Default and configuration
+
+| Key | Default | Meaning |
+|---|---|---|
+| `meta_label_mode` | `"off"` | `off`/`shadow`/`enforce` |
+| `meta_label_threshold` | `0.55` | enforce ranking cutoff |
+| `meta_label_min_samples` | `300` | minimum labeled rows to train |
+| `feature_store_enabled` | `false` | record feature vectors at prediction time |
+| `feature_store_path` | `runs/feature_store.db` | vector/label store |
+| `artifact_refresh_seconds` | `300` | shared artifact cache refresh (section 24) |
+
+Startup refuses (exit 2) when the mode is shadow/enforce but
+`feature_store_enabled` is false. In `enforce`, sizing without a
+probability returns `meta:unavailable`; shadow and off never change
+sizing. Feature contract: `store_feature_set_hash` covers base
+features only (the model-side `feature_set_hash` also covers the
+auxiliaries); inference filters stored vectors by the store hash and
+missing features raise instead of imputing 0.0. Artifacts without a
+store hash are unusable — retrain with `scripts/train_meta_label.py`
+(operator action). Training groups rows by store hash and trains only
+the largest group meeting `meta_label_min_samples`.
+
+### 21.3 Rollout and rollback
+
+Enable the feature store first, accumulate labeled rows, train, then
+`shadow` (review probabilities vs outcomes), then `enforce`. Roll back
+by setting `meta_label_mode=off`.
+
+### 21.4 Known limitations
+
+An artifact trained before the store-hash contract cannot be loaded.
+Groups of rows with different feature sets are never mixed into one
+training set.
+
+## 22. Validation statistics (CPCV, DSR, PBO, gate)
+
+### 22.1 What it does
+
+Study statistics are computed by one domain function,
+`study_statistics`, from trial-registry rows whose `series_kind` is
+`walk_forward_oos` or `cpcv_median_path` (legacy rows are excluded and
+counted in `trials_total` only). It reports best Sharpe, its DSR
+(deflated Sharpe with the expected-max benchmark over valid trials),
+and PBO by CSCV with ascending midranks.
+
+### 22.2 Configuration
+
+| Key | Default | Meaning |
+|---|---|---|
+| `validation_scheme` | `"walk_forward"` | `walk_forward` or `cpcv` |
+| `cpcv_groups` | `6` | CPCV groups |
+| `cpcv_test_groups` | `2` | test groups per split |
+| `cpcv_embargo_pct` | `0.01` | embargo share after each test block |
+| `pbo_splits` | `8` | CSCV blocks for PBO |
+| `dsr_min_confidence` | `0.95` | DSR pass confidence |
+| `validation_gate_mode` | `"off"` | `off`/`shadow`/`enforce` |
+| `validation_gate_max_pbo` | `0.5` | PBO ceiling for the gate |
+| `validation_gate_min_dsr` | `0.95` | DSR floor for the gate |
+| `trial_registry_path` | `runs/trial_registry.db` | registry database |
+
+CPCV full paths (`cpcv_full_paths`) are permutations of all
+observations; the CPCV objective is the median path Sharpe, recorded
+as `cpcv_median_path`. `cpcv_report` deflates only when benchmark
+inputs are provided. The promotion gate lives on
+`evaluate_promotion` as an optional input: shadow logs
+`validation_gate_shadow: decision=<pass|fail> reasons=<...>`, enforce
+refuses on fail (fail-closed on any `None` statistic). No caller
+passes study statistics yet, so the gate is advisory until a
+study-consuming promotion path exists.
+
+### 22.3 Rollout and rollback
+
+Statistics are report-only. Enable the gate in shadow first; enforce
+only after the owner confirms both thresholds. Roll back by setting
+`validation_gate_mode=off`.
+
+## 23. Execution model v3
+
+### 23.1 What it does
+
+`execution_model_version=v2` (default) charges fees/slippage plus the
+legacy side-agnostic continuous funding term. `v3` charges
+fees/slippage exactly once, plus square-root market impact, plus one
+signed funding term. Sign convention: a positive
+`funding_rate_per_period` means longs pay shorts — a long's funding
+cost is positive, a short's is negative (income). Funding accrues per
+whole funding period (`floor(holding_hours / funding_period_hours)`).
+
+### 23.2 Configuration
+
+| Key | Default | Meaning |
+|---|---|---|
+| `execution_model_version` | `"v2"` | `v2` or `v3` |
+| `paper_cost_model` | see `ConfigManager.DEFAULT_CONFIG` | fees, slippage, funding, participation (venue-neutral placeholders) |
+| `execution_dry_run` | `true` | live orders stay behind this flag |
+
+### 23.3 Parity and rollback
+
+With an `ExecutionCostV3` configured, the paper engine's funding at
+close equals the simulator v3 funding (same signal, candles and holding
+time, within 1e-12, buy and sell); without one, the legacy continuous
+formula is unchanged bit-for-bit. The v2 cost function is
+bit-identical to its pre-v3-helper formula (200 seeded exact-equality
+cases). Roll back by setting `execution_model_version=v2`.
+
+## 24. HMM regime
+
+### 24.1 What it does
+
+`heuristic` (default) uses volatility/Hurst rules. `hmm_shadow` logs
+the HMM state without changing decisions; `hmm` provides the state,
+confidence, unknown flag and per-state size multipliers.
+
+### 24.2 Configuration and artifact contract
+
+| Key | Default | Meaning |
+|---|---|---|
+| `regime_mode` | `"heuristic"` | `heuristic`/`hmm_shadow`/`hmm` |
+| `regime_states` | `3` | HMM states (`bear`/`neutral`/`bull` naming at 3) |
+| `regime_em_iterations` | `100` | Baum-Welch iterations |
+| `regime_unknown_percentile` | `1.0` | unknown-state emission percentile |
+| `regime_unknown_size_multiplier` | `0.5` | size multiplier when unknown |
+| `regime_min_samples_per_state` | `50` | minimum samples per state for multipliers |
+| `regime_multiplier_min` | `0.5` | multiplier floor |
+| `regime_multiplier_max` | `1.5` | multiplier ceiling |
+| `regime_filter_window` | `200` | observations filtered per resolve (minimum 2) |
+| `artifact_refresh_seconds` | `300` | shared artifact cache refresh |
+
+Artifacts carry `observation_mean`/`observation_deviation` and are
+scaled with those stored statistics, never the current window's. An
+artifact without them fails safe (unknown state) with
+`regime artifact lacks standardization statistics; retrain` —
+retraining with `scripts/train_regime.py` is an operator action.
+Multipliers calibrate only from ledger rows recorded at entry time
+(`hmm_state_source='entry'`); pre-change rows are excluded.
+`resolve` filters the last `regime_filter_window` observations and
+takes the final state. Artifact loads (parameters, multipliers, meta
+models) go through the shared cache: unchanged fingerprints serve
+from memory, missing artifacts retry after
+`artifact_refresh_seconds`.
+
+### 24.3 Rollout and rollback
+
+Train artifacts per symbol/timeframe, run `hmm_shadow` and compare
+states/multipliers with the heuristic, then `hmm`. Roll back by
+setting `regime_mode=heuristic`.
+
+## 25. LLM event layer
+
+### 25.1 What it does
+
+News items are rendered (XML-escaped, control characters stripped,
+titles truncated to 500 chars) and sent to the LLM, which returns
+structured market events stored in `runs/llm_events.db`. The event
+veto (`event_veto_mode`) blocks known-bad assets (hack/exploit/
+delisting/regulatory ban at or above the severity floor) in enforce.
+
+### 25.2 Configuration
+
+| Key | Default | Meaning |
+|---|---|---|
+| `llm_enabled` | `false` | LLM client on/off |
+| `llm_model` | `"claude-opus-5-5"` | model id |
+| `llm_timeout_seconds` | `60` | request timeout |
+| `llm_max_calls_per_hour` | `20` | hourly call budget |
+| `llm_daily_token_budget` | `500000` | daily token budget |
+| `llm_prompt_version` | `"v1"` | prompt version stamp |
+| `event_veto_mode` | `"off"` | `off`/`shadow`/`enforce` |
+| `event_veto_severity_min` | `4` | minimum severity that vetoes |
+| `event_veto_hours` | `24` | veto lookback window (hours) |
+| `event_veto_types` | `"hack,exploit,delisting,regulatory_ban"` | vetoed event types |
+| `event_extraction_enabled` | `false` | scheduled extraction loop on/off |
+| `event_extraction_interval_minutes` | `60` | extraction interval (minimum 5) |
+| `event_extraction_currencies` | `["BTC", "ETH"]` | news currencies to fetch |
+
+### 25.3 Manual and scheduled extraction
+
+Manual: `python scripts/extract_events.py` (exit 2 when the LLM client
+is unavailable, 1 when no news returns, 0 on success). Scheduled: with
+both `event_extraction_enabled` and `llm_enabled` true, `main` runs
+`_event_extraction_loop`, recording `event_extraction` job runs in the
+scheduler store and continuing after failures. The LLM budget is
+thread-safe (slot reserved under a lock before the request): at most
+`llm_max_calls_per_hour` requests are made per hour.
+
+### 25.4 Fail-closed behavior and rollback
+
+In `enforce`, an unreadable event store blocks all candidates
+(fail-closed); in `shadow` a failed read returns no vetoes and changes
+nothing; `off` never reads the store. Stored `published_at` values are
+normalized to UTC and the window compares via `julianday`, so offset
+timestamps fall on the correct side. Roll back by setting
+`event_veto_mode=off` and `event_extraction_enabled=false`.
+
+### 25.5 Startup warnings
+
+Shadow/enforce veto without `llm_enabled` logs one startup warning:
+the store may still be populated by the manual script. See section 21
+for the meta-label startup refusal (exit 2 without the feature store).

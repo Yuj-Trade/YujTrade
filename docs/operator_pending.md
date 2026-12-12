@@ -326,3 +326,37 @@ tests, approver (the operator).
   `test_size_signal_async.py`, `test_portfolio_risk_cache.py`
   (under `tests/unit/trading/`), `test_portfolio_ranking_valuation.py`.
 - Approver: operator, in writing, after reviewing the shadow evidence.
+
+## 19. Capability-completion decisions (2026-12-12)
+
+Status: `blocked_by_operator` / owner decisions created by this brief.
+No code or configuration in the repository makes these decisions for
+you; every item below defaults to the conservative current behavior.
+
+- **A4 thresholds**: confirm `validation_gate_max_pbo=0.5` and
+  `validation_gate_min_dsr=0.95` before ever setting
+  `validation_gate_mode=enforce`. No promotion path consumes optimizer
+  study results today (`modeling/learner.py` and
+  `scripts/train_models.py` promote from out-of-sample metrics only),
+  so decide whether one should pass `validation_stats` into
+  `evaluate_promotion`; until then the gate is advisory.
+- **Enabling event extraction**: set both `event_extraction_enabled`
+  and `llm_enabled` (plus `ANTHROPIC_API_KEY`) only with the hourly/
+  daily budgets reviewed; the loop then records `event_extraction`
+  job runs hourly by default.
+- **Retraining (regime)**: artifacts without
+  `observation_mean`/`observation_deviation` are unusable in
+  hmm/hmm_shadow until retrained with `scripts/train_regime.py`
+  (needs market data on the operator machine).
+- **Retraining (meta-label)**: artifacts without
+  `store_feature_set_hash` are unusable until retrained with
+  `scripts/train_meta_label.py`; training now uses only the largest
+  single-hash group per symbol/timeframe.
+- **Shadow soaks per new mode**: meta-label shadow (probability vs
+  outcome review), regime `hmm_shadow` (state/multiplier comparison
+  vs heuristic), and the existing portfolio-risk 14-day soak (section
+  12) before any `enforce`.
+- **Intrabar feed (§5.1)**: approve or reject
+  `openspec/changes/add-intrabar-outcome-feed/` including the data
+  source choice; supply the missing roadmap section 8 specification.
+  `NullIntrabarPriceFeed` stays unchanged until then.
