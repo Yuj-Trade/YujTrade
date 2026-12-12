@@ -957,3 +957,17 @@ that concatenated overlapping splits (e.g. 160 entries for 40
 observations at groups=5, test_groups=2). `cpcv_report` no longer uses
 a `0.0` DSR benchmark: without benchmark inputs its `deflated_sharpe`
 is `None`. The walk-forward scheme and its default are unchanged.
+
+### A4 — Validation gate implemented default-off; no study-consuming promotion path (2026-12-12)
+
+`evaluate_promotion` accepts optional `validation_stats` plus
+`validation_gate_mode` (`off` default), `validation_gate_max_pbo`
+(0.5) and `validation_gate_min_dsr` (0.95) from
+`ConfigManager.DEFAULT_CONFIG`. Shadow logs one
+`validation_gate_shadow: decision=... reasons=...` line; enforce
+refuses on fail and fails closed on any `None` statistic. No promotion
+path consumes optimizer study results: both callers
+(`modeling/learner.py`, `scripts/train_models.py`) promote from
+out-of-sample metrics only, so the gate is advisory until one exists.
+Owner decision: confirm both thresholds before any enforce use.
+Decision record: ADR-0018.

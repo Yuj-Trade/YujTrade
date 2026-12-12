@@ -132,6 +132,76 @@ class TestPromotionDecision:
         assert decision.promote is True
         assert decision.reasons == (REASON_NO_BASELINE,)
 
+    def test_validation_gate_defaults_are_off(self):
+        from config.settings import ConfigManager
+
+        defaults = ConfigManager.DEFAULT_CONFIG
+        assert defaults["validation_gate_mode"] == "off"
+        assert defaults["validation_gate_max_pbo"] == pytest.approx(0.5)
+        assert defaults["validation_gate_min_dsr"] == pytest.approx(0.95)
+
+    def test_validation_gate_off_ignores_failing_statistics(self):
+        decision = evaluate_promotion(
+            {"rmse": 10.0, "directional_accuracy": 0.60},
+            {"rmse": 9.0, "directional_accuracy": 0.62},
+            PromotionPolicy(),
+            validation_stats={"deflated_sharpe": 0.1, "pbo": 0.9},
+            validation_gate_mode="off",
+        )
+        assert decision.promote is True
+        assert decision.reasons == (REASON_ELIGIBLE,)
+
+    def test_validation_gate_shadow_logs_and_does_not_block(self):
+        from config.logger import logger
+
+        events = []
+        handler_id = logger.add(lambda message: events.append(str(message)), level="INFO")
+        try:
+            decision = evaluate_promotion(
+                {"rmse": 10.0, "directional_accuracy": 0.60},
+                {"rmse": 9.0, "directional_accuracy": 0.62},
+                PromotionPolicy(),
+                validation_stats={"deflated_sharpe": 0.1, "pbo": 0.9},
+                validation_gate_mode="shadow",
+            )
+        finally:
+            logger.remove(handler_id)
+        assert decision.promote is True
+        assert decision.reasons == (REASON_ELIGIBLE,)
+        assert any("validation_gate_shadow: decision=fail" in event for event in events)
+
+    def test_validation_gate_enforce_refuses_on_failing_statistics(self):
+        failing = evaluate_promotion(
+            {"rmse": 10.0, "directional_accuracy": 0.60},
+            {"rmse": 9.0, "directional_accuracy": 0.62},
+            PromotionPolicy(),
+            validation_stats={"deflated_sharpe": 0.1, "pbo": 0.2},
+            validation_gate_mode="enforce",
+        )
+        assert failing.promote is False
+        assert "dsr_below_threshold" in failing.reasons
+        passing = evaluate_promotion(
+            {"rmse": 10.0, "directional_accuracy": 0.60},
+            {"rmse": 9.0, "directional_accuracy": 0.62},
+            PromotionPolicy(),
+            validation_stats={"deflated_sharpe": 0.99, "pbo": 0.2},
+            validation_gate_mode="enforce",
+        )
+        assert passing.promote is True
+        assert passing.reasons == (REASON_ELIGIBLE,)
+
+    def test_validation_gate_enforce_fails_closed_without_statistics(self):
+        decision = evaluate_promotion(
+            {"rmse": 10.0, "directional_accuracy": 0.60},
+            {"rmse": 9.0, "directional_accuracy": 0.62},
+            PromotionPolicy(),
+            validation_stats=None,
+            validation_gate_mode="enforce",
+        )
+        assert decision.promote is False
+        assert "dsr_unavailable" in decision.reasons
+        assert "pbo_unavailable" in decision.reasons
+
     def test_decision_payload_is_json_serializable(self):
         decision = evaluate_promotion(
             {"rmse": 10.0, "directional_accuracy": 0.60},

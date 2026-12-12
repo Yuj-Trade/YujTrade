@@ -11,6 +11,7 @@ from domain.validation_stats import (
     sharpe,
     skewness,
     study_statistics,
+    validation_gate_decision,
 )
 
 
@@ -215,6 +216,22 @@ def test_study_statistics_no_valid_rows_fails_closed():
     assert stats["deflated_sharpe"] is None
     assert stats["dsr_passes"] is False
     assert stats["pbo_reason"] == "too_few_trials"
+
+
+def test_validation_gate_decision_table():
+    passing = {"deflated_sharpe": 0.99, "pbo": 0.2}
+    assert validation_gate_decision(passing, 0.5, 0.95) == {"decision": "pass", "reasons": ()}
+    low_dsr = validation_gate_decision({"deflated_sharpe": 0.9, "pbo": 0.2}, 0.5, 0.95)
+    assert low_dsr["decision"] == "fail"
+    assert low_dsr["reasons"] == ("dsr_below_threshold",)
+    high_pbo = validation_gate_decision({"deflated_sharpe": 0.99, "pbo": 0.6}, 0.5, 0.95)
+    assert high_pbo["reasons"] == ("pbo_above_threshold",)
+    missing = validation_gate_decision({"deflated_sharpe": None, "pbo": None}, 0.5, 0.95)
+    assert missing["decision"] == "fail"
+    assert missing["reasons"] == ("dsr_unavailable", "pbo_unavailable")
+    empty = validation_gate_decision({}, 0.5, 0.95)
+    assert empty["decision"] == "fail"
+    assert empty["reasons"] == ("dsr_unavailable", "pbo_unavailable")
 
 
 def test_pbo_rejects_invalid_shapes():

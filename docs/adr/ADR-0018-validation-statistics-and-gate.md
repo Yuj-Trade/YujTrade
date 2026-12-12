@@ -1,0 +1,86 @@
+# ADR-0018: Validation statistics correction and promotion gate (default off)
+
+Status: accepted for default-off rollout; enforce requires owner acceptance
+
+Accepted on 2026-12-12 under the capability completion brief (steps
+A1–A4). The statistics corrections are behavior changes in reported
+numbers only; the gate itself ships `off`.
+
+## Context
+
+Three defects made study statistics unusable:
+
+- `pbo_cscv` sampled block indices as row indices (rows past the first
+  `splits` rows never entered any sample) and ranked out-of-sample
+  Sharpe descending, so a winner that also won out of sample counted
+  as overfit (dominant configuration read PBO 1.0 instead of 0.0).
+- Trial registry rows stored the Optuna objective in the `sharpe`
+  column, fold scores in `returns` and the fold count in `n_obs`, so
+  DSR/PBO were computed on objectives, not return series.
+- The CPCV objective concatenated overlapping splits (160 entries for
+  40 observations at groups=5, test_groups=2) and read a Sharpe over
+  repeated observations.
+
+## Decision
+
+- **A1**: CSCV samples are the actual `_blocks` rows in time order;
+  the in-sample winner's out-of-sample rank is the ascending midrank
+  `r = 1 + below + 0.5 * tied`, overfit when `logit(r/(N+1)) <= 0`.
+- **A2**: the registry gains `objective` and `series_kind` (legacy rows
+  migrate as `legacy` and are excluded from statistics). Walk-forward
+  trials record the concatenated per-fold out-of-sample series
+  (`walk_forward_oos`, sharpe = domain Sharpe of the series,
+  objective = unchanged purged Optuna score); custom-runner trials
+  record `unavailable`. One domain function
+  `study_statistics(rows, dsr_min_confidence, pbo_splits)` is the single
+  implementation used by the optimizer and `validate_study`; DSR uses
+  `trials_valid` as N and PBO reports a typed reason
+  (`ok|too_few_trials|length_mismatch|identical_configurations`).
+  `WalkForwardValidator.split` test windows were verified disjoint, so
+  concatenation needs no deduplication.
+- **A3**: `cpcv_full_paths` builds the `phi = C(groups-1, test_groups-1)`
+  full paths (each a permutation of all observations, each
+  (split, group) pair used once). The CPCV objective is the median
+  path Sharpe, recorded as `cpcv_median_path` with the median path's
+  returns. `cpcv_report` computes a deflated Sharpe only when
+  benchmark inputs are provided (never a `0.0` benchmark).
+- **A4**: a validation gate sits on `evaluate_promotion` as an optional
+  input (`validation_gate_mode` off/shadow/enforce, defaults
+  `validation_gate_max_pbo=0.5`, `validation_gate_min_dsr=0.95` in
+  `ConfigManager.DEFAULT_CONFIG`). `off` (the default) ignores it,
+  `shadow` logs `validation_gate_shadow: decision=... reasons=...`,
+  `enforce` refuses promotion on fail, fail-closed on any `None`
+  statistic. No existing promotion caller passes study statistics, so
+  the gate is advisory until a path that consumes optimizer study
+  results exists; the owner must confirm both thresholds before any
+  enforce use.
+
+## Consequences
+
+- Reported PBO/DSR values change (they were wrong); trading defaults
+  and the walk-forward Optuna objective are unchanged. The CPCV
+  objective changes, but only for `validation_scheme=cpcv` (default is
+  walk-forward). Golden baselines do not contain these statistics and
+  are byte-identical.
+
+## Verification
+
+- Seeded reference comparison for PBO (independent in-test
+  implementation, equality to 1e-12), dominant-case 0.0,
+  winner-never-wins 1.0, last-block sensitivity, invalid shapes.
+- Registry migration from the old schema, legacy exclusion, DSR
+  benchmark on `trials_valid`, every `pbo_reason`, disjoint
+  walk-forward windows.
+- CPCV properties: phi formula, permutation paths, single use of every
+  (split, group) pair, purge/embargo leakage checks, report with and
+  without benchmark inputs.
+- Gate decision table for off/shadow/enforce plus fail-closed `None`
+  handling and the shipped defaults.
+
+## Rollback
+
+Revert the individual step commits (`A1`..`A4`); each is self-contained
+with its tests. Rolling back A2 also rolls back the registry columns —
+older code ignores the extra columns, and SQLite rows keep both. The
+gate defaults to off, so rolling back A4 alone cannot change promotion
+behavior.

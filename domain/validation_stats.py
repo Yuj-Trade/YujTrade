@@ -126,6 +126,24 @@ def _logit(rank: float, configurations: int) -> float:
     return math.log(omega / (1.0 - omega))
 
 
+def validation_gate_decision(
+    stats: dict[str, Any] | None, max_pbo: float, min_dsr: float
+) -> dict[str, Any]:
+    values = stats or {}
+    reasons: list[str] = []
+    deflated = values.get("deflated_sharpe")
+    if deflated is None:
+        reasons.append("dsr_unavailable")
+    elif float(deflated) < float(min_dsr):
+        reasons.append("dsr_below_threshold")
+    pbo = values.get("pbo")
+    if pbo is None:
+        reasons.append("pbo_unavailable")
+    elif float(pbo) > float(max_pbo):
+        reasons.append("pbo_above_threshold")
+    return {"decision": "fail" if reasons else "pass", "reasons": tuple(reasons)}
+
+
 def study_statistics(
     rows: Sequence[dict[str, Any]], dsr_min_confidence: float, pbo_splits: int
 ) -> dict[str, Any]:
