@@ -6,6 +6,7 @@ from typing import Any
 
 from telegram.error import NetworkError, RetryAfter, TimedOut
 
+from analysis.event_extractor import extract_events_from_news
 from app.telegram_bot import TelegramBotHandler, TelegramOutcomeNotifier
 from application.outcome_policy import NotificationPolicy, PolicyError, build_policy
 from common.constants import TIME_FRAMES
@@ -157,6 +158,72 @@ class MainApp:
             except Exception as exc:
                 logger.opt(exception=True).error(f"Daily digest tick failed: {exc}")
 
+    async def _event_extraction_loop(self, config_manager):
+        if not config_manager.get("event_extraction_enabled", False) or not config_manager.get(
+            "llm_enabled", False
+        ):
+            return
+        minutes = int(config_manager.get("event_extraction_interval_minutes", 60) or 60)
+        if minutes < 5:
+            logger.warning(
+                f"event_extraction_interval_minutes={minutes} is below the minimum 5; using 5."
+            )
+            minutes = 5
+        interval = minutes * 60.0
+        logger.info(f"Event extraction enabled every {minutes:.0f}m.")
+        client = getattr(self.trading_service, "llm_client", None)
+        if client is None:
+            from analysis.llm_client import LlmClient
+
+            client = LlmClient(SecretsManager(), config_manager)
+        first_iteration = True
+        while not self.shutdown_event.is_set():
+            if not first_iteration:
+                try:
+                    await asyncio.wait_for(self.shutdown_event.wait(), timeout=interval)
+                except TimeoutError:
+                    pass
+            first_iteration = False
+            if self.shutdown_event.is_set():
+                break
+            now = datetime.now(UTC)
+            if not await self.scheduler_store.is_due("event_extraction", now, interval):
+                continue
+            started = datetime.now(UTC)
+            try:
+                provider = getattr(self, "market_data_provider", None) or getattr(
+                    self.trading_service, "market_data_provider", None
+                )
+                fetcher = getattr(provider, "news_fetcher", None)
+                currencies = [
+                    str(item).upper()
+                    for item in (
+                        config_manager.get("event_extraction_currencies", ["BTC", "ETH"]) or []
+                    )
+                ]
+                store_path = getattr(
+                    getattr(self.trading_service, "event_veto", None), "path", "runs/llm_events.db"
+                )
+                stored, fetched = await extract_events_from_news(
+                    config_manager,
+                    client,
+                    fetcher,
+                    store_path,
+                    currencies,
+                    "news",
+                    [str(symbol) for symbol in (config_manager.get("symbols", []) or [])],
+                )
+                logger.info(f"Event extraction stored {stored} event(s) from {fetched} item(s).")
+            except Exception as exc:
+                await self.scheduler_store.record(
+                    "event_extraction", now, started, datetime.now(UTC), "failed", str(exc)
+                )
+                logger.opt(exception=True).error(f"Event extraction failed: {exc}")
+            else:
+                await self.scheduler_store.record(
+                    "event_extraction", now, started, datetime.now(UTC), "success"
+                )
+
     def _load_outcome_policy(self, config_manager) -> NotificationPolicy:
         try:
             return build_policy(config_manager.config, frozenset(TIME_FRAMES))
@@ -293,7 +360,11 @@ class MainApp:
             logger.info(f"YujTrade v{config_manager.get('app_version', '?')} initialized.")
 
             policy = self._load_outcome_policy(config_manager)
-            if config_manager.get("enable_scheduled_analysis", False) or policy.enabled:
+            if (
+                config_manager.get("enable_scheduled_analysis", False)
+                or policy.enabled
+                or config_manager.get("event_extraction_enabled", False)
+            ):
                 self.scheduler_store = SchedulerStore(
                     config_manager.get("scheduler_db_path", "runs/scheduler.db")
                 )
@@ -346,6 +417,13 @@ class MainApp:
                     self.background_tasks_manager.create_task(
                         self._scheduled_analysis_loop(config_manager),
                         name="ScheduledAnalysis",
+                    )
+                if config_manager.get("event_extraction_enabled", False) and config_manager.get(
+                    "llm_enabled", False
+                ):
+                    self.background_tasks_manager.create_task(
+                        self._event_extraction_loop(config_manager),
+                        name="EventExtraction",
                     )
                 if policy.enabled:
                     self.background_tasks_manager.create_task(

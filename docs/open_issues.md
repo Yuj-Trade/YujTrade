@@ -1057,6 +1057,20 @@ on the correct side of the window. Verified against the target
 Python SQLite (julianday handles offsets). Runbook section 25 (F1)
 records the event layer.
 
+### E4 — Scheduled event extraction, default off (2026-12-12)
+
+`extract_events_from_news(config, client, news_fetcher, store_path,
+currencies, kind, symbols)` in `analysis/event_extractor.py` holds the
+fetch+extract body formerly in `scripts/extract_events.py` (the script
+now delegates; exit codes and printed counts are unchanged). `main`
+starts `_event_extraction_loop` only when both
+`event_extraction_enabled` (new key, default `false`) and `llm_enabled`
+are true; it records `event_extraction` job runs in the scheduler
+store (minimum interval 5 minutes, default 60; currencies default
+`["BTC", "ETH"]`) and continues after failures. The LLM budget stays
+enforced by `LlmClient` (E3). Runbook section 25 (F1) documents the
+manual and scheduled paths.
+
 ### D2 — Meta-label feature-set contract (2026-12-12)
 
 `MetaLabelFit` gains `store_feature_set_hash` over base features only

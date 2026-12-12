@@ -280,3 +280,22 @@ async def extract_events(
 ) -> int:
     extractor = EventExtractor(client, config, symbols, path)
     return await extractor.extract(items)
+
+
+async def extract_events_from_news(
+    config: Any,
+    client: LlmClient,
+    news_fetcher: Any,
+    store_path: str | Path,
+    currencies: list[str],
+    kind: str = "news",
+    symbols: list[str] | None = None,
+) -> tuple[int, int]:
+    items: list[dict[str, Any]] = []
+    if news_fetcher is not None:
+        items = await news_fetcher.fetch_news(currencies, kind or None)
+    if not items:
+        return (0, 0)
+    extractor = EventExtractor(client, config, symbols, store_path)
+    stored = await extractor.extract(items)
+    return (stored, len(items))

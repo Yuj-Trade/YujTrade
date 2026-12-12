@@ -587,3 +587,4 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | E1 prompt escaping for news | this entry | `_render_batch` XML-escapes id/published/title (incl. quotes), strips control characters, truncates titles to 500 chars |
 | E2 timezone-safe veto window | this entry | stored `published_at` normalized to UTC; veto compares via `julianday` (verified against target SQLite) |
 | E3 thread-safe LLM budget | this entry | hourly call slot reserved under a lock before the request; token usage added under the same lock; 50-thread test caps at the hourly limit |
+| E4 scheduled event extraction | this entry | shared `extract_events_from_news` (script delegates, exits unchanged); `_event_extraction_loop` default-off behind both enable keys, scheduler-store job `event_extraction` |

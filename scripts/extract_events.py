@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from analysis.event_extractor import EventExtractor
+from analysis.event_extractor import extract_events_from_news
 from analysis.llm_client import LlmClient
 from common.constants import SYMBOLS
 from config.settings import ConfigManager, SecretsManager
@@ -33,21 +33,21 @@ async def run(args: argparse.Namespace) -> int:
     currencies = [item.strip().upper() for item in args.currencies.split(",") if item.strip()]
     provider = MarketDataProvider()
     await provider.initialize()
-    items: list[dict] = []
     try:
         fetcher = getattr(provider, "news_fetcher", None)
-        if fetcher is not None:
-            items = await fetcher.fetch_news(currencies, args.kind or None)
+        stored, fetched = await extract_events_from_news(
+            config, client, fetcher, args.store, currencies, args.kind, list(SYMBOLS)
+        )
     except Exception as exc:
         print(f"news fetch failed: {exc}")
-    finally:
-        await provider.close()
-    if not items:
         print("no news items returned")
         return 1
-    extractor = EventExtractor(client, config, list(SYMBOLS), args.store)
-    stored = await extractor.extract(items)
-    print(f"items: {len(items)}")
+    finally:
+        await provider.close()
+    if not fetched:
+        print("no news items returned")
+        return 1
+    print(f"items: {fetched}")
     print(f"events stored: {stored}")
     return 0
 
