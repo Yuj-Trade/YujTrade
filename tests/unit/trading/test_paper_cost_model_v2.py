@@ -347,3 +347,102 @@ def test_a_long_and_a_short_position_resolve_with_their_own_side():
         short_order.order_id, 100.0, 110.0, 80.0, candle_quote_volume=1e9
     )
     assert short_position.side is PositionSide.SHORT
+
+
+ZERO_FEE_PROFILE = CostProfile(
+    version="cost-model-v2",
+    maker_fee_rate=0.0,
+    taker_fee_rate=0.0,
+    entry_liquidity="taker",
+    target_exit_liquidity="taker",
+    stop_exit_liquidity="taker",
+    expiry_exit_liquidity="taker",
+    entry_slippage_rate=0.0,
+    market_exit_slippage_rate=0.0,
+    target_exit_slippage_rate=0.0,
+    funding_rate_per_period=0.001,
+    funding_period_hours=4.0,
+    max_volume_participation=1.0,
+)
+
+
+@pytest.mark.parametrize(
+    "side_name,target_price,stop_price",
+    [("buy", 120.0, 90.0), ("sell", 80.0, 110.0)],
+)
+def test_paper_v3_funding_matches_simulator_v3(side_name, target_price, stop_price):
+    from backtesting.simulator import EventDrivenSimulator, SimulatorConfig
+    from domain.costs import ExecutionCostV3
+
+    base_time = datetime(2025, 1, 1, tzinfo=UTC)
+    direction = 1.0 if side_name == "buy" else -1.0
+    simulator_candles = []
+    for index in range(13):
+        if index == 0:
+            price = 100.0
+        else:
+            price = 100.0 + direction * (index - 1) * (20.0 / 11.0)
+        simulator_candles.append(
+            {
+                "timestamp": base_time + timedelta(hours=index),
+                "open": price,
+                "high": price + 0.5,
+                "low": price - 0.5,
+                "close": price,
+                "volume": 100000.0,
+            }
+        )
+    execution = ExecutionCostV3(profile=ZERO_FEE_PROFILE, impact_coefficient_k=0.0)
+    simulator = EventDrivenSimulator(
+        SimulatorConfig(
+            cost_profile=ZERO_FEE_PROFILE,
+            execution_model_version="v3",
+            execution_cost=execution,
+        )
+    )
+    signal = {
+        "signal_id": "parity-1",
+        "side": side_name,
+        "timestamp": base_time,
+        "stop": stop_price,
+        "target": target_price,
+    }
+    trades, _stats = simulator.run_with_stats(simulator_candles, [signal], 10000.0)
+    assert len(trades) == 1
+    simulator_trade = trades[0]
+    assert simulator_trade.exit_reason == "target"
+    assert simulator_trade.qty == pytest.approx(10.0)
+
+    engine = PaperTradingEngine(
+        portfolio=PortfolioManager(100000.0),
+        fee_rate=0.0,
+        slippage_rate=0.0,
+        cost_profile=ZERO_FEE_PROFILE,
+        execution_cost=execution,
+    )
+    order_side = OrderSide.BUY if side_name == "buy" else OrderSide.SELL
+    order = engine.create_order("BTC/USDT", order_side, 10.0, 100.0, timeframe="1h")
+    position = engine.fill_order(
+        order.order_id, 100.0, stop_price, target_price, candle_quote_volume=1e9
+    )
+    assert position is not None
+    paper_candles = []
+    for index in range(12):
+        price = 100.0 + direction * index * (20.0 / 11.0)
+        paper_candles.append(
+            {
+                "timestamp": position.opened_at + timedelta(hours=index),
+                "open": price,
+                "high": price + 0.5,
+                "low": price - 0.5,
+                "close": price,
+                "volume": 100000.0,
+            }
+        )
+    result = engine.resolve_position_with_candles(position.position_id, paper_candles)
+    assert result is not None
+    assert result["reason"] == "target"
+    expected_funding = 0.2 * direction * 10.0
+    assert simulator_trade.fee == pytest.approx(expected_funding, abs=1e-12)
+    assert result["funding"] == pytest.approx(simulator_trade.fee, abs=1e-12)
+    assert result["funding"] == pytest.approx(expected_funding, abs=1e-12)

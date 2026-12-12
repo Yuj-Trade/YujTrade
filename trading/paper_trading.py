@@ -305,12 +305,19 @@ class PaperTradingEngine:
         )
         exit_fee = exit_price * position.quantity * fee_rate(self.cost_profile, liquidity)
         holding_hours = max(0.0, (resolution.exit_at - position.opened_at).total_seconds() / 3600.0)
-        funding = (
-            self.cost_profile.funding_rate_per_period
-            * (holding_hours / self.cost_profile.funding_period_hours)
-            * position.entry_price
-            * position.quantity
-        )
+        if self.execution_cost is not None:
+            funding = (
+                self.execution_cost.funding_fraction(side, holding_hours)
+                * position.entry_price
+                * position.quantity
+            )
+        else:
+            funding = (
+                self.cost_profile.funding_rate_per_period
+                * (holding_hours / self.cost_profile.funding_period_hours)
+                * position.entry_price
+                * position.quantity
+            )
         pnl = self.portfolio.close_position(position_id, exit_price, exit_fee + funding)
         return {
             "position_id": position_id,

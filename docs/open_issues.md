@@ -984,3 +984,11 @@ inputs, exact float equality against a literal copy of the old
 formula), and v3 is fees/slippage + impact + exactly one signed
 funding term (positive rate: longs pay, shorts receive). v3 remains
 off by default (`execution_model_version` default v2).
+
+### B2 — Paper v3 funding parity (2026-12-12)
+
+When the paper engine holds an `ExecutionCostV3`, funding at close is
+`execution_cost.funding_fraction(side, holding_hours) * entry_price *
+quantity` (signed, whole funding periods), matching the simulator v3
+within 1e-12 for buy and sell. Without an execution cost the legacy
+continuous formula is unchanged bit-for-bit.
