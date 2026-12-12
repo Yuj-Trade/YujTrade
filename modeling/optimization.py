@@ -12,9 +12,11 @@ from backtesting.walk_forward import (
     CPCV_SCHEME,
     WALK_FORWARD_SCHEME,
     WalkForwardValidator,
+    cpcv_report,
 )
 from config.logger import logger
 from config.settings import ConfigManager
+from domain.cpcv import cpcv_full_paths, cpcv_splits
 from domain.validation_stats import (
     sharpe,
     study_statistics,
@@ -240,7 +242,7 @@ class HyperparameterOptimizer:
                 cpcv_test_groups=self.cpcv_test_groups,
                 cpcv_embargo_pct=self.cpcv_embargo_pct,
             )
-            series: list[float] = []
+            per_split: dict[int, list[float]] = {}
             for path in validator.cpcv_paths(self.data):
                 model = model_class(
                     symbol=self.symbol,
@@ -259,11 +261,61 @@ class HyperparameterOptimizer:
                 if not is_trained:
                     raise self.optuna.exceptions.TrialPruned()
                 path_series = self._default_validation_series(model, path.train, path.test)
-                series.extend(float(value) for value in path_series)
+                per_split[path.index] = [float(value) for value in path_series]
                 model.cleanup()
-            value = float(sharpe(series))
-            trial.report(value, step=len(series))
-            await self._record_trial(trial, params, value, series, len(series))
+            split_indices = cpcv_splits(
+                len(self.data),
+                validator.cpcv_groups,
+                validator.cpcv_test_groups,
+                validator.label_horizon,
+                validator.cpcv_embargo_pct,
+            )
+            full_paths = cpcv_full_paths(
+                len(self.data),
+                validator.cpcv_groups,
+                validator.cpcv_test_groups,
+                validator.label_horizon,
+                validator.cpcv_embargo_pct,
+            )
+            full_returns: list[list[float]] = []
+            for segments in full_paths:
+                assembled = [0.0] * len(self.data)
+                for _group, split_index, indices in segments:
+                    test_indices = split_indices[split_index][1]
+                    positions = {index: offset for offset, index in enumerate(test_indices)}
+                    for index in indices:
+                        assembled[index] = per_split[split_index][positions[index]]
+                full_returns.append(assembled)
+            median_value = float(cpcv_report(full_returns)["median_path_sharpe"])
+            path_sharpes = [float(sharpe(returns)) for returns in full_returns]
+            median_index = min(
+                range(len(path_sharpes)),
+                key=lambda position: (abs(path_sharpes[position] - median_value), position),
+            )
+            value = path_sharpes[median_index]
+            trial.report(value, step=len(full_returns))
+            if self.validation_runner:
+                await self._record_trial(
+                    trial,
+                    params,
+                    value,
+                    [],
+                    0,
+                    objective=value,
+                    series_kind="unavailable",
+                    registry_sharpe=0.0,
+                )
+            else:
+                await self._record_trial(
+                    trial,
+                    params,
+                    value,
+                    full_returns[median_index],
+                    len(self.data),
+                    objective=value,
+                    series_kind="cpcv_median_path",
+                    registry_sharpe=value,
+                )
             return value
         except Exception as e:
             logger.opt(exception=True).error(f"Trial {trial.number} failed: {e}")

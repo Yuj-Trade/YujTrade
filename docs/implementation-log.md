@@ -572,3 +572,4 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | Step | Commit | Result |
 |---|---|---|
 | A2 trial registry v2 + study_statistics | this entry | objective/series_kind columns with legacy migration; WF series recorded; domain `study_statistics` single-sourced (optimizer + validate_study delegate); disjoint windows verified |
+| A3 CPCV full paths | this entry | `cpcv_full_paths` (phi paths, each a full permutation); CPCV objective = median path Sharpe recorded as `cpcv_median_path`; `cpcv_report` benchmark only when inputs are provided |

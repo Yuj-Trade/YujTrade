@@ -7,7 +7,13 @@ from typing import Any
 
 from config.settings import ConfigManager
 from domain.cpcv import cpcv_splits
-from domain.validation_stats import deflated_sharpe, kurtosis, sharpe, skewness
+from domain.validation_stats import (
+    deflated_sharpe,
+    expected_max_sharpe,
+    kurtosis,
+    sharpe,
+    skewness,
+)
 
 WALK_FORWARD_SCHEME = "walk_forward"
 CPCV_SCHEME = "cpcv"
@@ -176,6 +182,7 @@ class WalkForwardValidator:
 def cpcv_report(
     path_series: Sequence[Sequence[float]],
     n_obs: int | None = None,
+    benchmark_inputs: tuple[int, Sequence[float]] | None = None,
 ) -> dict[str, Any]:
     series = [list(row) for row in path_series]
     if not series:
@@ -186,18 +193,29 @@ def cpcv_report(
     median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2.0
     longest = max(series, key=len)
     observations = int(n_obs) if n_obs else len(longest)
+    deflated = None
+    if benchmark_inputs is not None:
+        trial_count, trial_sharpes = benchmark_inputs
+        values = [float(value) for value in trial_sharpes]
+        if len(values) >= 2:
+            mean = sum(values) / len(values)
+            variance = sum((value - mean) ** 2 for value in values) / (len(values) - 1)
+        else:
+            variance = 0.0
+        benchmark = expected_max_sharpe(int(trial_count), variance)
+        deflated = deflated_sharpe(
+            median,
+            observations,
+            skewness(longest),
+            kurtosis(longest),
+            benchmark,
+        )
     report: dict[str, Any] = {
         "paths": len(series),
         "path_sharpes": sharpes,
         "median_path_sharpe": median,
         "best_path_sharpe": ordered[-1],
         "worst_path_sharpe": ordered[0],
-        "deflated_sharpe": deflated_sharpe(
-            median,
-            observations,
-            skewness(longest),
-            kurtosis(longest),
-            0.0,
-        ),
+        "deflated_sharpe": deflated,
     }
     return report

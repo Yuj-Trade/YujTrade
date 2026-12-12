@@ -66,3 +66,33 @@ def cpcv_splits(
 
 def cpcv_path_count(groups: int, test_groups: int) -> int:
     return comb(int(groups), int(test_groups))
+
+
+def cpcv_full_paths(
+    n_obs: int,
+    groups: int,
+    test_groups: int,
+    label_horizon: int,
+    embargo_pct: float,
+) -> list[tuple[tuple[int, int, tuple[int, ...]], ...]]:
+    splits = cpcv_splits(n_obs, groups, test_groups, label_horizon, embargo_pct)
+    group_count = int(groups)
+    selected = int(test_groups)
+    bounds = _groups_bounds(int(n_obs), group_count)
+    choices = list(combinations(range(group_count), selected))
+    if len(choices) != len(splits):
+        raise ValueError("split count does not match group combinations")
+    occurrences: dict[int, list[int]] = {group: [] for group in range(group_count)}
+    for split_index, choice in enumerate(choices):
+        for group in choice:
+            occurrences[group].append(split_index)
+    phi = comb(group_count - 1, selected - 1)
+    paths: list[tuple[tuple[int, int, tuple[int, ...]], ...]] = []
+    for position in range(phi):
+        segments: list[tuple[int, int, tuple[int, ...]]] = []
+        for group in range(group_count):
+            split_index = occurrences[group][position]
+            start, end = bounds[group]
+            segments.append((group, split_index, tuple(range(start, end))))
+        paths.append(tuple(segments))
+    return paths

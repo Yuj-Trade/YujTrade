@@ -943,3 +943,17 @@ it): DSR/PBO use valid trials only, with `pbo_reason` in
 Verified: `WalkForwardValidator.split` test windows are disjoint
 (`test_test_windows_are_disjoint`), so no deduplication was needed
 before concatenation. CPCV recording remains legacy until A3.
+
+### A3 — CPCV full paths and median-path recording (2026-12-12)
+
+`domain.cpcv.cpcv_full_paths` builds the `phi = C(groups-1, test_groups-1)`
+full paths: path `p` takes occurrence `p` of every group, so each path
+covers every observation exactly once and every (split, group) pair is
+used exactly once. The CPCV objective is now the median path Sharpe
+(median path chosen by closeness to the median, ties to the lower path
+index), recorded as `cpcv_median_path` with the median path's returns
+and `n_obs` = the full observation count — fixing the old statistic
+that concatenated overlapping splits (e.g. 160 entries for 40
+observations at groups=5, test_groups=2). `cpcv_report` no longer uses
+a `0.0` DSR benchmark: without benchmark inputs its `deflated_sharpe`
+is `None`. The walk-forward scheme and its default are unchanged.

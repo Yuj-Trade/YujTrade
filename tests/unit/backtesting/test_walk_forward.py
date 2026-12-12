@@ -11,7 +11,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from backtesting.walk_forward import HoldoutGuard, WalkForwardValidator
+from backtesting.walk_forward import HoldoutGuard, WalkForwardValidator, cpcv_report
+from domain.validation_stats import deflated_sharpe, expected_max_sharpe, kurtosis, sharpe, skewness
 from modeling.optimization import purged_objective_score
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -184,3 +185,31 @@ class TestRunHoldoutScript:
         forced = module.run_holdout(csv, state, confirm=True, force_rerun=True)
         assert forced["forced"] is True
         assert forced["rows"] == 18
+
+
+def test_cpcv_report_without_benchmark_has_no_deflated_sharpe():
+    report = cpcv_report([[0.01, 0.02, -0.01, 0.03], [0.0, 0.01, 0.0, 0.02]])
+    assert report["paths"] == 2
+    assert report["deflated_sharpe"] is None
+    sharpes = [sharpe([0.01, 0.02, -0.01, 0.03]), sharpe([0.0, 0.01, 0.0, 0.02])]
+    assert report["median_path_sharpe"] == pytest.approx(sum(sharpes) / 2)
+    assert report["best_path_sharpe"] == pytest.approx(max(sharpes))
+    assert report["worst_path_sharpe"] == pytest.approx(min(sharpes))
+
+
+def test_cpcv_report_with_benchmark_inputs_uses_trial_benchmark():
+    paths = [[0.01, 0.02, -0.01, 0.03], [0.0, 0.01, 0.0, 0.02], [0.02, 0.02, 0.01, 0.01]]
+    trial_sharpes = [0.5, 1.0, 1.5, 0.8]
+    report = cpcv_report(paths, benchmark_inputs=(4, trial_sharpes))
+    mean = sum(trial_sharpes) / len(trial_sharpes)
+    variance = sum((value - mean) ** 2 for value in trial_sharpes) / (len(trial_sharpes) - 1)
+    benchmark = expected_max_sharpe(4, variance)
+    longest = max(paths, key=len)
+    expected = deflated_sharpe(
+        report["median_path_sharpe"],
+        len(longest),
+        skewness(longest),
+        kurtosis(longest),
+        benchmark,
+    )
+    assert report["deflated_sharpe"] == pytest.approx(expected)
