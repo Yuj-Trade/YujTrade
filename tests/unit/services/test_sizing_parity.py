@@ -98,6 +98,41 @@ async def test_paper_and_exchange_sizes_match_at_every_volatility(tmp_path):
         assert result["filled_quantity"] == pytest.approx(exchange_amount), volatility
 
 
+class _FakeMeta:
+    def __init__(self, mode, probability):
+        self.mode = mode
+        self._probability = probability
+
+    def probability(self, signal):
+        return self._probability
+
+
+def test_size_signal_for_enforce_meta_missing_probability():
+    portfolio = PortfolioManager(100_000.0)
+    manager = _risk_manager()
+    signal = _signal()
+    amount, reason = size_signal_for(
+        signal,
+        portfolio,
+        manager,
+        {"BTC/USDT": 100.0},
+        meta_label=_FakeMeta("enforce", None),
+    )
+    assert (amount, reason) == (0.0, "meta:unavailable")
+    priced, priced_reason = size_signal_for(
+        signal,
+        portfolio,
+        manager,
+        {"BTC/USDT": 100.0},
+        meta_label=_FakeMeta("enforce", 0.9),
+    )
+    assert priced_reason == "ok"
+    expected = manager.evaluate(
+        signal, 100_000.0, 0.0, 0, current_vol_pct=0.0, win_rate=0.9, payoff=2.0
+    )
+    assert priced == pytest.approx(float(expected.position_size))
+
+
 def test_sizing_values_open_positions_at_mark():
     portfolio = PortfolioManager(1_000.0)
     portfolio.positions["eth-1"] = Position(

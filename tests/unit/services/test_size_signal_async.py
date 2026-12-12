@@ -238,6 +238,74 @@ async def test_store_resolution_without_entry_state_records_legacy():
     assert source == "legacy"
 
 
+class _FakeMeta:
+    def __init__(self, mode, probability=None, prime_probability=None):
+        self.mode = mode
+        self._probability = probability
+        self._prime_probability = prime_probability
+        self.primed = False
+        self.probability_calls = 0
+
+    async def prime(self, signals):
+        self.primed = True
+        if self._prime_probability is not None:
+            self._probability = self._prime_probability
+
+    def probability(self, signal):
+        self.probability_calls += 1
+        return self._probability
+
+
+async def test_enforce_meta_without_probability_is_rejected(monkeypatch):
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        return _view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    service = _service(mode="enforce")
+    service.meta_label_service = _FakeMeta("enforce", probability=None)
+    amount, reason = await service.size_signal(_signal())
+    assert amount == 0.0
+    assert reason == "meta:unavailable"
+    assert service.meta_label_service.primed is True
+
+
+async def test_enforce_meta_with_priming_uses_probability(monkeypatch):
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        return _view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    service = _service(mode="enforce")
+    service.meta_label_service = _FakeMeta("enforce", probability=None, prime_probability=0.9)
+    amount, reason = await service.size_signal(_signal())
+    assert reason == "ok"
+    assert amount > 0
+    meta = service.meta_label_service
+    assert meta.primed is True
+    assert meta.probability_calls >= 1
+
+
+async def test_shadow_and_off_meta_sizing_matches_baseline(monkeypatch):
+    async def fake_build(provider, symbols, lookback, min_overlap):
+        return _view()
+
+    monkeypatch.setattr(risk_module, "build_portfolio_risk_view", fake_build)
+    baseline_service = _service(mode="off")
+    baseline_amount, baseline_reason = await baseline_service.size_signal(_signal())
+    assert baseline_reason == "ok"
+
+    shadow_service = _service(mode="shadow")
+    shadow_service.meta_label_service = _FakeMeta("shadow", probability=None)
+    shadow_amount, shadow_reason = await shadow_service.size_signal(_signal())
+    assert shadow_reason == "ok"
+    assert shadow_amount == baseline_amount
+
+    off_service = _service(mode="off")
+    off_service.meta_label_service = _FakeMeta("off", probability=None)
+    off_amount, off_reason = await off_service.size_signal(_signal())
+    assert off_reason == "ok"
+    assert off_amount == baseline_amount
+
+
 async def test_shadow_selection_sizes_every_candidate_without_changing_output(monkeypatch):
     from config.logger import logger
 

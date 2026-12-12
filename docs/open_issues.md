@@ -1038,3 +1038,11 @@ change. `RegimeService.parameters_for`, regime multiplier lookups and
 `MetaLabelService.model_for` use it, so an artifact promoted after
 startup is picked up without a restart and multiplier lookups no
 longer read registry metadata from disk on every sizing call.
+
+### D1 — Consistent meta-label behavior in sizing (2026-12-12)
+
+`TradingService.size_signal` now primes the meta-label service (when not
+`off`) before sizing, matching ranking. `_kelly_inputs` reports
+availability: in `enforce` mode a missing probability refuses sizing
+with `meta:unavailable` instead of silently falling back to
+win-rate 0.5 / payoff 2.0. Shadow and off sizing are unchanged.

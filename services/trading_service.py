@@ -129,18 +129,18 @@ def _regime_multiplier(signal: TradingSignal, regime: Any | None) -> float:
     return multiplier
 
 
-def _kelly_inputs(signal: TradingSignal, meta_label: Any | None) -> tuple[float, float]:
+def _kelly_inputs(signal: TradingSignal, meta_label: Any | None) -> tuple[float, float, bool]:
     win_rate = 0.5
     payoff = 2.0
     if meta_label is None or getattr(meta_label, "mode", "off") != "enforce":
-        return win_rate, payoff
+        return win_rate, payoff, True
     probability = meta_label.probability(signal)
     if probability is None:
-        return win_rate, payoff
+        return win_rate, payoff, False
     ratio = float(signal.risk_reward_ratio or 2.0)
     if ratio <= 0.0:
         ratio = 2.0
-    return float(probability), ratio
+    return float(probability), ratio, True
 
 
 def size_signal_for(
@@ -164,7 +164,9 @@ def size_signal_for(
         logger.warning(f"Portfolio sizing inputs unavailable for {signal.symbol}: {exc}")
         return 0.0, "portfolio_unavailable"
     volatility_pct = float((signal.market_context or {}).get("volatility") or 0.0)
-    win_rate, payoff = _kelly_inputs(signal, meta_label)
+    win_rate, payoff, meta_available = _kelly_inputs(signal, meta_label)
+    if not meta_available:
+        return 0.0, "meta:unavailable"
     decision = risk_manager.evaluate(
         signal,
         equity,
@@ -1209,6 +1211,9 @@ class TradingService(ModelDataProvider):
         return prices
 
     async def size_signal(self, signal: TradingSignal) -> tuple[float, str]:
+        meta_label = getattr(self, "meta_label_service", None)
+        if meta_label is not None and getattr(meta_label, "mode", "off") != "off":
+            await meta_label.prime([signal])
         if self.portfolio_risk is not None and self.portfolio_risk.config.mode != "off":
             await self.ensure_portfolio_risk_view()
         prices = await self.sizing_prices(signal)
