@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 import aiosqlite
 
@@ -106,12 +107,22 @@ def _item_fields(item: dict[str, Any]) -> tuple[str, str, str]:
     return source_id, title, published
 
 
+def _escape_field(text: str) -> str:
+    cleaned = "".join(
+        character for character in text if character == "\t" or 32 <= ord(character) != 127
+    )
+    return escape(cleaned, {'"': "&quot;", "'": "&apos;"})
+
+
 def _render_batch(batch: list[dict[str, Any]]) -> str:
     lines: list[str] = []
     for item in batch:
         source_id, title, published = _item_fields(item)
-        lines.append(f"<item><id>{source_id}</id><published>{published}</published>")
-        lines.append(f"<title>{title}</title></item>")
+        lines.append(
+            f"<item><id>{_escape_field(source_id)}</id>"
+            f"<published>{_escape_field(published)}</published>"
+        )
+        lines.append(f"<title>{_escape_field(title[:500])}</title></item>")
     return "<news_items>" + "".join(lines) + "</news_items>"
 
 

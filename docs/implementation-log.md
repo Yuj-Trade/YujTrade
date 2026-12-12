@@ -584,3 +584,4 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | D2 meta feature-set contract | this entry | `store_feature_set_hash` (base features) written to payload+metadata; missing features raise; store lookup filtered by hash; training picks largest hash group; hash-less artifacts unusable |
 | D3 startup dependency checks | this entry | meta without feature store exits 2 at startup; event-veto/regime dependency warnings once; off never refused |
 | D4 bounded meta probability cache | this entry | insertion-ordered cache capped at 5000 entries (oldest evicted); `cached_probability` unchanged |
+| E1 prompt escaping for news | this entry | `_render_batch` XML-escapes id/published/title (incl. quotes), strips control characters, truncates titles to 500 chars |
