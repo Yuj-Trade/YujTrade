@@ -86,6 +86,9 @@ class RegimeService:
         self.min_samples = int(config_manager.get("regime_min_samples_per_state", 50))
         self.multiplier_min = float(config_manager.get("regime_multiplier_min", 0.5))
         self.multiplier_max = float(config_manager.get("regime_multiplier_max", 1.5))
+        self.filter_window = int(config_manager.get("regime_filter_window", 200))
+        if self.filter_window < 2:
+            raise ValueError("regime_filter_window must be at least 2")
         self.registry = ArtifactRegistry()
         self._parameters: dict[tuple[str, str], HMMParameters | None] = {}
         self._states: dict[tuple[str, str], str] = {}
@@ -124,9 +127,10 @@ class RegimeService:
                 f"hmm_state=unavailable hmm_unknown=True"
             )
             return dict(heuristic)
-        scaled, mean, deviation = standardize(observations)
-        path = filter_states(observations[-1:], parameters, mean, deviation)
-        latest = path[0] if path else {"state": "", "confidence": 0.0, "unknown": True}
+        windowed = observations[-self.filter_window :]
+        scaled, mean, deviation = standardize(windowed)
+        path = filter_states(windowed, parameters, mean, deviation)
+        latest = path[-1] if path else {"state": "", "confidence": 0.0, "unknown": True}
         if self.mode == "hmm_shadow":
             logger.info(
                 "regime_shadow: "

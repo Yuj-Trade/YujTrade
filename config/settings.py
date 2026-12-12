@@ -214,6 +214,7 @@ class ConfigManager:
         "regime_min_samples_per_state": 50,
         "regime_multiplier_min": 0.5,
         "regime_multiplier_max": 1.5,
+        "regime_filter_window": 200,
         "execution_model_version": "v2",
         "orderbook_recorder_enabled": False,
         "orderbook_snapshot_interval_seconds": 300,

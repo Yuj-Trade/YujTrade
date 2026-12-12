@@ -992,3 +992,13 @@ When the paper engine holds an `ExecutionCostV3`, funding at close is
 quantity` (signed, whole funding periods), matching the simulator v3
 within 1e-12 for buy and sell. Without an execution cost the legacy
 continuous formula is unchanged bit-for-bit.
+
+### C1 — HMM filter over a fixed history window (2026-12-12)
+
+`RegimeService.resolve` filtered only the last observation, discarding
+the burn-in history (reproduction: 30 bear observations plus one mild
+bull observation read bull at 0.742 last-only versus bear at 0.814 over
+history). It now filters the last `regime_filter_window` observations
+(default 200, minimum 2) and takes the final state, for both `hmm` and
+`hmm_shadow`; heuristic mode is unchanged. HMMParameters standardization
+statistics are persisted next (C2).
