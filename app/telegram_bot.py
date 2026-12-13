@@ -25,6 +25,17 @@ from common.core import TradingSignal
 from config.logger import logger
 from config.profile_schema import chained_getter
 from config.settings import ConfigManager
+from domain.presentation import (
+    format_four_decimals,
+    format_grouped_ratio,
+    format_grouped_whole,
+    format_one_decimal,
+    format_optional,
+    format_price,
+    format_ratio,
+    format_six_decimals,
+    format_whole,
+)
 from services.trading_service import TradingService
 from trading.risk_manager import build_risk_config
 from utils.background_manager import BackgroundTaskManager
@@ -72,9 +83,7 @@ def escape_code_span(text: str) -> str:
 
 
 def _number(value: float | None, suffix: str = "") -> str:
-    if value is None:
-        return "n/a"
-    return f"{value:.2f}{suffix}"
+    return format_optional(value, lambda number: f"{format_ratio(number)}{suffix}")
 
 
 def _meta_label_lines(metrics: Any) -> str:
@@ -85,7 +94,7 @@ def _meta_label_lines(metrics: Any) -> str:
     bins = sum(len(item.bins) for item in fits)
     methods = sorted({str(item.calibration_method) for item in fits})
     return (
-        f"\nMeta-label Brier: {brier:.4f} | "
+        f"\nMeta-label Brier: {format_four_decimals(brier)} | "
         f"Reliability bins: {bins} | "
         f"Calibration: {','.join(methods) if methods else 'none'} | "
         f"Models: {len(fits)}"
@@ -1007,12 +1016,12 @@ class TelegramBotHandler:
         header += f"*{symbol} • {timeframe}*\n"
         header += "*═══════════════════════*"
 
-        confidence_score_str = escape_code_span(f"{signal.confidence_score:.2f}")
-        entry_price_str = escape_code_span(f"{signal.entry_price:.8f}")
-        exit_price_str = escape_code_span(f"{signal.exit_price:.8f}")
-        stop_loss_str = escape_code_span(f"{signal.stop_loss:.8f}")
-        risk_reward_ratio_str = escape_code_span(f"{signal.risk_reward_ratio:.2f}")
-        predicted_profit_str = escape_code_span(f"{signal.predicted_profit:.2f}")
+        confidence_score_str = escape_code_span(format_ratio(signal.confidence_score))
+        entry_price_str = escape_code_span(format_price(signal.entry_price))
+        exit_price_str = escape_code_span(format_price(signal.exit_price))
+        stop_loss_str = escape_code_span(format_price(signal.stop_loss))
+        risk_reward_ratio_str = escape_code_span(format_ratio(signal.risk_reward_ratio))
+        predicted_profit_str = escape_code_span(format_ratio(signal.predicted_profit))
 
         main_info = (
             f"\n\n📅 *Date:* `{datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S')}`\n"
@@ -1030,7 +1039,7 @@ class TelegramBotHandler:
                 ml_pct = float(ml_conf)
                 if ml_pct <= 1.0:
                     ml_pct *= 100.0
-                ml_str = escape_code_span(f"{ml_pct:.1f}")
+                ml_str = escape_code_span(format_one_decimal(ml_pct))
                 main_info += f"\n🤖 *Heuristic Confidence:* `{ml_str}%`"
         except (TypeError, ValueError):
             pass
@@ -1041,12 +1050,14 @@ class TelegramBotHandler:
         trend = escape_markdown_v2(str(ctx.get("trend", "N/A")))
         trend_strength = escape_markdown_v2(str(ctx.get("trend_strength", "N/A")))
         condition = escape_markdown_v2(str(ctx.get("market_condition", "N/A")))
-        volatility_str = escape_code_span(f"{ctx.get('volatility', 0):.2f}")
+        volatility_str = escape_code_span(format_ratio(ctx.get("volatility", 0)))
         support_str = escape_code_span(
-            f"{ctx.get('support_levels', [0])[0]:.8f}" if ctx.get("support_levels") else "N/A"
+            format_price(ctx.get("support_levels", [0])[0]) if ctx.get("support_levels") else "N/A"
         )
         resistance_str = escape_code_span(
-            f"{ctx.get('resistance_levels', [0])[0]:.8f}" if ctx.get("resistance_levels") else "N/A"
+            format_price(ctx.get("resistance_levels", [0])[0])
+            if ctx.get("resistance_levels")
+            else "N/A"
         )
 
         market_info = (
@@ -1060,7 +1071,7 @@ class TelegramBotHandler:
 
         if signal.volume_analysis:
             vol_ratio = signal.volume_analysis.get("volume_ratio", 1.0)
-            vol_ratio_str = escape_code_span(f"{vol_ratio:.2f}")
+            vol_ratio_str = escape_code_span(format_ratio(vol_ratio))
             vol_emoji = "📊" if vol_ratio > 1.2 else "📉"
             market_info += f"\n{vol_emoji} *Volume Ratio:* `{vol_ratio_str}x`"
 
@@ -1071,28 +1082,30 @@ class TelegramBotHandler:
             deriv_info = "*🔮 DERIVATIVES DATA*\n"
 
             if deriv.funding_rate is not None:
-                fr_str = escape_code_span(f"{deriv.funding_rate:.6f}")
+                fr_str = escape_code_span(format_six_decimals(deriv.funding_rate))
                 fr_emoji = "🟢" if deriv.funding_rate < 0 else "🔴"
                 deriv_info += f"├ {fr_emoji} Funding Rate: `{fr_str}`\n"
 
             if deriv.open_interest is not None:
-                oi_str = escape_code_span(f"{deriv.open_interest:,.0f}")
+                oi_str = escape_code_span(format_grouped_whole(deriv.open_interest))
                 deriv_info += f"├ 💼 Open Interest: `{oi_str}`\n"
 
             if deriv.taker_long_short_ratio is not None:
-                ratio_str = escape_code_span(f"{deriv.taker_long_short_ratio:.2f}")
+                ratio_str = escape_code_span(format_ratio(deriv.taker_long_short_ratio))
                 ratio_emoji = "🟢" if deriv.taker_long_short_ratio > 1 else "🔴"
                 deriv_info += f"├ {ratio_emoji} Taker L/S Ratio: `{ratio_str}`\n"
 
             if deriv.binance_futures_data:
                 bfd = deriv.binance_futures_data
                 if bfd.top_trader_long_short_ratio_accounts is not None:
-                    tt_acc_str = escape_code_span(f"{bfd.top_trader_long_short_ratio_accounts:.2f}")
+                    tt_acc_str = escape_code_span(
+                        format_ratio(bfd.top_trader_long_short_ratio_accounts)
+                    )
                     deriv_info += f"├ 👥 Top Trader Accounts: `{tt_acc_str}`\n"
 
                 if bfd.top_trader_long_short_ratio_positions is not None:
                     tt_pos_str = escape_code_span(
-                        f"{bfd.top_trader_long_short_ratio_positions:.2f}"
+                        format_ratio(bfd.top_trader_long_short_ratio_positions)
                     )
                     deriv_info += f"└ 📊 Top Trader Positions: `{tt_pos_str}`\n"
 
@@ -1104,19 +1117,19 @@ class TelegramBotHandler:
             fund_info = "*💎 FUNDAMENTAL DATA*\n"
 
             if fund.market_cap > 0:
-                mcap_str = escape_code_span(f"{fund.market_cap:,.0f}")
+                mcap_str = escape_code_span(format_grouped_whole(fund.market_cap))
                 fund_info += f"├ 💰 Market Cap: `${mcap_str}`\n"
 
             if fund.total_volume > 0:
-                vol_str = escape_code_span(f"{fund.total_volume:,.0f}")
+                vol_str = escape_code_span(format_grouped_whole(fund.total_volume))
                 fund_info += f"├ 📊 24h Volume: `${vol_str}`\n"
 
             if fund.developer_score > 0:
-                dev_str = escape_code_span(f"{fund.developer_score:.1f}")
+                dev_str = escape_code_span(format_one_decimal(fund.developer_score))
                 fund_info += f"├ 👨‍💻 Developer Score: `{dev_str}`\n"
 
             if fund.community_score > 0:
-                comm_str = escape_code_span(f"{fund.community_score:.0f}")
+                comm_str = escape_code_span(format_whole(fund.community_score))
                 fund_info += f"└ 👥 Community Score: `{comm_str}`\n"
 
             if len(fund_info) > len("*💎 FUNDAMENTAL DATA*\n"):
@@ -1127,15 +1140,15 @@ class TelegramBotHandler:
             ob_info = "*📖 ORDER BOOK*\n"
 
             if ob.bid_ask_spread is not None:
-                spread_str = escape_code_span(f"{ob.bid_ask_spread:.8f}")
+                spread_str = escape_code_span(format_price(ob.bid_ask_spread))
                 ob_info += f"├ 📏 Spread: `{spread_str}`\n"
 
             if ob.total_bid_volume is not None:
-                bid_vol_str = escape_code_span(f"{ob.total_bid_volume:,.2f}")
+                bid_vol_str = escape_code_span(format_grouped_ratio(ob.total_bid_volume))
                 ob_info += f"├ 🟢 Total Bids: `{bid_vol_str}`\n"
 
             if ob.total_ask_volume is not None:
-                ask_vol_str = escape_code_span(f"{ob.total_ask_volume:,.2f}")
+                ask_vol_str = escape_code_span(format_grouped_ratio(ob.total_ask_volume))
                 ob_info += f"└ 🔴 Total Asks: `{ask_vol_str}`\n"
 
             if len(ob_info) > len("*📖 ORDER BOOK*\n"):
@@ -1146,23 +1159,23 @@ class TelegramBotHandler:
             macro_info = "*🌍 MACRO ECONOMICS*\n"
 
             if macro.cpi is not None:
-                cpi_str = escape_code_span(f"{macro.cpi:.2f}")
+                cpi_str = escape_code_span(format_ratio(macro.cpi))
                 macro_info += f"├ 📊 CPI: `{cpi_str}%`\n"
 
             if macro.fed_rate is not None:
-                fed_str = escape_code_span(f"{macro.fed_rate:.2f}")
+                fed_str = escape_code_span(format_ratio(macro.fed_rate))
                 macro_info += f"├ 🏦 Fed Rate: `{fed_str}%`\n"
 
             if macro.treasury_yield_10y is not None:
-                treasury_str = escape_code_span(f"{macro.treasury_yield_10y:.2f}")
+                treasury_str = escape_code_span(format_ratio(macro.treasury_yield_10y))
                 macro_info += f"├ 💵 10Y Treasury: `{treasury_str}%`\n"
 
             if macro.gdp is not None:
-                gdp_str = escape_code_span(f"{macro.gdp:.2f}")
+                gdp_str = escape_code_span(format_ratio(macro.gdp))
                 macro_info += f"├ 📈 GDP: `{gdp_str}%`\n"
 
             if macro.unemployment is not None:
-                unemp_str = escape_code_span(f"{macro.unemployment:.2f}")
+                unemp_str = escape_code_span(format_ratio(macro.unemployment))
                 macro_info += f"└ 👔 Unemployment: `{unemp_str}%`\n"
 
             if len(macro_info) > len("*🌍 MACRO ECONOMICS*\n"):
@@ -1177,13 +1190,13 @@ class TelegramBotHandler:
         if signal.dynamic_levels:
             levels = signal.dynamic_levels
 
-            prim_entry = escape_code_span(f"{levels.get('primary_entry', 0):.8f}")
-            sec_entry = escape_code_span(f"{levels.get('secondary_entry', 0):.8f}")
-            prim_exit = escape_code_span(f"{levels.get('primary_exit', 0):.8f}")
-            sec_exit = escape_code_span(f"{levels.get('secondary_exit', 0):.8f}")
-            t_stop = escape_code_span(f"{levels.get('tight_stop', 0):.8f}")
-            w_stop = escape_code_span(f"{levels.get('wide_stop', 0):.8f}")
-            breakeven = escape_code_span(f"{levels.get('breakeven_point', 0):.8f}")
+            prim_entry = escape_code_span(format_price(levels.get("primary_entry", 0)))
+            sec_entry = escape_code_span(format_price(levels.get("secondary_entry", 0)))
+            prim_exit = escape_code_span(format_price(levels.get("primary_exit", 0)))
+            sec_exit = escape_code_span(format_price(levels.get("secondary_exit", 0)))
+            t_stop = escape_code_span(format_price(levels.get("tight_stop", 0)))
+            w_stop = escape_code_span(format_price(levels.get("wide_stop", 0)))
+            breakeven = escape_code_span(format_price(levels.get("breakeven_point", 0)))
             levels_info = (
                 f"*🎯 DYNAMIC LEVELS*\n"
                 f"├ 🟢 Primary Entry: `{prim_entry}`\n"
@@ -1213,7 +1226,9 @@ class TelegramBotHandler:
                     else:
                         emoji = "➖"
 
-                    escaped_reason = escape_markdown_v2(f"{reason_text} (Score: {score_value:.2f})")
+                    escaped_reason = escape_markdown_v2(
+                        f"{reason_text} (Score: {format_ratio(score_value)})"
+                    )
                     reasons_list.append(f"{emoji} {escaped_reason}")
                 else:
                     reasons_list.append(f"• {escape_markdown_v2(r)}")

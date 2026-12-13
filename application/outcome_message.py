@@ -1,4 +1,5 @@
 from domain.outcome import OutcomeEvent
+from domain.presentation import format_percent, format_price
 
 OUTCOME_LABELS = {"target": "TP hit", "stop": "SL hit", "expired": "Expired"}
 
@@ -9,9 +10,11 @@ def render_outcome(
     direction = 1.0 if side == "buy" else -1.0
     lines = [
         f"{OUTCOME_LABELS[event.kind]} | {symbol} {timeframe} {side.upper()}",
-        f"Entry: {entry:.8f}",
-        f"Exit: {event.price:.8f} (candle {event.at.isoformat()})",
+        f"Entry: {format_price(entry)}",
+        f"Exit: {format_price(event.price)} (candle {event.at.isoformat()})",
     ]
     if entry > 0:
-        lines.append(f"Move: {direction * (event.price - entry) / entry * 100:+.2f}%")
+        lines.append(
+            f"Move: {format_percent(direction * (event.price - entry) / entry * 100, signed=True)}"
+        )
     return "\n".join(lines)
