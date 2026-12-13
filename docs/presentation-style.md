@@ -31,7 +31,12 @@ Two presentation channels exist, and both stay:
 
 Enforced by `tests/unit/app/test_presentation_contract.py` (AST check
 for `parse_mode` on every send call, with an explicit plain-text
-allow-list) and the escape round-trip tests in the same module.
+allow-list) and the escape round-trip tests in the same module. The
+allow-listed plain-text senders besides `TelegramOutcomeNotifier.send`
+(C2) are the static unauthorized refusal in `_is_admin` (no dynamic
+values) and the scheduled daily digest in `maybe_send_daily_digest`
+(counts and localized profile text only), each with its reason in the
+contract test.
 
 ## Escaping rules
 

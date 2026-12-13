@@ -1047,9 +1047,9 @@ class TelegramBotHandler:
         messages.append(header + main_info)
 
         ctx = signal.market_context
-        trend = escape_markdown_v2(str(ctx.get("trend", "N/A")))
+        trend = escape_code_span(str(ctx.get("trend", "N/A")))
         trend_strength = escape_markdown_v2(str(ctx.get("trend_strength", "N/A")))
-        condition = escape_markdown_v2(str(ctx.get("market_condition", "N/A")))
+        condition = escape_code_span(str(ctx.get("market_condition", "N/A")))
         volatility_str = escape_code_span(format_ratio(ctx.get("volatility", 0)))
         support_str = escape_code_span(
             format_price(ctx.get("support_levels", [0])[0]) if ctx.get("support_levels") else "N/A"

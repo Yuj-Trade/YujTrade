@@ -110,7 +110,8 @@ caller escapes the whole text):
 |---|---|---|---|---|---|---|
 | S0 | APPROVED | `de1a545` | G1 2644 passed, 5 skipped, 20 deselected (with snapshot tests; pre-snapshot baseline 2636 passed); G2 ruff check/format clean; G3 mypy domain clean (17 files); G4 domain coverage 94.09% | yes | 0 | — |
 | S1 | APPROVED | `8bd14c6` | G1 2644 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.09% | yes | 0 | — |
-| S2 | APPROVED (pending this commit SHA) | this commit | targeted: presentation+snapshot+architecture+no-comments+markdown 52 passed; new tests failed before (`ModuleNotFoundError: domain.presentation`, S2-before evidence); `domain/presentation.py` coverage 100% | yes | 0 | — |
+| S2 | APPROVED | `c5cebec` | G1 2661 passed, 5 skipped, 20 deselected; G2 clean; G3 clean (18 files); G4 94.16%, `domain/presentation.py` 100% | yes | 0 | — |
+| S3 | APPROVED (pending this commit SHA) | this commit | targeted contract+snapshot+markdown 32 passed; new tests failed before (1 failed, 34 stray escapes in Trend/Condition code spans; S3-before evidence); full gate before commit | yes | 2 | — |
 | S3 | — | — | — | — | — | — |
 | S4 | — | — | — | — | — | — |
 | S5 | — | — | — | — | — | — |
@@ -122,3 +123,25 @@ S0 snapshot tests: `tests/unit/app/test_presentation_snapshots.py`
 into `app.telegram_bot.datetime`, outcome target/stop/expired,
 learning every `EVENT_KINDS` value, performance lines, meta-label lines).
 Changed rendered strings in S0: none.
+
+## Changed rendered strings
+
+S3 `[behavior-change]` (2 rendered templates; only values containing
+MarkdownV2 reserved characters other than `\` and backtick change —
+ordinary values such as `bullish`/`oversold` are byte-identical, and
+the S0 snapshots pass unchanged):
+
+1. Signal card Trend line (value rendered inside a code span):
+   - before: `` Trend: `A\_B\*C\[D\]E\(F\)G\~H\`I\>J\#K\+L\-M\=N\|O\{P\}Q\.R\!S\\T` `` (MarkdownV2 escapes inside a code span)
+   - after: `` Trend: `A_B*C[D]E(F)G~H\`I>J#K+L-M=N|O{P}Q.R!S\\T` `` (code-span escaping only)
+2. Signal card Condition line (value rendered inside a code span):
+   - before: `` Condition: `A\_B\*C\[D\]E\(F\)G\~H\`I\>J\#K\+L\-M\=N\|O\{P\}Q\.R\!S\\T` ``
+   - after: `` Condition: `A_B*C[D]E(F)G~H\`I>J#K+L-M=N|O{P}Q.R!S\\T` ``
+
+Fix: `trend` and `condition` in `format_signal_message`
+(`app/telegram_bot.py`) now use `escape_code_span` instead of
+`escape_markdown_v2`. AST plain-text allow-list (built from the code):
+`TelegramOutcomeNotifier.send` (C2), `TelegramBotHandler._is_admin`
+(static refusal), `TelegramBotHandler.maybe_send_daily_digest`
+(scheduled digest push) — each with its reason in
+`tests/unit/app/test_presentation_contract.py`.
