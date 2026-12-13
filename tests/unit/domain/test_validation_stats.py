@@ -208,6 +208,27 @@ def test_study_statistics_pbo_reasons():
     assert dominant["pbo"] == pytest.approx(0.0)
 
 
+def test_study_statistics_pbo_invalid_splits_reason():
+    rows = [
+        _trial("a", [0.01, 0.02, 0.03, 0.02, 0.01, 0.02, 0.03, 0.02]),
+        _trial("b", [-0.01, 0.0, 0.01, 0.0, -0.01, 0.0, 0.01, 0.0]),
+    ]
+    for splits in (5, 2, 16):
+        stats = study_statistics(rows, 0.95, splits)
+        assert stats["pbo"] is None
+        assert stats["pbo_reason"] == "invalid_splits"
+
+
+def test_study_statistics_pbo_indivisible_length_reason():
+    rows = [
+        _trial("a", [0.01, 0.02, 0.03, 0.02, 0.01, 0.02, 0.03, 0.02, 0.01, 0.02]),
+        _trial("b", [-0.01, 0.0, 0.01, 0.0, -0.01, 0.0, 0.01, 0.0, -0.01, 0.0]),
+    ]
+    stats = study_statistics(rows, 0.95, 4)
+    assert stats["pbo"] is None
+    assert stats["pbo_reason"] == "length_mismatch"
+
+
 def test_study_statistics_no_valid_rows_fails_closed():
     stats = study_statistics([_trial("old", [0.01] * 8, kind="legacy")], 0.95, 4)
     assert stats["trials_valid"] == 0

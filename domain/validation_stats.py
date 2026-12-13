@@ -185,17 +185,23 @@ def study_statistics(
         lengths = {len(series) for series in series_list}
         if len(lengths) != 1:
             pbo_reason = "length_mismatch"
-        elif all(series == series_list[0] for series in series_list[1:]):
-            pbo_reason = "identical_configurations"
         else:
             length = lengths.pop()
-            matrix = [[column[t] for column in series_list] for t in range(length)]
-            try:
-                pbo = pbo_cscv(matrix, int(pbo_splits))
-                pbo_reason = "ok"
-            except ValueError:
-                pbo = None
+            splits = int(pbo_splits)
+            if splits < 4 or splits % 2 != 0 or splits > length:
+                pbo_reason = "invalid_splits"
+            elif length % splits != 0:
                 pbo_reason = "length_mismatch"
+            elif all(series == series_list[0] for series in series_list[1:]):
+                pbo_reason = "identical_configurations"
+            else:
+                matrix = [[column[t] for column in series_list] for t in range(length)]
+                try:
+                    pbo = pbo_cscv(matrix, splits)
+                    pbo_reason = "ok"
+                except ValueError:
+                    pbo = None
+                    pbo_reason = "length_mismatch"
     return {
         "trials_total": len(rows),
         "trials_valid": len(valid),

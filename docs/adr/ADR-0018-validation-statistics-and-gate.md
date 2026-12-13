@@ -54,6 +54,15 @@ Three defects made study statistics unusable:
   implementation used by the optimizer and `validate_study`; DSR uses
   `trials_valid` as N and PBO reports a typed reason
   (`ok|too_few_trials|length_mismatch|identical_configurations`).
+
+  **Amendment (2026-12-13):** the reason enum gains `invalid_splits`.
+  Split validity (even, at least four, not exceeding the series
+  length) is checked explicitly before `pbo_cscv` is called;
+  a series length that does not divide evenly into the splits stays
+  `length_mismatch`, as do unequal trial lengths. Precedence:
+  `too_few_trials` -> unequal lengths `length_mismatch` ->
+  `invalid_splits` -> indivisible `length_mismatch` ->
+  `identical_configurations` -> `ok`.
   `WalkForwardValidator.split` test windows were verified disjoint, so
   concatenation needs no deduplication.
 - **A3**: `cpcv_full_paths` builds the `phi = C(groups-1, test_groups-1)`
