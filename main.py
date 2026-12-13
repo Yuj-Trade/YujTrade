@@ -46,6 +46,19 @@ class MainApp:
                 "Enable feature_store_enabled or set meta_label_mode=off."
             )
             raise SystemExit(2)
+        gate_mode = str(config_manager.get("validation_gate_mode", "off") or "off").strip().lower()
+        if gate_mode == "enforce":
+            logger.error(
+                "validation_gate_mode is enforce but no promotion path consumes "
+                "validation statistics in this release; refusing to start. "
+                "Set validation_gate_mode=off."
+            )
+            raise SystemExit(2)
+        if gate_mode == "shadow":
+            logger.warning(
+                "validation_gate_mode is shadow but no promotion path consumes "
+                "validation statistics in this release; the setting has no effect."
+            )
         veto_mode = str(config_manager.get("event_veto_mode", "off") or "off").strip().lower()
         if veto_mode in ("shadow", "enforce") and not config_manager.get("llm_enabled", False):
             logger.warning(

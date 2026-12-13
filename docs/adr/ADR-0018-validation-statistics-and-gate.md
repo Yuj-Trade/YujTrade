@@ -94,6 +94,29 @@ Three defects made study statistics unusable:
   results exists; the owner must confirm both thresholds before any
   enforce use.
 
+  **Amendment (2026-12-13, owner decision):** in this release the
+  chain has neither producer nor consumer: `evaluate_promotion` is
+  called only from `scripts/train_models.py` and `modeling/learner.py`
+  (neither passes statistics), `HyperparameterOptimizer` is built by
+  no production code, and no production path records trials or passes
+  optimizer parameters onward. A silent no-op safety key is a
+  fail-open hazard, so startup now follows the D3 pattern:
+  `validation_gate_mode=enforce` refuses to start (exit 2) because
+  there is no consumer, and `shadow` logs a startup warning that the
+  setting has no effect. `off` (the default) is unchanged. The
+  threshold defaults (`validation_gate_max_pbo=0.5`,
+  `validation_gate_min_dsr=0.95`) are **not** owner-confirmed and
+  must not be used in any decision until confirmed in writing.
+  Prerequisites before shadow can become meaningful: a real producer
+  (operator-run study whose candidate reaches the learner with the
+  study id recorded in candidate metadata — new work, owner approval
+  required), the CPCV leakage fix and lower-median definition above,
+  and statistics validated against a synthetic study with a known
+  answer. Enforce additionally requires a defined shadow period
+  reviewed by the owner plus written owner confirmation. Rejected
+  alternatives: leaving the key a silent no-op, and wiring promotion
+  to an empty statistics source.
+
 ## Consequences
 
 - Reported PBO/DSR values change (they were wrong); trading defaults

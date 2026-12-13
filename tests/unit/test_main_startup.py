@@ -66,6 +66,44 @@ def test_meta_mode_without_feature_store_refuses_startup(mode):
     assert exc_info.value.code == 2
 
 
+def test_validation_gate_enforce_without_consumer_refuses_startup():
+    app = _app_with_regime(None, True)
+    config = _Config({"meta_label_mode": "off", "validation_gate_mode": "enforce"})
+    with pytest.raises(SystemExit) as exc_info:
+        app._check_startup_dependencies(config)
+    assert exc_info.value.code == 2
+
+
+def test_validation_gate_shadow_without_consumer_warns_once():
+    from config.logger import logger
+
+    app = _app_with_regime(None, True)
+    config = _Config({"meta_label_mode": "off", "validation_gate_mode": "shadow"})
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        app._check_startup_dependencies(config)
+    finally:
+        logger.remove(handler_id)
+    matched = [event for event in events if "validation_gate_mode is shadow" in event.lower()]
+    assert len(matched) == 1
+    assert "no effect" in matched[0]
+
+
+def test_validation_gate_off_is_silent():
+    from config.logger import logger
+
+    app = _app_with_regime(None, True)
+    config = _Config({"meta_label_mode": "off", "validation_gate_mode": "off"})
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        app._check_startup_dependencies(config)
+    finally:
+        logger.remove(handler_id)
+    assert not any("validation_gate_mode is shadow" in event.lower() for event in events)
+
+
 def test_meta_off_without_feature_store_is_never_refused():
     app = _app_with_regime(None, True)
     config = _Config({"meta_label_mode": "off", "feature_store_enabled": False})

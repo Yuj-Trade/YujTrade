@@ -957,7 +957,15 @@ inputs are provided. The promotion gate lives on
 `validation_gate_shadow: decision=<pass|fail> reasons=<...>`, enforce
 refuses on fail (fail-closed on any `None` statistic). No caller
 passes study statistics yet, so the gate is advisory until a
-study-consuming promotion path exists.
+study-consuming promotion path exists. Owner decision (2026-12-13):
+the chain currently has neither producer nor consumer, so startup
+refuses `validation_gate_mode=enforce` with exit 2 (same pattern as
+the meta-label feature-store check) and warns once that `shadow`
+has no effect; `off` stays the default. The threshold defaults are
+not owner-confirmed and must not drive any decision until confirmed
+in writing; shadow activation first needs a real producer (see
+ADR-0018 amendment), and enforce needs a reviewed shadow period
+plus written owner confirmation.
 
 ### 22.3 Rollout and rollback
 
