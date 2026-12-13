@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from backtesting.trial_registry import TrialRegistry
@@ -360,13 +361,34 @@ class HyperparameterOptimizer:
     def _default_validation_series(model, train: pd.DataFrame, test: pd.DataFrame) -> list[float]:
         if test.empty or "close" not in test:
             return []
-        history = pd.concat([train.tail(500), test])
-        predictions = []
-        for index in range(len(test)):
-            result = model.predict(history.iloc[: len(train.tail(500)) + index + 1])
-            predictions.append(float(result[0].ravel()[0]) if result else float("nan"))
-        actual = test["close"].to_numpy()
-        previous = pd.Series(actual).shift(1).fillna(float(train["close"].iloc[-1])).to_numpy()
+        actual = test["close"].to_numpy(dtype=float)
+        previous = np.empty(len(test), dtype=float)
+        predictions: list[float] = []
+        if train.index.is_monotonic_increasing and test.index.is_monotonic_increasing:
+            train_closes = train["close"].to_numpy(dtype=float) if "close" in train else np.empty(0)
+            for position, label in enumerate(test.index):
+                cut = int(train.index.searchsorted(label, side="left"))
+                history = pd.concat(
+                    [train.iloc[max(0, cut - 500) : cut], test.iloc[: position + 1]]
+                ).sort_index(kind="stable")
+                result = model.predict(history)
+                predictions.append(float(result[0].ravel()[0]) if result else float("nan"))
+                if position == 0:
+                    previous[position] = train_closes[cut - 1] if cut else actual[position]
+                    continue
+                train_between = cut > int(
+                    train.index.searchsorted(test.index[position - 1], side="right")
+                )
+                if train_between and cut:
+                    previous[position] = train_closes[cut - 1]
+                else:
+                    previous[position] = actual[position - 1]
+        else:
+            history = pd.concat([train.tail(500), test])
+            for index in range(len(test)):
+                result = model.predict(history.iloc[: len(train.tail(500)) + index + 1])
+                predictions.append(float(result[0].ravel()[0]) if result else float("nan"))
+            previous = pd.Series(actual).shift(1).fillna(float(train["close"].iloc[-1])).to_numpy()
         returns = (actual - previous) / previous
         directions = (
             pd.Series(predictions).sub(previous).apply(lambda value: 1 if value > 0 else -1)

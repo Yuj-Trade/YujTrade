@@ -930,12 +930,18 @@ and PBO by CSCV with ascending midranks.
 | `validation_gate_min_dsr` | `0.95` | DSR floor for the gate |
 | `trial_registry_path` | `runs/trial_registry.db` | registry database |
 
-> **Warning (2026-12-13, until the Phase 1 fix lands):** the CPCV
-> objective currently leaks future rows into model inputs for splits
-> whose test block sits in the middle of the data, so CPCV scores,
-> DSR and PBO computed from them are optimistic and must not be used
-> for promotion or strategy selection. The default `walk_forward`
-> scheme is not affected.
+CPCV scoring builds each test row's model input from a chronological
+prefix only: train rows before the row (last 500) plus test rows up
+to and including it, sorted by index, so no future row can enter the
+features. Returns are computed block by block: the first row of each
+contiguous test block uses the close of the last preceding train row
+as its previous close. The default `walk_forward` scheme keeps its
+previous history and returns unchanged. Verified with a recording
+dummy model (no input index past the current test row, both
+integer and datetime indexes) and with a real XGBoost model on
+synthetic data (future rows placed before the target row in the
+frame change 78 of 101 last-row features, confirming the leak path
+through `create_features`; the fixed prefix input contains none).
 
 CPCV full paths (`cpcv_full_paths`) are permutations of all
 observations; the CPCV objective is the median path Sharpe, recorded

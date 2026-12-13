@@ -21,11 +21,23 @@ Three defects made study statistics unusable:
   40 observations at groups=5, test_groups=2) and read a Sharpe over
   repeated observations.
 
-> **Warning (2026-12-13, until the Phase 1 fix lands):** the CPCV
-> objective leaks future rows into model inputs for splits whose test
-> block sits in the middle of the data. CPCV scores, DSR and PBO from
-> it are optimistic and must not drive promotion or strategy
-> selection. The default `walk_forward` scheme is not affected.
+> **Amendment (2026-12-13):** a leakage defect in the CPCV scoring
+> path was confirmed by execution and fixed. The default validation
+> series fed `train.tail(500)` (which for a mid-data test block
+> contains rows dated after the block) ahead of the test rows, and
+> computed returns with a single `shift(1)` across disjoint test
+> blocks. Scoring now builds a chronological prefix per test row
+> (preceding train rows, last 500, plus test rows up to the current
+> row) and computes returns block by block, the first row of each
+> block against the last preceding train close. Walk-forward inputs
+> and returns are byte-identical to before (regression-pinned). CPCV
+> objective values change; golden baselines do not contain them.
+> Verified with a recording dummy model on integer and datetime
+> indexes and with a real XGBoost model on synthetic data:
+> future rows placed before the target row in the frame change 78 of
+> 101 last-row `create_features` values, so the leak reached model
+> inputs through the feature path as well; the fixed prefix input
+> contains no future rows by construction.
 
 ## Decision
 
