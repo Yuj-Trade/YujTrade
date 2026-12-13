@@ -67,6 +67,7 @@ Layer map:
 ## Coding Conventions
 
 - **Python 3.13**: `requires-python = ">=3.13,<3.14"`; modern union syntax (`X | None`), type hints on public functions, dataclasses for domain models (in `common/core.py`).
+- **Presentation**: Telegram text and markup follow the contract in `docs/presentation-style.md` (channels, escaping, number formats, emoji allow-list); snapshot and contract tests enforce it.
 - **Language**: identifiers and log messages in English. Production code carries zero comments and zero docstrings (enforced by `tests/unit/test_no_comments.py`); rationale lives in `docs/`. Tool pragmas (`noqa`, `type:`, `pragma`) are the only allowed exceptions.
 - **Logging**: always `from config.logger import logger` (loguru). Never `print()` or stdlib `logging`. Loguru writes to stdout (INFO) and `logs/app.log` (DEBUG, 10 MB rotation, 7-day retention).
 - **Async**: all I/O paths are async. Never call an async function from sync code — e.g. `ResourceManager.get_redis_client()` is async; Redis is connected in `initialize()` (idempotent), not in `__init__`.

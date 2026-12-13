@@ -108,8 +108,8 @@ caller escapes the whole text):
 
 | Step | Status | SHA(s) | Gate counts | Golden unchanged | Changed rendered strings | Blocked reason |
 |---|---|---|---|---|---|---|
-| S0 | APPROVED (pending commit SHA below) | this commit | G1 2644 passed, 5 skipped, 20 deselected (with snapshot tests; pre-snapshot baseline 2636 passed); G2 ruff check/format clean; G3 mypy domain clean (17 files); G4 domain coverage 94.09% | yes | 0 | — |
-| S1 | — | — | — | — | — | — |
+| S0 | APPROVED | `de1a545` | G1 2644 passed, 5 skipped, 20 deselected (with snapshot tests; pre-snapshot baseline 2636 passed); G2 ruff check/format clean; G3 mypy domain clean (17 files); G4 domain coverage 94.09% | yes | 0 | — |
+| S1 | APPROVED (pending this commit SHA) | this commit | docs-only; gates run before commit (see final table) | yes | 0 | — |
 | S2 | — | — | — | — | — | — |
 | S3 | — | — | — | — | — | — |
 | S4 | — | — | — | — | — | — |

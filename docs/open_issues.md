@@ -1212,3 +1212,12 @@ a missing base interpreter, so gates here run via `PYTHONPATH` to
 - **ADR-0011..0014 acceptance**: checklists in operator_pending
   section 18; statuses remain `proposed` until the operator confirms
   in writing.
+
+## Presentation upgrade 2026-12-14 - noted
+
+- **Noted (not a task)**: bot replies outside the profile menus are
+  English-only. Profile menu strings stay bilingual through
+  `app/profile_i18n.py`; no language is added by the presentation
+  upgrade. Decision D6 in
+  `docs/remediation/presentation-upgrade-2026-12-14.md`; contract in
+  `docs/presentation-style.md` (Language rule).
