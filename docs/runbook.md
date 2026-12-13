@@ -945,7 +945,13 @@ through `create_features`; the fixed prefix input contains none).
 
 CPCV full paths (`cpcv_full_paths`) are permutations of all
 observations; the CPCV objective is the median path Sharpe, recorded
-as `cpcv_median_path`. `cpcv_report` deflates only when benchmark
+as `cpcv_median_path`. The median is the lower median (owner
+decision, 2026-12-13): for an even path count it is the lower of the
+two middle path Sharpes, never their mean, and the recorded series
+is the lowest-indexed path attaining it, so
+`sharpe(returns) == sharpe == objective` always holds. With the
+defaults (`groups=6, test_groups=2`, 5 paths) this is the middle
+path, unchanged. `cpcv_report` deflates only when benchmark
 inputs are provided. The promotion gate lives on
 `evaluate_promotion` as an optional input: shadow logs
 `validation_gate_shadow: decision=<pass|fail> reasons=<...>`, enforce

@@ -13,7 +13,7 @@ from backtesting.walk_forward import (
     CPCV_SCHEME,
     WALK_FORWARD_SCHEME,
     WalkForwardValidator,
-    cpcv_report,
+    cpcv_median_path_index,
 )
 from config.logger import logger
 from config.settings import ConfigManager
@@ -287,12 +287,8 @@ class HyperparameterOptimizer:
                     for index in indices:
                         assembled[index] = per_split[split_index][positions[index]]
                 full_returns.append(assembled)
-            median_value = float(cpcv_report(full_returns)["median_path_sharpe"])
             path_sharpes = [float(sharpe(returns)) for returns in full_returns]
-            median_index = min(
-                range(len(path_sharpes)),
-                key=lambda position: (abs(path_sharpes[position] - median_value), position),
-            )
+            median_index = cpcv_median_path_index(path_sharpes)
             value = path_sharpes[median_index]
             trial.report(value, step=len(full_returns))
             if self.validation_runner:

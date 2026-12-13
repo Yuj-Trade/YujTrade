@@ -62,6 +62,18 @@ Three defects made study statistics unusable:
   path Sharpe, recorded as `cpcv_median_path` with the median path's
   returns. `cpcv_report` computes a deflated Sharpe only when
   benchmark inputs are provided (never a `0.0` benchmark).
+
+  **Amendment (2026-12-13, owner decision):** the median path is the
+  lower median. With path Sharpes sorted `S_(1) <= ... <= S_(phi)`,
+  the median value is `S_(k)` with `k = ceil(phi/2)` — for odd phi
+  the middle path, for even phi the lower of the two middle values,
+  never their arithmetic mean (which is not any real path's Sharpe
+  and would break `sharpe(returns) == sharpe == objective`). The
+  representative path is the lowest path index attaining `S_(k)`;
+  objective, recorded `sharpe` and `cpcv_report`'s
+  `median_path_sharpe` are all `S_(k)`, with the representative
+  path's full returns series. For the shipped defaults
+  (`groups=6, test_groups=2`, phi=5, odd) values are unchanged.
 - **A4**: a validation gate sits on `evaluate_promotion` as an optional
   input (`validation_gate_mode` off/shadow/enforce, defaults
   `validation_gate_max_pbo=0.5`, `validation_gate_min_dsr=0.95` in

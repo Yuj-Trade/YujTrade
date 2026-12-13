@@ -179,6 +179,14 @@ class WalkForwardValidator:
         return result
 
 
+def cpcv_median_path_index(path_sharpes: Sequence[float]) -> int:
+    values = [float(value) for value in path_sharpes]
+    if not values:
+        raise ValueError("cpcv_median_path_index needs at least one path")
+    median = sorted(values)[(len(values) - 1) // 2]
+    return next(index for index, value in enumerate(values) if value == median)
+
+
 def cpcv_report(
     path_series: Sequence[Sequence[float]],
     n_obs: int | None = None,
@@ -189,8 +197,7 @@ def cpcv_report(
         raise ValueError("cpcv_report needs at least one path")
     sharpes = [sharpe(row) for row in series]
     ordered = sorted(sharpes)
-    middle = len(ordered) // 2
-    median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2.0
+    median = sharpes[cpcv_median_path_index(sharpes)]
     longest = max(series, key=len)
     observations = int(n_obs) if n_obs else len(longest)
     deflated = None

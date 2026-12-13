@@ -11,7 +11,12 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from backtesting.walk_forward import HoldoutGuard, WalkForwardValidator, cpcv_report
+from backtesting.walk_forward import (
+    HoldoutGuard,
+    WalkForwardValidator,
+    cpcv_median_path_index,
+    cpcv_report,
+)
 from domain.validation_stats import deflated_sharpe, expected_max_sharpe, kurtosis, sharpe, skewness
 from modeling.optimization import purged_objective_score
 
@@ -192,9 +197,51 @@ def test_cpcv_report_without_benchmark_has_no_deflated_sharpe():
     assert report["paths"] == 2
     assert report["deflated_sharpe"] is None
     sharpes = [sharpe([0.01, 0.02, -0.01, 0.03]), sharpe([0.0, 0.01, 0.0, 0.02])]
-    assert report["median_path_sharpe"] == pytest.approx(sum(sharpes) / 2)
+    assert report["median_path_sharpe"] == pytest.approx(min(sharpes))
     assert report["best_path_sharpe"] == pytest.approx(max(sharpes))
     assert report["worst_path_sharpe"] == pytest.approx(min(sharpes))
+
+
+def _series_with_sharpe(target):
+    import math
+
+    offset = 1.0 / math.sqrt(2.0)
+    return [target + offset, target - offset]
+
+
+@pytest.mark.parametrize(
+    ("sharpes", "expected_index", "expected_value"),
+    [
+        ([0.1, 0.4, 0.2, 0.9], 2, 0.2),
+        ([0.1, 0.2, 0.4, 0.9], 1, 0.2),
+        ([0.2, 0.2, 0.5, 0.9], 0, 0.2),
+        ([0.3, -0.2, 0.8, 0.1, 0.5], 0, 0.3),
+    ],
+)
+def test_cpcv_median_path_index_is_lower_median(sharpes, expected_index, expected_value):
+    index = cpcv_median_path_index(sharpes)
+    assert index == expected_index
+    assert sharpes[index] == pytest.approx(expected_value)
+    assert sharpe(_series_with_sharpe(expected_value)) == pytest.approx(expected_value)
+
+
+@pytest.mark.parametrize(
+    ("sharpes", "expected_value"),
+    [
+        ([0.1, 0.4, 0.2, 0.9], 0.2),
+        ([0.1, 0.2, 0.4, 0.9], 0.2),
+        ([0.2, 0.2, 0.5, 0.9], 0.2),
+        ([0.3, -0.2, 0.8, 0.1, 0.5], 0.3),
+    ],
+)
+def test_cpcv_report_median_path_sharpe_is_lower_median(sharpes, expected_value):
+    report = cpcv_report([_series_with_sharpe(value) for value in sharpes])
+    assert report["median_path_sharpe"] == pytest.approx(expected_value)
+
+
+def test_cpcv_median_path_index_rejects_empty():
+    with pytest.raises(ValueError):
+        cpcv_median_path_index([])
 
 
 def test_cpcv_report_with_benchmark_inputs_uses_trial_benchmark():
