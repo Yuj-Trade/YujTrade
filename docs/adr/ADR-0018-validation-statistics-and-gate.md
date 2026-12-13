@@ -21,6 +21,12 @@ Three defects made study statistics unusable:
   40 observations at groups=5, test_groups=2) and read a Sharpe over
   repeated observations.
 
+> **Warning (2026-12-13, until the Phase 1 fix lands):** the CPCV
+> objective leaks future rows into model inputs for splits whose test
+> block sits in the middle of the data. CPCV scores, DSR and PBO from
+> it are optimistic and must not drive promotion or strategy
+> selection. The default `walk_forward` scheme is not affected.
+
 ## Decision
 
 - **A1**: CSCV samples are the actual `_blocks` rows in time order;

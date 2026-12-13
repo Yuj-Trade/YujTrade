@@ -930,6 +930,13 @@ and PBO by CSCV with ascending midranks.
 | `validation_gate_min_dsr` | `0.95` | DSR floor for the gate |
 | `trial_registry_path` | `runs/trial_registry.db` | registry database |
 
+> **Warning (2026-12-13, until the Phase 1 fix lands):** the CPCV
+> objective currently leaks future rows into model inputs for splits
+> whose test block sits in the middle of the data, so CPCV scores,
+> DSR and PBO computed from them are optimistic and must not be used
+> for promotion or strategy selection. The default `walk_forward`
+> scheme is not affected.
+
 CPCV full paths (`cpcv_full_paths`) are permutations of all
 observations; the CPCV objective is the median path Sharpe, recorded
 as `cpcv_median_path`. `cpcv_report` deflates only when benchmark
