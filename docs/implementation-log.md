@@ -588,3 +588,24 @@ Baseline S0: HEAD `545fce4`, golden sha256 recorded in evidence
 | E2 timezone-safe veto window | 5dbe3c3 | stored `published_at` normalized to UTC; veto compares via `julianday` (verified against target SQLite) |
 | E3 thread-safe LLM budget | f2b7c1f | hourly call slot reserved under a lock before the request; token usage added under the same lock; 50-thread test caps at the hourly limit |
 | E4 scheduled event extraction | abb2b35 | shared `extract_events_from_news` (script delegates, exits unchanged); `_event_extraction_loop` default-off behind both enable keys, scheduler-store job `event_extraction` |
+
+Remediation pass over the remaining-defects report (base `a397c34`;
+`CHANGELOG.md` Unreleased verified present in the committed tree;
+A1–H1 each exactly one commit in `git log`):
+
+| Step | Commit | Result |
+|---|---|---|
+| R0 CPCV warning | 3a3a5d7 | runbook §22 + ADR-0018 warn CPCV unreliable until fix (superseded by R1) |
+| R1 CPCV leakage fix | 44ea10a | chronological prefix history + block-wise previous closes in `_default_validation_series`; dummy-model recording tests (int + datetime indexes) failed on old code; real-XGBoost feature check: future rows in frame change 78/101 last-row features; walk-forward inputs pinned unchanged |
+| R2 lower median | 9d8c7cd | `cpcv_median_path_index` = lower median `S_(ceil(phi/2))`, lowest attaining index; `cpcv_report` and optimizer use it; odd phi unchanged; ADR-0018/runbook amended (owner decision) |
+| R3 invalid_splits reason | 45fd325 | explicit split validation in `study_statistics` (`invalid_splits` vs indivisible `length_mismatch`); ADR-0018 enum amended |
+| R4 gate startup refusal | 34660ac | `validation_gate_mode=enforce` exits 2 at startup, `shadow` warns once (no consumer exists); thresholds unconfirmed/unused (owner decision) |
+
+Verification in the committed tree (2026-12-13): default gate
+2636 passed / 5 skipped / 20 deselected (the 33 tests that failed
+in the review bundle for missing fixtures pass here); domain
+coverage 94.09% (2013 statements, 119 missed, gate 90%); ruff check
+and format clean; `mypy domain` clean; golden JSON files unchanged
+by R1–R4. Slow suite run twice: 19 passed, 1 failed — the signals
+byte-compare differs in 2 fields (~1e-15) and fails identically at
+base `a397c34` in this environment (open_issues R5).

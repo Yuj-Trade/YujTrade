@@ -1118,14 +1118,84 @@ never refused. Runbook sections 21 and 25 (F1) record the rollout.
   previous brief, remains reverted with G-23 accepted; see the G-23
   entry above.)
 
+### R1 — CPCV scoring leakage fixed (2026-12-13)
+
+`HyperparameterOptimizer._default_validation_series` assumed a
+contiguous past train block: for a mid-data CPCV test block the
+history contained future train rows ahead of the test rows, and
+returns used one `shift(1)` across disjoint blocks (first row of
+block 2 against the last close of block 1; first row of block 1
+against the final close of the whole series). Confirmed by executing
+a recording dummy model (old code: 29 of 37 inputs for the first
+test row dated after its block) and with a real XGBoost model on
+synthetic data (future rows placed before the target row change 78
+of 101 last-row `create_features` values, so the leak reached model
+inputs through the feature path). Fixed: per-row chronological
+prefix (preceding train rows, last 500, plus test rows up to the
+current row) and block-wise previous closes. Walk-forward inputs
+and returns are pinned unchanged by test. The walk-forward purge/
+embargo index test never saw this because it checked split indexes,
+not model inputs. CPCV objective values change; the default scheme
+and golden baselines do not.
+
+### R2 — CPCV lower-median definition (2026-12-13, owner decision)
+
+For even path counts the recorded value was the path closest to the
+arithmetic midpoint of the two middle Sharpes (input-order
+dependent, sometimes outside the middle pair). Owner decision: the
+median is the lower median `S_(ceil(phi/2))`, representative path =
+lowest index attaining it; objective, recorded sharpe and
+`cpcv_report` all use it, keeping
+`sharpe(returns) == sharpe == objective`. Odd phi (shipped defaults
+phi=5) unchanged. ADR-0018 amended.
+
+### R3 — Precise PBO failure reason (2026-12-13)
+
+`study_statistics` mapped every `ValueError` from `pbo_cscv` to
+`length_mismatch`. Split validity (even, >= 4, <= length) is now
+checked explicitly and reported as `invalid_splits`; indivisible
+lengths stay `length_mismatch`. ADR-0018 enum amended.
+
+### R4 — Validation gate startup refusal (2026-12-13, owner decision)
+
+The DSR/PBO chain has no producer or consumer in production code
+(`evaluate_promotion` callers pass no statistics,
+`HyperparameterOptimizer` is never built, no path records trials).
+Owner decision: `validation_gate_mode=enforce` now refuses startup
+with exit 2 (D3 pattern) instead of silently doing nothing;
+`shadow` warns once that it has no effect. Thresholds remain
+unconfirmed and unused; shadow/enforce prerequisites are recorded
+in ADR-0018 (real producer first, then a reviewed shadow period
+plus written owner confirmation for enforce).
+
+### R5 — Environment determinism deviation (pre-existing, 2026-12-13)
+
+In this sandbox environment
+`test_baselines_reproduce_byte_identical` fails both at the base
+commit `a397c34` and after R1–R4 (19 of 20 slow tests pass, run
+twice): the generated signals baseline differs from the committed
+file in exactly 2 fields of 1 of 64 records
+(`risk_reward_ratio`, `target`, ~1e-15 relative) — floating-point
+round-off (the run logs TensorFlow oneDNN's computation-order
+notice). The backtest baseline reproduces byte-identical. No golden
+file was changed by R1–R4 (`git diff a397c34..HEAD` touches no
+golden path). Two pre-existing drifts noted for the owner, not
+fixed here: the `signals_baseline.json` entry in
+`tests/golden/golden.sha256` does not match the committed file
+(backtest entry matches), and the sandbox venv trampoline points at
+a missing base interpreter, so gates here run via `PYTHONPATH` to
+`Main/Lib/site-packages` with the system Python 3.13.
+
 ### Owner decisions
 
 - **Q-05 fallback** (per-symbol sizing outside the universe): needs an
   owner-approved risk threshold; conservative refusal stands (S5
   explicit reason). Operator_pending section 15.
 - **Validation gate thresholds** (`validation_gate_max_pbo=0.5`,
-  `validation_gate_min_dsr=0.95`): confirm before any enforce use;
-  no promotion path consumes study results yet (A4).
+  `validation_gate_min_dsr=0.95`): still unconfirmed and unused
+  (R4, 2026-12-13); `enforce` refuses startup until a consumer
+  exists, and written confirmation plus a reviewed shadow period
+  are prerequisites for any enforce use.
 - **I-03** balance/fee reconciliation baseline, **I-04** client order
   id support, **I-05** LBank permission rule, **I-06** Ourbit official
   documentation, **I-07** sandbox expectations/probe, **L-06** older

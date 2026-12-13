@@ -25,6 +25,10 @@ Capability completion pass (2026-12-12), one bullet per step:
 - E2: Timezone-safe event veto window (UTC storage + `julianday` comparison).
 - E3: Thread-safe LLM budget (slot reserved under lock).
 - E4: Scheduled event extraction loop (default off, both enable keys required).
+- R1: CPCV scoring leakage fixed — chronological prefix history and block-wise returns (walk-forward unchanged).
+- R2: CPCV median is the lower median for even path counts (owner decision; odd counts unchanged).
+- R3: `study_statistics` reports `invalid_splits` separately from `length_mismatch`.
+- R4: Startup refuses `validation_gate_mode=enforce` (no consumer exists yet); `shadow` warns it has no effect.
 - X1: Portfolio-risk defaults re-verified against runbook section 19 (no change).
 - S1–S16 (third pass): determinism isolation after the configured-history incident, CVaR guard (ADR-0017), outside-universe reason, gated portfolio metrics, compose file, rollout plan, intrabar proposal, ADR checklists.
 
