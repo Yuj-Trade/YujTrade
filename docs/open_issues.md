@@ -6,7 +6,7 @@ A `blocked` entry never guesses missing content; it records the reason and moves
 Resolved items live under Resolved with their evidence; nothing resolved stays
 in the open lists.
 
-## Resolved â€” verified this session
+## Resolved — verified this session
 
 - [x] Container image verified with Podman: `podman build --format docker`
   succeeds, `scripts/docker_healthcheck.py` exits 0 in-container, the image
@@ -70,7 +70,7 @@ Still open and untouched by this run: the Q-01 14-day shadow soak itself
 listed in the instruction (key rotation, Redis/Binance/CoinDesk hosts,
 probe/sandbox, lock refresh, model training).
 
-## Remaining â€” still true, verified
+## Remaining — still true, verified
 
 - [ ] Live execution: no live-exchange adapter exists; paper only. Out of
   scope until a separately reviewed live deployment.
@@ -138,7 +138,7 @@ probe/sandbox, lock refresh, model training).
   baseline was re-recorded with the rounded recorder and the determinism
   suite passes on both platforms. The hash check stays the gate.
 
-## New issues for the next phase â€” in fix order
+## New issues for the next phase — in fix order
 
 1. ~~Remove dead `scripts/run_golden.py` and `scripts/install_mock.py`.~~
    **Resolved (verified 2026-12-09)**: neither file is tracked any more;
@@ -182,7 +182,7 @@ probe/sandbox, lock refresh, model training).
     time window, and `_resolve_signal_outcome` fetches the expiry window
     directly instead of deriving a count. A signal reconciled later than its
     expiry no longer fails the coverage check because of the request size.
-11. Performance report â€” the `1M` candle duration is a fixed 43200 minutes
+11. Performance report — the `1M` candle duration is a fixed 43200 minutes
     (30 days) because a calendar month has no fixed length. The coverage
     check for a monthly signal is therefore approximate. A per-month
     duration derived from the candle timestamps themselves would remove the

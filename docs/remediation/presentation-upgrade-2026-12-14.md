@@ -113,7 +113,8 @@ caller escapes the whole text):
 | S2 | APPROVED | `c5cebec` | G1 2661 passed, 5 skipped, 20 deselected; G2 clean; G3 clean (18 files); G4 94.16%, `domain/presentation.py` 100% | yes | 0 | — |
 | S3 | APPROVED | `95be125` | G1 2665 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.16% | yes | 2 | — |
 | S4 | APPROVED | `f6e8528` | G1 2669 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.16% | yes | 0 | — |
-| S5 | APPROVED (pending this commit SHA) | this commit | targeted style-pin tests 2 passed; ruff pin `0.13.1` already equals pre-commit rev `v0.13.1` (no config change); no new ruff rules (decision recorded in `docs/presentation-style.md`); full gate before commit | yes | 0 | — |
+| S5 | APPROVED | `c4c0e45` | G1 2671 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.16% | yes | 0 | — |
+| S6 | APPROVED (pending this commit SHA) | this commit | targeted doc-style tests 3 passed after fix (failed before: mojibake marker in `docs/open_issues.md` only; ADR status and link checks passed before and after, no broken links found, none recorded as not present); 4 mojibake em-dashes replaced (lines 9, 73, 141, 185; script evidence S6-mojibake); full gate before commit | yes | 0 | — |
 | S3 | — | — | — | — | — | — |
 | S4 | — | — | — | — | — | — |
 | S5 | — | — | — | — | — | — |

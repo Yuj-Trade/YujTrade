@@ -179,4 +179,22 @@ changes listed in the run file is a contract violation.
 
 ## Documentation conventions
 
-(Added in S6.)
+Enforced by `tests/unit/scripts/test_doc_style.py`:
+
+- **ADR status values.** Every `docs/adr/ADR-*.md` carries a line
+  starting with `Status:` whose value starts with `accepted` or
+  `proposed`. No other status value is introduced by this contract.
+- **File naming.** ADR files are `ADR-<number>-<kebab-case>.md` under
+  `docs/adr/`; other documents are lowercase kebab-case `.md` files
+  under `docs/`; remediation run files live under `docs/remediation/`
+  as `<topic>-<YYYY-MM-DD>.md`.
+- **Link style.** Every relative Markdown link in `README.md`,
+  `CLAUDE.md`, and `docs/**/*.md` resolves to an existing file
+  (external `http`/`https` links, `mailto:` links, and pure `#anchor`
+  links are ignored; `#fragments` are stripped before resolving).
+  A broken link is fixed only by pointing it at the correct existing
+  file; documented decisions are never deleted to make a link pass.
+- **Encoding.** No file under `docs/`, and neither `README.md` nor
+  `CLAUDE.md`, may contain mojibake markers: the mis-decoded em-dash
+  sequence starting with U+00E2 followed by U+20AC, or either of
+  U+00C3 or U+00C2 (each as a literal character in the file).
