@@ -665,3 +665,10 @@ there with gate counts; SHAs are collected in S15.
   POINTER_CHANGED, urgent owner decision OD-INC1-B; old pointer
   values unknown, nothing restored or deleted. Details in the run
   file INC-1 section.
+- 2026-12-14 S5-A script-test guard: file
+  `tests/unit/scripts/conftest.py` plus run-file/log updates. Script
+  unit tests now raise on any real training, promotion against a
+  repository-root registry, or network fetch; tmp_path registries
+  still work. Targeted folder run: 77 passed, only the four saved
+  S5 WIP tests failed (awaiting S5-B/C); full gates run at S5
+  completion.

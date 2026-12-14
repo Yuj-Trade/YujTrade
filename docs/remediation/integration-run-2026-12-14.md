@@ -168,7 +168,18 @@ store is only populated manually until scheduled); new
 manual population. After: one warning per missing flag, each naming
 its flag. Test-first: extraction-flag test failed before (0 matched)
 and passed after.
-| S5 | — | — | — | — | — | — |
+| S5 | IN PROGRESS (S5-A committed; B/C/D/E pending) | — | S5-A targeted: scripts folder 77 passed, 4 failed (only the saved S5 WIP tests awaiting S5-B/C; no real training — run took 61s); full gates at S5 completion | yes | 0 | — |
+
+S5-A guard note: `tests/unit/scripts/conftest.py` replaces
+`ModelManager.train_model`, `ModelTrainer.train_all_models` /
+`train_and_save_model` / `dry_run` (on the `scripts.train_models`
+module instance), `ArtifactRegistry.promote_version`, and
+`MarketDataProvider.fetch_ohlcv_data` with recording raisers. One
+recorded refinement: `promote_version` is allowed only when the
+registry root is outside the repository (tmp_path), enforcing rule
+1.7; a repository-root registry raises. Existing lifecycle tests
+use tmp_path registries and injected doubles, so they pass
+unchanged.
 | S6 | — | — | — | — | — | — |
 | S7 | — | — | — | — | — | — |
 | S8 | — | — | — | — | — | — |
