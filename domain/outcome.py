@@ -101,7 +101,7 @@ def resolve_signal_outcome(
     target: float,
     created_at: datetime,
     expiry_hours: float,
-    candle_duration: timedelta,
+    candle_duration: timedelta | Sequence[timedelta],
 ) -> Resolution:
     normalized_side = side.lower()
     if normalized_side not in {"buy", "sell"}:
@@ -110,17 +110,24 @@ def resolve_signal_outcome(
         raise ValueError("created_at must be timezone-aware")
     if expiry_hours <= 0:
         raise ValueError("expiry_hours must be positive")
-    if candle_duration <= timedelta(0):
+    if isinstance(candle_duration, timedelta):
+        duration_list = [candle_duration]
+    else:
+        duration_list = list(candle_duration)
+    if not duration_list or any(item <= timedelta(0) for item in duration_list):
         raise ValueError("candle_duration must be positive")
+
+    def _duration_at(index: int) -> timedelta:
+        return duration_list[min(index, len(duration_list) - 1)]
 
     end_at = created_at + timedelta(hours=expiry_hours)
     entry_volume = first_candle_quote_volume(candles, created_at)
     window = _window_candles(candles, created_at, end_at)
     if not window:
         return Resolution(_NO_DATA, None, None, 0, entry_volume)
-    if window[0][0] > created_at + candle_duration:
+    if window[0][0] > created_at + _duration_at(0):
         return Resolution(_NO_DATA, None, None, 0, entry_volume)
-    if window[-1][0] + candle_duration < end_at:
+    if window[-1][0] + _duration_at(len(window) - 1) < end_at:
         return Resolution(_NO_DATA, None, None, 0, entry_volume)
 
     hit = _first_barrier_hit(window, normalized_side, stop, target)

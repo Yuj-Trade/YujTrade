@@ -45,6 +45,20 @@ def _require_series(values: Sequence[float], name: str) -> None:
         _require_finite(value, name)
 
 
+def durations_from_timestamps(
+    timestamps: Sequence[datetime], fallback_minutes: float
+) -> tuple[list[float], str]:
+    _require_positive(fallback_minutes, "fallback_minutes")
+    if len(timestamps) < 2:
+        return [float(fallback_minutes)], "fixed_fallback"
+    durations = [
+        (current - previous).total_seconds() / 60.0
+        for previous, current in zip(timestamps, timestamps[1:], strict=False)
+    ]
+    durations.append(durations[-1])
+    return durations, "timestamps"
+
+
 @dataclass(frozen=True)
 class ResolutionRecord:
     signal_id: str

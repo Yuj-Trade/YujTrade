@@ -239,6 +239,11 @@ look for an unclosed ledger/scheduler instance first.
   hash; a changed hash means the data or a parameter changed.
 - The full definitions and the arithmetic: `docs/performance-worked-example.md`
   and `docs/adr/ADR-0009-performance-metrics.md`.
+- The report `coverage` block carries `duration_source`: for `1M` records
+  it is `timestamps` when at least two monthly timestamps are present
+  (per-candle durations are the actual month lengths, with the last candle
+  reusing the previous duration) or `fixed_fallback` otherwise; for other
+  timeframes it is `fixed`. The fixed `1M` constant itself is unchanged.
 
 ### Configuration keys
 

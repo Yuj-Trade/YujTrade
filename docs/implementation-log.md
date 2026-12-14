@@ -707,3 +707,11 @@ there with gate counts; SHAs are collected in S15.
   change. The unified cache key and the PK-upserting OHLCV store
   already deduplicate (archived cache-store change); evidence in
   the run file S10 note.
+- 2026-12-14 S11 per-candle duration for 1M coverage: files
+  `domain/performance.py`, `domain/outcome.py`,
+  `application/performance_report.py`, `services/trading_service.py`,
+  3 new test files (8 tests), 2 worked-example coverage pins
+  updated, `docs/runbook.md`, `docs/open_issues.md` (item 11
+  resolved), plus this log and the run file. Behavior: 1M coverage
+  uses actual month lengths from timestamps; constant unchanged.
+  Gates: see run file.

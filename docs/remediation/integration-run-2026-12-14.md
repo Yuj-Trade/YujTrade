@@ -209,7 +209,15 @@ note for the owner: a cached entry warmer than the requested limit
 is returned unsliced, and a smaller-limit warm entry does not serve
 a larger later request in the same cycle (one extra source fetch);
 changing either is a separate proposal-worthy behavior change.
-| S11 | — | — | — | — | — | — |
+| S11 | APPROVED (pending commit) | — | targeted monthly/performance/outcome 114 passed (fail-before: import error + 5 failures); full gates incl. slow x2 before commit | yes | 1 | — |
+
+S11 exact-name trace (continuation a): `PerformanceConfig` had no
+candle-duration field (new optional
+`monthly_duration_fallback_minutes`, production value sourced from
+`candle_duration("1M")`); the coverage caller is
+`TradingService._resolve_signal_outcome` (`candle_duration` at its
+line 1032, scalar path unchanged for non-`1M`); the line-1396 caller
+is `_last_closed_candle` (paper mark price, unchanged).
 | S12 | — | — | — | — | — | — |
 | S13 | — | — | — | — | — | — |
 | S14 | — | — | — | — | — | — |

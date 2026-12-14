@@ -186,11 +186,15 @@ probe/sandbox, lock refresh, model training).
     time window, and `_resolve_signal_outcome` fetches the expiry window
     directly instead of deriving a count. A signal reconciled later than its
     expiry no longer fails the coverage check because of the request size.
-11. Performance report — the `1M` candle duration is a fixed 43200 minutes
-    (30 days) because a calendar month has no fixed length. The coverage
-    check for a monthly signal is therefore approximate. A per-month
-    duration derived from the candle timestamps themselves would remove the
-    approximation.
+11. ~~Performance report — the `1M` candle duration is a fixed 43200
+    minutes.~~ **Resolved 2026-12-14** (integration run v2 S11). The
+    fixed constant is unchanged for other uses, but the `1M` coverage
+    input now derives per-candle durations from the candle timestamps
+    themselves (`domain.performance.durations_from_timestamps`, last
+    candle reusing the previous duration, fixed fallback below two
+    timestamps); the report coverage block carries `duration_source`.
+    Tests: `test_monthly_durations`, `test_monthly_coverage_resolution`,
+    `test_performance_duration_source`.
 12. ~~Sharpe in `scripts/run_holdout.py` is a different quantity.~~ **Resolved 2026-10-29**
     (`447b8bf`). The report is `holdout-v2`: the top-level `sharpe` is the
     unified annualised value from `domain/performance.py`, and the previous

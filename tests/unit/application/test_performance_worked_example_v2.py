@@ -140,6 +140,7 @@ def test_the_v2_profile_and_coverage_are_pinned():
         "legacy_resolutions_included": False,
         "legacy_full_fill_records": 0,
         "unfilled_trades": 0,
+        "duration_source": "fixed",
     }
     assert report.equity_source == "signal_model"
 

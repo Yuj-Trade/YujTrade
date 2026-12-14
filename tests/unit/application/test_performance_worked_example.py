@@ -130,5 +130,6 @@ def test_the_worked_example_records_the_legacy_profile():
         "legacy_resolutions_included": False,
         "legacy_full_fill_records": 3,
         "unfilled_trades": 0,
+        "duration_source": "fixed",
     }
     assert report.equity_source == "signal_model"

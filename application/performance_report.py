@@ -12,6 +12,7 @@ from domain.costs import (
 from domain.performance import (
     ClosedTrade,
     ResolutionRecord,
+    durations_from_timestamps,
     equity_curve,
     expectancy,
     fixed_fraction_return,
@@ -43,6 +44,7 @@ class PerformanceConfig:
     periods_per_year: float
     min_trades_for_ratios: int
     cost_profile: CostProfile | None = None
+    monthly_duration_fallback_minutes: float = 43200.0
 
     def effective_profile(self) -> CostProfile:
         if self.cost_profile is not None:
@@ -93,7 +95,7 @@ class PerformanceReport:
     data_hash: str
     config_hash: str
     equity_source: str = "signal_model"
-    coverage: dict[str, int | bool] | None = None
+    coverage: dict[str, int | bool | str] | None = None
     legacy_resolutions_note: str = LEGACY_RESOLUTIONS_NOTE
 
     def to_dict(self) -> dict[str, object]:
@@ -210,6 +212,21 @@ def build_performance_report(
     final_equity = curve[-1]
     total_return = (final_equity / config.initial_cash) - 1.0
     parameters = _parameters(config, profile)
+    if any(record.timeframe == "1M" for record in included):
+        monthly_timestamps = sorted(
+            {
+                stamp
+                for record in included
+                if record.timeframe == "1M"
+                for stamp in (record.created_at, record.exit_at)
+                if stamp is not None
+            }
+        )
+        _durations, duration_source = durations_from_timestamps(
+            monthly_timestamps, config.monthly_duration_fallback_minutes
+        )
+    else:
+        duration_source = "fixed"
 
     return PerformanceReport(
         report_version=REPORT_VERSION,
@@ -247,6 +264,7 @@ def build_performance_report(
             "legacy_resolutions_included": False,
             "legacy_full_fill_records": legacy_full_fill,
             "unfilled_trades": unfilled,
+            "duration_source": duration_source,
         },
     )
 

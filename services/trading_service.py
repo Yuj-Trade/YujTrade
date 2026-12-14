@@ -30,7 +30,7 @@ from domain.outcome import (
     observe_signal_barrier,
     resolve_signal_outcome,
 )
-from domain.performance import RESOLVER_VERSION, ResolutionRecord
+from domain.performance import RESOLVER_VERSION, ResolutionRecord, durations_from_timestamps
 from domain.types import SignalDraft
 from modeling.learner import ModelLearner
 from modeling.model_manager import ModelDataProvider, ModelManager
@@ -98,6 +98,7 @@ def build_performance_config(config_manager: ConfigManager) -> PerformanceConfig
             )
         ),
         cost_profile=build_cost_profile(config_manager),
+        monthly_duration_fallback_minutes=candle_duration("1M").total_seconds() / 60.0,
     )
 
 
@@ -1041,6 +1042,19 @@ class TradingService(ModelDataProvider):
             logger.debug(f"Resolution candles fetch failed: {e}")
             frame = None
         candles = _frame_candles(frame)
+        duration_value: timedelta | list[timedelta] = duration
+        if timeframe == "1M" and candles:
+            window_timestamps = sorted(
+                {
+                    candle["timestamp"]
+                    for candle in candles
+                    if created_at <= candle["timestamp"] <= window_end
+                }
+            )
+            minute_durations, _source = durations_from_timestamps(
+                window_timestamps, duration.total_seconds() / 60.0
+            )
+            duration_value = [timedelta(minutes=minutes) for minutes in minute_durations]
         if not candles:
             if now < window_end:
                 return None
@@ -1052,7 +1066,7 @@ class TradingService(ModelDataProvider):
                 target,
                 created_at=created_at,
                 expiry_hours=expiry_hours,
-                candle_duration=duration,
+                candle_duration=duration_value,
             )
         return resolve_signal_outcome(
             candles,
@@ -1062,7 +1076,7 @@ class TradingService(ModelDataProvider):
             target,
             created_at=created_at,
             expiry_hours=expiry_hours,
-            candle_duration=duration,
+            candle_duration=duration_value,
         )
 
     async def _store_resolution(
