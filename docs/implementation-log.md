@@ -650,3 +650,10 @@ there with gate counts; SHAs are collected in S15.
   (4 tests added, real SchedulerStore), `docs/runbook.md`,
   `docs/open_issues.md`, plus this log and the run file. Gates: see
   run file (full gate green after commit 1; see run file for final).
+- 2026-12-14 C0 handover verification (continuation brief): files
+  the run file (S0-S4 statuses corrected to COMMITTED, owner
+  push recorded, handover differences logged) plus this log; no
+  tests run for this documentation correction. S5 uncommitted work
+  was saved to evidence (`S5-wip.patch` and a copy of the untracked
+  S5 test file) before any change. Push range
+  `a397c34..22a2d5d` verified with no foreign or secret-like path.

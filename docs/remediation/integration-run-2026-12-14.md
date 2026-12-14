@@ -21,6 +21,16 @@ Foreign change (not made by this run, never staged/edited/reverted):
 at S0: 1 file changed, 1 insertion(+), 1 deletion(-) (generated-at
 timestamp only). Confirmed unchanged in S15.
 
+Owner-authorized push (recorded at C0): during S5 the owner
+instructed "push the repository"; `main` was fast-forwarded to
+`origin/main` (`a397c34..22a2d5d`, 19 commits, verified at C0 with
+`git ls-remote --heads origin main` equal to local HEAD). This one
+owner-authorized action overrides rules 1.14 and 1.16 of the v2
+brief for that push only; the no-push rules otherwise stood and
+stand. The pushed range contains no foreign-file change and no
+secret-like path (checked with `git diff --stat
+a397c34..22a2d5d` at C0; 33 files, presentation + v2 S0-S4).
+
 Presence check at S0 (P9): requirements.lock PRESENT,
 openspec/ PRESENT, openspec/AGENTS.md PRESENT,
 tests/golden/golden.sha256 PRESENT, artifacts/ PRESENT,
@@ -52,6 +62,23 @@ before this brief arrived, 664.86s; second run 675.04s);
 GATE-GOLDEN no diff. GATE-TEST/GATE-COV were run as one combined
 invocation with identical counts.
 
+## Handover verification (C0, continuation brief)
+
+Checked at C0 against the handover state (0.4-0.6): HEAD
+`22a2d5db61e0c64f5e19f47552cccd724caddb3d` equals `origin/main`;
+branches are exactly `baseline/pre-agent` and `main`; the foreign
+file is the only pre-existing modification besides the uncommitted
+S5 work (saved to evidence before any change: `S5-wip.patch` plus a
+copy of the untracked S5 test file). Differences found:
+
+- 0.4 wording CORRECTED: "S0 baseline at f6dd9af" is the start HEAD
+  recorded at S0; the v2 S0 commit itself is in `git log` (filled
+  into the SHA column only at S15). S1-S4 commit subjects and order
+  match `git log --oneline` exactly.
+- 0.5 CONFIRMED at C0 start: S0-S4 rows still read "pending commit"
+  in this file; C0 corrects them to COMMITTED above.
+- 0.6 CONFIRMED: recomputed golden hashes equal the values in 0.6.
+
 ## Premise table
 
 | Premise | Verdict | Evidence |
@@ -71,8 +98,8 @@ invocation with identical counts.
 
 | Step | Status | SHA | Gate counts | Golden unchanged | Changed text | Blocked reason |
 |---|---|---|---|---|---|---|
-| S0 | APPROVED (pending commit) | — | TEST 2674 passed/5 skipped/20 deselected; COV 94.16%; LINT clean; TYPES clean; SLOW 20 passed x2 | yes | 0 | — |
-| S1 | APPROVED (pending commit) | — | docs-only; gates before commit | yes | 0 | — |
+| S0 | COMMITTED | — | TEST 2674 passed/5 skipped/20 deselected; COV 94.16%; LINT clean; TYPES clean; SLOW 20 passed x2 | yes | 0 | — |
+| S1 | COMMITTED | — | docs-only; gates before commit | yes | 0 | — |
 
 S1 named-path check: every backticked path-like token in CLAUDE.md,
 README.md, and docs/open_issues.md was existence-checked (evidence
@@ -81,8 +108,8 @@ tokens are marked "not present in repository" in that evidence list
 and are /tmp evidence files, bot commands, URLs, runtime files, or
 files the text itself documents as removed. No genuine repository
 file path named as existing was missing.
-| S2 | APPROVED (pending commit) | — | targeted security tests 25 passed (3 new; legacy test failed before with 0 error logs); full gate before commit | yes | 1 | — |
-| S3 | APPROVED (pending commit) | — | targeted security+startup 44 passed (5 new; failed before on missing symbols); full gate before commit | yes | 2 | — |
+| S2 | COMMITTED | — | targeted security tests 25 passed (3 new; legacy test failed before with 0 error logs); full gate before commit | yes | 1 | — |
+| S3 | COMMITTED | — | targeted security+startup 44 passed (5 new; failed before on missing symbols); full gate before commit | yes | 2 | — |
 
 S3 note: `_check_startup_dependencies` runs after
 `create_trading_stack()` (main.py:364,372) but before the bot starts,
@@ -92,7 +119,7 @@ cleanup-after-refusal contract, so only the flag check lives there.
 Changed logged text (2): the new critical salt-refusal line in
 `build_secrets_encryptor` and the new startup error naming
 `secret.salt` (before: a fresh salt was silently created).
-| S4 | APPROVED (pending commit 2) | — | commit 1 full gate 2685 passed; commit 2 targeted extraction tests 9 passed; full gate before commit 2 | yes | 2 | — |
+| S4 | COMMITTED | — | commit 1 full gate 2685 passed; commit 2 targeted extraction tests 9 passed; full gate before commit 2 | yes | 2 | — |
 
 S4 changed logged text (2): llm warning reworded (no longer claims the
 store is only populated manually until scheduled); new
