@@ -715,6 +715,10 @@ there with gate counts; SHAs are collected in S15.
   pre-existing protocol tests retained), Part C BLOCKED (deferred
   proposals not scaffolded, CLI absent; open_issues items 6, 8, 14
   marked awaiting owner approval). Gates: see run file.
+- 2026-12-14 S13 golden hash drift verdict: documentation only.
+  The `golden.sha256` signals entry (`8f7173b7...`) does not match
+  the computed file hash (`5fb62233...`); the backtest entry
+  matches; neither file was edited. Details in the run file.
 - 2026-12-14 S11 per-candle duration for 1M coverage: files
   `domain/performance.py`, `domain/outcome.py`,
   `application/performance_report.py`, `services/trading_service.py`,

@@ -235,6 +235,20 @@ approval; it was not validated or implemented in this run because
 the `openspec` CLI is absent on this host (`openspec --version`:
 not recognized; node/npx present but installing the CLI would need
 a network download). Part A is BLOCKED for that reason.
-| S13 | — | — | — | — | — | — |
+| S13 | APPROVED (pending commit) | — | documentation only; golden hashes recomputed (see verdict) | yes | 0 | — |
+
+S13 verdict: `tests/golden/golden.sha256` entry for
+`signals_baseline.json` is
+`8f7173b71a7cb9bf503a4363542f7319425a3717d0296239d25088d0d75d265a`,
+while the computed file hash is
+`5fb62233d3134f7d50d6b1740527f7fd5d3f849dc49d66fffabc92aeba613e19`
+— they do not match (pre-existing drift, already recorded in
+open_issues R5; neither file was edited). The `backtest_baseline.json`
+entry does match. The manifest has no entry for
+`backtest_cost_v2_baseline.json`. Environment item: open_issues R5
+records a sandbox venv trampoline pointing at a missing base
+interpreter in that earlier environment; this run used the
+repository `.venv` interpreter directly (Python 3.13.17) with no
+`PYTHONPATH` workaround.
 | S14 | — | — | — | — | — | — |
 | S15 | — | — | — | — | — | — |
