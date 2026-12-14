@@ -218,7 +218,14 @@ candle-duration field (new optional
 `TradingService._resolve_signal_outcome` (`candle_duration` at its
 line 1032, scalar path unchanged for non-`1M`); the line-1396 caller
 is `_last_closed_candle` (paper mark price, unchanged).
-| S12 | — | — | — | — | — | — |
+| S12 | IN PROGRESS (Part A BLOCKED: openspec CLI absent; Part B pending) | — | — | yes | 0 | openspec CLI absent (Parts A/C validation) |
+
+S12 Part A: `openspec/changes/add-intrabar-outcome-feed/` exists
+(proposal/tasks/design/spec delta) and is recorded as awaiting owner
+approval; it was not validated or implemented in this run because
+the `openspec` CLI is absent on this host (`openspec --version`:
+not recognized; node/npx present but installing the CLI would need
+a network download). Part A is BLOCKED for that reason.
 | S13 | — | — | — | — | — | — |
 | S14 | — | — | — | — | — | — |
 | S15 | — | — | — | — | — | — |
