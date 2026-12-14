@@ -689,3 +689,6 @@ there with gate counts; SHAs are collected in S15.
 - 2026-12-14 S6 trial producer: BLOCKED, no code change. A tracked
   production scan for `HyperparameterOptimizer(` found no caller
   (evidence `S6-grep.txt`); the entrypoint needs an owner decision.
+- 2026-12-14 S7 validate_study empty-study test: file
+  `tests/unit/scripts/test_validate_study.py` (1 test added, passes
+  immediately; no production change). Gates: see run file.
