@@ -190,7 +190,25 @@ unchanged.
 | S7 | APPROVED (pending commit) | — | targeted validate_study test 1 passed immediately (failing-first does not apply: no production line changes); full gate before commit | yes | 0 | — |
 | S8 | APPROVED (pending commit) | — | targeted live-path guards 4 passed immediately (test-only step; no production gap found); full gate before commit | yes | 0 | — |
 | S9 | APPROVED (pending docs commit) | — | targeted rejection tests 18 passed; full TEST+COV 2704 passed before test commit; docs commit gates targeted | yes | 0 | — |
-| S10 | — | — | — | — | — | — |
+| S10 | BLOCKED | — | no code change; evidence below | yes | 0 | store already deduplicates (S10a condition); unified key already landed |
+
+S10 evidence (premise CORRECTED): `fetch_ohlcv_data` uses one
+unified Redis key without limit
+(`data/data_provider.py:283`, `common/cache.py:41-42`) and the same
+`ohlcv` TTL per timeframe; `_get_higher_tf_data` already just calls
+`fetch_ohlcv_data(symbol, timeframe, limit=200)`
+(`strategy/multi_timeframe.py:65-66`) — there is no separate MTF key
+or TTL to remove. `OhlcvStore` holds one canonical series per
+symbol/timeframe with PK `(symbol, timeframe, ts)` upserts
+(`data/ohlcv_store.py:20,103-110`), i.e. it already deduplicates, so
+S10a records BLOCKED and stops. The archived
+`add-ohlcv-cache-store` proposal (openspec archive, 2026-12-09)
+records dropping `limit` from the key as the fix for open issue 5;
+reintroducing per-limit keys would revert that decision. Residual
+note for the owner: a cached entry warmer than the requested limit
+is returned unsliced, and a smaller-limit warm entry does not serve
+a larger later request in the same cycle (one extra source fetch);
+changing either is a separate proposal-worthy behavior change.
 | S11 | — | — | — | — | — | — |
 | S12 | — | — | — | — | — | — |
 | S13 | — | — | — | — | — | — |

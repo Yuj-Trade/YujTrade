@@ -703,3 +703,7 @@ there with gate counts; SHAs are collected in S15.
   existed), `docs/runbook.md` (legacy regime/meta-label retraining
   procedure, operator action), plus this log and the run file.
   Gates: see run file.
+- 2026-12-14 S10 OHLCV cache deduplication: BLOCKED, no code
+  change. The unified cache key and the PK-upserting OHLCV store
+  already deduplicate (archived cache-store change); evidence in
+  the run file S10 note.
