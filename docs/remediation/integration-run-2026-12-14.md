@@ -186,7 +186,7 @@ registry root is outside the repository (tmp_path), enforcing rule
 use tmp_path registries and injected doubles, so they pass
 unchanged.
 | S3F | APPROVED (pending commit) | — | targeted startup tests incl. cleanup tests; full gate before commit | yes | 0 | — |
-| S6 | — | — | — | — | — | — |
+| S6 | BLOCKED | — | no code change; grep evidence S6-grep (no matches in production) | yes | 0 | trial producer entrypoint needs owner decision |
 | S7 | — | — | — | — | — | — |
 | S8 | — | — | — | — | — | — |
 | S9 | — | — | — | — | — | — |

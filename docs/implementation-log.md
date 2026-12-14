@@ -686,3 +686,6 @@ there with gate counts; SHAs are collected in S15.
   and the run file. The salt check now runs before stack creation
   in `run()`; existing cleanup tests pass unchanged. Gates: see
   run file.
+- 2026-12-14 S6 trial producer: BLOCKED, no code change. A tracked
+  production scan for `HyperparameterOptimizer(` found no caller
+  (evidence `S6-grep.txt`); the entrypoint needs an owner decision.
