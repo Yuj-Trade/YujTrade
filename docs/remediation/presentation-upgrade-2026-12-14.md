@@ -111,7 +111,8 @@ caller escapes the whole text):
 | S0 | APPROVED | `de1a545` | G1 2644 passed, 5 skipped, 20 deselected (with snapshot tests; pre-snapshot baseline 2636 passed); G2 ruff check/format clean; G3 mypy domain clean (17 files); G4 domain coverage 94.09% | yes | 0 | — |
 | S1 | APPROVED | `8bd14c6` | G1 2644 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.09% | yes | 0 | — |
 | S2 | APPROVED | `c5cebec` | G1 2661 passed, 5 skipped, 20 deselected; G2 clean; G3 clean (18 files); G4 94.16%, `domain/presentation.py` 100% | yes | 0 | — |
-| S3 | APPROVED (pending this commit SHA) | this commit | targeted contract+snapshot+markdown 32 passed; new tests failed before (1 failed, 34 stray escapes in Trend/Condition code spans; S3-before evidence); full gate before commit | yes | 2 | — |
+| S3 | APPROVED | `95be125` | G1 2665 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.16% | yes | 2 | — |
+| S4 | APPROVED (pending this commit SHA) | this commit | targeted emoji tests 4 passed on current code (no violation found, no production change); full gate before commit | yes | 0 | — |
 | S3 | — | — | — | — | — | — |
 | S4 | — | — | — | — | — | — |
 | S5 | — | — | — | — | — | — |
