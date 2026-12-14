@@ -707,6 +707,14 @@ there with gate counts; SHAs are collected in S15.
   change. The unified cache key and the PK-upserting OHLCV store
   already deduplicate (archived cache-store change); evidence in
   the run file S10 note.
+- 2026-12-14 S12 intrabar seam and proposals: Part A BLOCKED
+  (existing `add-intrabar-outcome-feed` proposal recorded awaiting
+  owner approval; openspec CLI absent so no validation), Part B
+  `tests/unit/data/test_intrabar_feed.py` additions (null-feed
+  parametrized cases plus a no-production-reference guard; the
+  pre-existing protocol tests retained), Part C BLOCKED (deferred
+  proposals not scaffolded, CLI absent; open_issues items 6, 8, 14
+  marked awaiting owner approval). Gates: see run file.
 - 2026-12-14 S11 per-candle duration for 1M coverage: files
   `domain/performance.py`, `domain/outcome.py`,
   `application/performance_report.py`, `services/trading_service.py`,

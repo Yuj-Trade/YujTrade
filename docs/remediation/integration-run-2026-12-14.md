@@ -218,7 +218,16 @@ candle-duration field (new optional
 `TradingService._resolve_signal_outcome` (`candle_duration` at its
 line 1032, scalar path unchanged for non-`1M`); the line-1396 caller
 is `_last_closed_candle` (paper mark price, unchanged).
-| S12 | IN PROGRESS (Part A BLOCKED: openspec CLI absent; Part B pending) | — | — | yes | 0 | openspec CLI absent (Parts A/C validation) |
+| S12 | BLOCKED (Parts A/C; Part B APPROVED in its test commit) | — | Part B targeted 8 passed; full TEST+COV 2717 passed before Part B commit | yes | 0 | openspec CLI absent (Parts A/C validation and scaffolding) |
+
+S12 Part C: proposals `add-run-level-fetch-memo`,
+`add-feature-store-training-reuse`, and `add-paper-cost-model-fills`
+do not exist under `openspec/changes/` and were not scaffolded,
+because the openspec CLI is absent (unvalidated files must not be
+committed). Each is marked awaiting owner approval in
+`docs/open_issues.md` items 6, 8, and 14. Part B (null-feed contract
+tests, including the pre-existing protocol tests) is committed
+separately.
 
 S12 Part A: `openspec/changes/add-intrabar-outcome-feed/` exists
 (proposal/tasks/design/spec delta) and is recorded as awaiting owner

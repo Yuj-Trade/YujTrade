@@ -166,6 +166,9 @@ probe/sandbox, lock refresh, model training).
    `get_fundamental_data`/`get_onchain_data` hit the network once per
    symbol per timeframe (5x per run). Cache per analysis cycle, not per
    call. Changes fetch timing, so propose before implementing.
+   Awaiting owner approval (proposal `add-run-level-fetch-memo`; not
+   scaffolded at integration run v2 S12 because the openspec CLI is
+   absent on that host).
 7. ~~Sync `sqlite3` in async paths (`SchedulerStore`,
    `IndicatorHistoryWarehouse`, `PaperLedger`).~~ **Resolved**: all three
    stores are on `aiosqlite` (see IMPROVEMENT_REPORT.md Phase 1). Update
@@ -175,6 +178,9 @@ probe/sandbox, lock refresh, model training).
 8. Feature store for training reuse. The Phase 3 prediction trace records
    what the model saw at prediction time; a store that training can consume
    needs its own OpenSpec proposal (`add-feature-store`) before it is built.
+   Awaiting owner approval (proposal `add-feature-store-training-reuse`;
+   not scaffolded at integration run v2 S12 because the openspec CLI is
+   absent on that host).
 9. **Documented as a limitation, 2026-10-29** (`835e677`). Signals the
    tracker resolved with the pre-phase-3 logic are not part of the report.
    Backfilling them would need the non-reproducible current-price fallback,
@@ -212,6 +218,9 @@ probe/sandbox, lock refresh, model training).
     cost, no maker/taker distinction and no slippage model beyond the
     constant rate. The paper engine uses the same two rates, so the report
     and the paper engine agree on the cost, but neither models the fill.
+    Awaiting owner approval (proposal `add-paper-cost-model-fills`; not
+    scaffolded at integration run v2 S12 because the openspec CLI is
+    absent on that host).
 15. **Deferred 2026-10-29** (`198f5ca`, decision G5). The outcome
     notification is only raised on a closed candle, so the delay is the candle
     duration plus the watch interval. The intrabar seam is reserved
