@@ -325,3 +325,9 @@ P-01 decisions, ADR-0011..0014 acceptance, Ourbit/LBank rules,
 validation-threshold confirmation and any `enforce` acceptance,
 the ADR-0016 salt fail-closed review, the S6/S10/S12 decisions
 above, and the S13 golden-manifest decision. None was performed.
+
+Push verification (S15): `git push origin main` fast-forwarded
+`22a2d5d..97b56b7`; `git ls-remote --heads origin main` returned
+`97b56b7fe3d68580927acb95e9288141f33cd189`, equal to local HEAD at
+verification time. This record commit is the only commit ahead of
+`origin/main` afterward and was not pushed (exactly-one-push rule).

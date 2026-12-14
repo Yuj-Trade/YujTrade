@@ -726,7 +726,8 @@ there with gate counts; SHAs are collected in S15.
 - 2026-12-14 S15 final gates and closing record: all gates green
   (2717 passed, coverage 94.20%, slow 20 passed twice, golden
   unchanged); run file completed with SHAs, changed texts, BLOCKED
-  list, and owner list. Push verification recorded separately.
+  list, and owner list. Push `22a2d5d..97b56b7` verified with
+  `git ls-remote` equal to local HEAD at verification time.
 - 2026-12-14 S11 per-candle duration for 1M coverage: files
   `domain/performance.py`, `domain/outcome.py`,
   `application/performance_report.py`, `services/trading_service.py`,
