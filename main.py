@@ -66,12 +66,17 @@ class MainApp:
                 "validation statistics in this release; the setting has no effect."
             )
         veto_mode = str(config_manager.get("event_veto_mode", "off") or "off").strip().lower()
-        if veto_mode in ("shadow", "enforce") and not config_manager.get("llm_enabled", False):
-            logger.warning(
-                "event veto mode is shadow/enforce but llm_enabled is false; "
-                "the veto store is only populated by scripts/extract_events.py "
-                "until extraction is scheduled."
-            )
+        if veto_mode in ("shadow", "enforce"):
+            if not config_manager.get("llm_enabled", False):
+                logger.warning(
+                    "event veto mode is shadow/enforce but llm_enabled is false; "
+                    "the veto cannot run without the LLM client."
+                )
+            if not config_manager.get("event_extraction_enabled", False):
+                logger.warning(
+                    "event veto mode is shadow/enforce but event_extraction_enabled is false; "
+                    "scheduled extraction will not populate the veto store."
+                )
         regime_mode = (
             str(config_manager.get("regime_mode", "heuristic") or "heuristic").strip().lower()
         )

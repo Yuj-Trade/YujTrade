@@ -1103,6 +1103,11 @@ timestamps fall on the correct side. Roll back by setting
 
 ### 25.5 Startup warnings
 
-Shadow/enforce veto without `llm_enabled` logs one startup warning:
-the store may still be populated by the manual script. See section 21
-for the meta-label startup refusal (exit 2 without the feature store).
+For the veto to operate on scheduled extraction, three flags must be
+on: `event_veto_mode` (`shadow` or `enforce`), `llm_enabled`, and
+`event_extraction_enabled`. When the mode is `shadow`/`enforce`, a
+missing `llm_enabled` logs a startup warning naming `llm_enabled`, and
+a missing `event_extraction_enabled` logs a startup warning naming
+`event_extraction_enabled`; both may fire. The store may still be
+populated by the manual script. See section 21 for the meta-label
+startup refusal (exit 2 without the feature store).

@@ -137,8 +137,66 @@ def test_event_veto_without_llm_warns_once():
         app._check_startup_dependencies(config)
     finally:
         logger.remove(handler_id)
-    matched = [event for event in events if "event veto" in event.lower()]
+    matched = [event for event in events if "llm_enabled" in event]
     assert len(matched) == 1
+
+
+def _warning_events(app, config):
+    from config.logger import logger
+
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        app._check_startup_dependencies(config)
+    finally:
+        logger.remove(handler_id)
+    return events
+
+
+def test_veto_warning_names_llm_flag():
+    app = _app_with_regime(None, True)
+    config = _Config(
+        {
+            "meta_label_mode": "off",
+            "event_veto_mode": "enforce",
+            "llm_enabled": False,
+            "event_extraction_enabled": True,
+        }
+    )
+    matched = [event for event in _warning_events(app, config) if "llm_enabled" in event]
+    assert len(matched) == 1
+
+
+def test_veto_warning_names_extraction_flag():
+    app = _app_with_regime(None, True)
+    config = _Config(
+        {
+            "meta_label_mode": "off",
+            "event_veto_mode": "shadow",
+            "llm_enabled": True,
+            "event_extraction_enabled": False,
+        }
+    )
+    matched = [
+        event for event in _warning_events(app, config) if "event_extraction_enabled" in event
+    ]
+    assert len(matched) == 1
+
+
+def test_no_veto_warning_when_mode_off():
+    app = _app_with_regime(None, True)
+    config = _Config(
+        {
+            "meta_label_mode": "off",
+            "event_veto_mode": "off",
+            "llm_enabled": False,
+            "event_extraction_enabled": False,
+        }
+    )
+    events = _warning_events(app, config)
+    assert not any(
+        "llm_enabled" in event or "event_extraction_enabled" in event for event in events
+    )
 
 
 def test_event_veto_off_without_llm_does_not_warn():
