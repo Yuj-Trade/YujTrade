@@ -657,3 +657,11 @@ there with gate counts; SHAs are collected in S15.
   was saved to evidence (`S5-wip.patch` and a copy of the untracked
   S5 test file) before any change. Push range
   `a397c34..22a2d5d` verified with no foreign or secret-like path.
+- 2026-12-14 INC-1 audit (audit only, no test runs): the previous S5
+  fail-before run executed real training (9753.28s, invalid evidence
+  per continuation rule 1.9). Inventory of `artifacts/`, `runs/`,
+  `logs/` (1030 files, 347 in the incident window) and 40 artifact
+  pointers (25 xgboost pointers changed) classifies INC-1 as
+  POINTER_CHANGED, urgent owner decision OD-INC1-B; old pointer
+  values unknown, nothing restored or deleted. Details in the run
+  file INC-1 section.

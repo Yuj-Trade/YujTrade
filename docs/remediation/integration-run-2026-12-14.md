@@ -79,6 +79,47 @@ copy of the untracked S5 test file). Differences found:
   in this file; C0 corrects them to COMMITTED above.
 - 0.6 CONFIRMED: recomputed golden hashes equal the values in 0.6.
 
+## INC-1 audit (2026-12-14, audit only — no test runs)
+
+The S5 fail-before run in the previous brief executed real training
+for about 2 hours 42 minutes (9753.28s, 6 failed / 9 passed): the
+unknown/enforce `_run` tests reached `train_all_models()` for every
+symbol/timeframe because no pre-check existed yet. Per rule 1.9 of
+the continuation brief that evidence is invalid — it caused real
+side effects — and S5 re-records failing-first evidence only with
+the S5-A guard in place (see S5-A/S5-B below).
+
+- Containment (I1): no Python training, S5 test, or pytest process
+  was running at audit time (only unrelated MCP tool processes);
+  nothing was terminated.
+- Window (I2): start `2026-12-14T04:58:09+03:30` (first training log
+  line in the captured fail-before output); end
+  `2026-12-14T10:08:50+03:30` (latest write under `artifacts/`,
+  `runs/`, or `logs/` at inventory time). Recorded correction: the
+  literal "files named S5* in evidence" formula does not describe
+  this host's evidence naming (`v2-S5-before.txt` was created when
+  the run finished; `S5-wip*` are the C0 copies made afterward), so
+  the first-training-log timestamp is used instead.
+- Inventory (I3): 1030 files hashed under `artifacts/`, `runs/`,
+  `logs/` (`INC1-inventory.txt` in evidence; 347 inside the window).
+  `runs/profile_keys.enc.json` was not read or hashed (protected);
+  `runs/ohlcv.db` changed inside the window (mtime
+  `2026-12-14T07:40:12+03:30`). No training report file was written
+  inside the window (both `_run` calls used `report=None`).
+- Pointer state (I4): pointer files are
+  `artifacts/<symbol>/<tf>/<model_type>/current.json`
+  (`modeling/artifacts.py:82-84,192-198`), read as plain JSON only.
+  40 pointers total; 25 changed inside the window, all `xgboost`
+  (LSTM training failed on a `feature_frame` argument before any
+  promotion). New values and times are listed in
+  `INC1-pointers.txt` in evidence.
+- Classification (I5): **POINTER_CHANGED**. Old pointer values are
+  unknown (no pre-incident snapshot was taken). **URGENT — OD-INC1-B**
+  (owner decision): the running bot may load the changed xgboost
+  pointers. Nothing was restored, deleted, or repaired (rules
+  1.6/1.10); every artifact-touching test from here on uses tmp_path
+  roots only (S5-A guard, R11).
+
 ## Premise table
 
 | Premise | Verdict | Evidence |
