@@ -52,3 +52,7 @@ class PortfolioRiskUnavailable(TradingBotException):
 
 class ArtifactIntegrityError(ModelError):
     pass
+
+
+class EncryptionSaltMissingError(TradingBotException):
+    pass

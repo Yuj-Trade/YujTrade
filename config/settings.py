@@ -10,22 +10,16 @@ from common.constants import (
     AnalysisComponent,
 )
 from config.logger import logger
-from utils.security import KeyEncryptor, get_password_from_key_manager
+from utils.security import KeyEncryptor, build_secrets_encryptor, get_password_from_key_manager
 
 
 class SecretsManager:
     ENCRYPTION_PASSWORD = get_password_from_key_manager()
 
     _encryptor = None
+    ENCRYPTOR_SALT_REFUSED = False
     if ENCRYPTION_PASSWORD:
-        try:
-            _encryptor = KeyEncryptor(ENCRYPTION_PASSWORD)
-        except Exception:
-            logger.critical(
-                "Failed to create encryptor. Check your SECRET_ENCRYPTION_PASSWORD "
-                "or mounted secret."
-            )
-            _encryptor = None
+        _encryptor, ENCRYPTOR_SALT_REFUSED = build_secrets_encryptor(ENCRYPTION_PASSWORD)
 
     @staticmethod
     def get_secret(key: str, cast: type = str, default: Any = None) -> Any | None:

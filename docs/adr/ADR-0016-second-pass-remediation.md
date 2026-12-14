@@ -143,3 +143,16 @@ shadow refinement (S2), the explicit outside-universe reason (S5),
 gated portfolio metrics (S6), the reverted shared-connection attempt
 (S7/G-23), and the sandbox-expectation corrections (S14). This ADR's
 second-pass decisions otherwise stand.
+
+## Addendum (2026-12-14, integration run v2 S3) — owner review required
+
+Fail-closed salt handling: when the encryption salt file is missing and
+encrypted material exists (the profile key store, an `ENCRYPTED_*`
+environment name, or an `ENCRYPTED_*` key name in `.env`), startup now
+refuses with exit code 2 instead of silently generating a new salt that
+would make existing encrypted values unreadable. The refusal is exposed
+as `SecretsManager.ENCRYPTOR_SALT_REFUSED` and enforced by
+`MainApp._check_startup_dependencies`; nothing raises at import time.
+This addendum is recorded under the same "owner review required"
+status as this ADR — the status line above is unchanged — and the
+owner must confirm the fail-closed choice.

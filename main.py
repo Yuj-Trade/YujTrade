@@ -36,6 +36,12 @@ class MainApp:
             self.shutdown_event.set()
 
     def _check_startup_dependencies(self, config_manager) -> None:
+        if getattr(SecretsManager, "ENCRYPTOR_SALT_REFUSED", False):
+            logger.error(
+                "Encryption salt is missing at secret.salt and encrypted secrets exist; "
+                "refusing to start. Restore the original salt."
+            )
+            raise SystemExit(2)
         meta_mode = str(config_manager.get("meta_label_mode", "off") or "off").strip().lower()
         if meta_mode in ("shadow", "enforce") and not config_manager.get(
             "feature_store_enabled", False

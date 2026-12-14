@@ -82,7 +82,16 @@ and are /tmp evidence files, bot commands, URLs, runtime files, or
 files the text itself documents as removed. No genuine repository
 file path named as existing was missing.
 | S2 | APPROVED (pending commit) | — | targeted security tests 25 passed (3 new; legacy test failed before with 0 error logs); full gate before commit | yes | 1 | — |
-| S3 | — | — | — | — | — | — |
+| S3 | APPROVED (pending commit) | — | targeted security+startup 44 passed (5 new; failed before on missing symbols); full gate before commit | yes | 2 | — |
+
+S3 note: `_check_startup_dependencies` runs after
+`create_trading_stack()` (main.py:364,372) but before the bot starts,
+with finally-cleanup; the salt refusal is its first check. Moving the
+whole method before stack creation would break the existing
+cleanup-after-refusal contract, so only the flag check lives there.
+Changed logged text (2): the new critical salt-refusal line in
+`build_secrets_encryptor` and the new startup error naming
+`secret.salt` (before: a fresh salt was silently created).
 | S4 | — | — | — | — | — | — |
 | S5 | — | — | — | — | — | — |
 | S6 | — | — | — | — | — | — |

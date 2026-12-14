@@ -636,3 +636,11 @@ there with gate counts; SHAs are collected in S15.
   added), `docs/runbook.md`, `docs/open_issues.md`, plus this log and
   the run file. Behavior: legacy-only password logs one error naming
   both variables and returns None. Gates before commit: see run file.
+- 2026-12-14 S3 salt safety: files `common/exceptions.py`,
+  `utils/security.py`, `config/settings.py`, `main.py`,
+  `tests/unit/utils/test_security.py` (4 tests added),
+  `tests/unit/test_main_startup.py` (1 test added),
+  `docs/adr/ADR-0016-second-pass-remediation.md`,
+  `docs/runbook.md`, plus this log and the run file. Behavior:
+  missing salt with encrypted material is refused (flag + startup
+  exit 2); no material keeps create-as-before. Gates: see run file.

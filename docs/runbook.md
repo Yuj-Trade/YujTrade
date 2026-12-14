@@ -24,6 +24,12 @@ git status --porcelain   # must be empty
   2. Run `python scripts/encrypt_keys.py` to re-encrypt `.env` values.
   3. Restart the bot; watch for `Failed to create encryptor` in logs — it means
      the mounted secret and `.env` values disagree.
+- Back up `secret.salt` together with `.env`: the salt is the only way to
+  decrypt `ENCRYPTED_*` values and the profile key store. When encrypted
+  material exists and the salt file is missing, the bot refuses to start
+  (exit code 2) instead of generating a new salt — restore the original
+  salt from backup. With no encrypted material anywhere, a fresh salt is
+  created as before.
 - Denylist (never commit): `.env`, `secret.salt`, `*.db`, `*.pkl`, `*.keras`,
   `calibration.json`, `signal_history.json`, `runs/`, `artifacts/`, `models/`.
 - Provider behavior keys added by the 2026-10-22 app.log remediation. All three

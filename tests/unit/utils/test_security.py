@@ -1,8 +1,13 @@
+import os
+
 import pytest
 
+from common.exceptions import EncryptionSaltMissingError
 from utils import security
 from utils.security import (
     KeyEncryptor,
+    build_secrets_encryptor,
+    encrypted_material_present,
     generate_key_from_password,
     get_encryption_key,
     get_password_from_key_manager,
@@ -218,3 +223,59 @@ def test_no_variable_returns_none_without_error_log(monkeypatch):
 
     assert result is None
     assert [record for record in records if record["level"].name == "ERROR"] == []
+
+
+def _clear_encrypted_env(monkeypatch):
+    for name in list(os.environ):
+        if name.startswith("ENCRYPTED_"):
+            monkeypatch.delenv(name, raising=False)
+
+
+def test_missing_salt_with_profile_file_raises_and_creates_no_salt(_workdir, monkeypatch):
+    _clear_encrypted_env(monkeypatch)
+    profile_dir = _workdir / "runs"
+    profile_dir.mkdir()
+    (profile_dir / "profile_keys.enc.json").write_text("encrypted-material", encoding="utf-8")
+
+    with pytest.raises(EncryptionSaltMissingError):
+        get_encryption_key(PASSWORD, "secret.salt")
+
+    assert not (_workdir / "secret.salt").exists()
+
+
+def test_missing_salt_without_material_creates_salt(_workdir, monkeypatch):
+    _clear_encrypted_env(monkeypatch)
+    assert encrypted_material_present() is False
+
+    key = get_encryption_key(PASSWORD, "secret.salt")
+
+    assert (_workdir / "secret.salt").exists()
+    assert len((_workdir / "secret.salt").read_bytes()) == 16
+    assert get_encryption_key(PASSWORD, "secret.salt") == key
+
+
+def test_existing_salt_is_reused_unchanged(_workdir, monkeypatch):
+    _clear_encrypted_env(monkeypatch)
+    profile_dir = _workdir / "runs"
+    profile_dir.mkdir()
+    (profile_dir / "profile_keys.enc.json").write_text("encrypted-material", encoding="utf-8")
+    salt = b"fixed-salt-12345"
+    (_workdir / "secret.salt").write_bytes(salt)
+
+    key = get_encryption_key(PASSWORD, "secret.salt")
+
+    assert (_workdir / "secret.salt").read_bytes() == salt
+    assert key == generate_key_from_password(PASSWORD, salt)
+
+
+def test_build_encryptor_reports_refusal(_workdir, monkeypatch):
+    _clear_encrypted_env(monkeypatch)
+    profile_dir = _workdir / "runs"
+    profile_dir.mkdir()
+    (profile_dir / "profile_keys.enc.json").write_text("encrypted-material", encoding="utf-8")
+
+    encryptor, salt_refused = build_secrets_encryptor(PASSWORD)
+
+    assert encryptor is None
+    assert salt_refused is True
+    assert not (_workdir / "secret.salt").exists()

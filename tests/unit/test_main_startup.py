@@ -66,6 +66,22 @@ def test_meta_mode_without_feature_store_refuses_startup(mode):
     assert exc_info.value.code == 2
 
 
+def test_startup_exits_2_when_salt_refused(monkeypatch):
+    from config.logger import logger
+
+    app = _app_with_regime(None, True)
+    monkeypatch.setattr(SecretsManager, "ENCRYPTOR_SALT_REFUSED", True)
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="ERROR")
+    try:
+        with pytest.raises(SystemExit) as exc_info:
+            app._check_startup_dependencies(_Config({}))
+    finally:
+        logger.remove(handler_id)
+    assert exc_info.value.code == 2
+    assert any("secret.salt" in event for event in events)
+
+
 def test_validation_gate_enforce_without_consumer_refuses_startup():
     app = _app_with_regime(None, True)
     config = _Config({"meta_label_mode": "off", "validation_gate_mode": "enforce"})
