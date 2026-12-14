@@ -139,8 +139,8 @@ the S5-A guard in place (see S5-A/S5-B below).
 
 | Step | Status | SHA | Gate counts | Golden unchanged | Changed text | Blocked reason |
 |---|---|---|---|---|---|---|
-| S0 | COMMITTED | — | TEST 2674 passed/5 skipped/20 deselected; COV 94.16%; LINT clean; TYPES clean; SLOW 20 passed x2 | yes | 0 | — |
-| S1 | COMMITTED | — | docs-only; gates before commit | yes | 0 | — |
+| S0 | APPROVED | `12bb58f84676c09a3917372e4e41c0113792e324` | TEST 2674 passed/5 skipped/20 deselected; COV 94.16%; LINT clean; TYPES clean; SLOW 20 passed x2 | yes | 0 | — |
+| S1 | APPROVED | `8ab264403c21edc3d56cc2398c0e4539c5e5840f` | docs-only; gates before commit | yes | 0 | — |
 
 S1 named-path check: every backticked path-like token in CLAUDE.md,
 README.md, and docs/open_issues.md was existence-checked (evidence
@@ -149,8 +149,8 @@ tokens are marked "not present in repository" in that evidence list
 and are /tmp evidence files, bot commands, URLs, runtime files, or
 files the text itself documents as removed. No genuine repository
 file path named as existing was missing.
-| S2 | COMMITTED | — | targeted security tests 25 passed (3 new; legacy test failed before with 0 error logs); full gate before commit | yes | 1 | — |
-| S3 | COMMITTED | — | targeted security+startup 44 passed (5 new; failed before on missing symbols); full gate before commit | yes | 2 | — |
+| S2 | APPROVED | `7c0291cc1b601a8fb2c9aea3f2e027504289b1e9` | targeted security tests 25 passed (3 new; legacy test failed before with 0 error logs); full gate before commit | yes | 1 | — |
+| S3 | APPROVED | `d0ceaefd989101cd8f7ca8f19218f4fe6dfae36c` | targeted security+startup 44 passed (5 new; failed before on missing symbols); full gate before commit | yes | 2 | — |
 
 S3 note: `_check_startup_dependencies` runs after
 `create_trading_stack()` (main.py:364,372) but before the bot starts,
@@ -165,7 +165,7 @@ runs in `run()` before `create_trading_stack()` via
 `_check_salt_refusal()`; `_check_startup_dependencies` keeps the
 same check first, and the remaining startup checks keep their
 existing cleanup behavior unchanged.
-| S4 | COMMITTED | — | commit 1 full gate 2685 passed; commit 2 targeted extraction tests 9 passed; full gate before commit 2 | yes | 2 | — |
+| S4 | APPROVED | `1a35456aad643a4986bbcc4bfddbcfa8a5ca0db6`, `22a2d5db61e0c64f5e19f47552cccd724caddb3d` | commit 1 full gate 2685 passed; commit 2 targeted extraction tests 9 passed; full gate before commit 2 | yes | 2 | — |
 
 S4 changed logged text (2): llm warning reworded (no longer claims the
 store is only populated manually until scheduled); new
@@ -173,7 +173,9 @@ store is only populated manually until scheduled); new
 manual population. After: one warning per missing flag, each naming
 its flag. Test-first: extraction-flag test failed before (0 matched)
 and passed after.
-| S5 | APPROVED (pending docs commit) | — | TEST+COV 2696 passed/5 skipped/20 deselected, COV 94.16%; LINT/TYPES clean; SLOW 20 passed x2 (309s, 373s); fail-before with guard 6 failed by assertion (S5B-before evidence) | yes | 5 | — |
+| C0 | APPROVED | `c82598336af264f04d679c17a414350e8d829782` | docs-only handover correction; targeted doc tests 10 passed | yes | 0 | — |
+| INC-1 | APPROVED (audit record) | `441ee8343e358b95a5d7455aa95c4b5a28953e6c` | audit only, no test runs | yes | 0 | — |
+| S5 | APPROVED | `ae8a858b26a40db0975b020a747a09f13eb7f8f6`, `a1bf1a5c06e46a4ecb853182efc527aaac42df96`, `2bf9492493b25de9ba91ee4e26e9318ec3143113` | TEST+COV 2696 passed/5 skipped/20 deselected, COV 94.16%; LINT/TYPES clean; SLOW 20 passed x2 (309s, 373s); fail-before with guard 6 failed by assertion (S5B-before evidence) | yes | 5 | — |
 
 S5-A guard note: `tests/unit/scripts/conftest.py` replaces
 `ModelManager.train_model`, `ModelTrainer.train_all_models` /
@@ -185,12 +187,12 @@ registry root is outside the repository (tmp_path), enforcing rule
 1.7; a repository-root registry raises. Existing lifecycle tests
 use tmp_path registries and injected doubles, so they pass
 unchanged.
-| S3F | APPROVED (pending commit) | — | targeted startup tests incl. cleanup tests; full gate before commit | yes | 0 | — |
-| S6 | BLOCKED | — | no code change; grep evidence S6-grep (no matches in production) | yes | 0 | trial producer entrypoint needs owner decision |
-| S7 | APPROVED (pending commit) | — | targeted validate_study test 1 passed immediately (failing-first does not apply: no production line changes); full gate before commit | yes | 0 | — |
-| S8 | APPROVED (pending commit) | — | targeted live-path guards 4 passed immediately (test-only step; no production gap found); full gate before commit | yes | 0 | — |
-| S9 | APPROVED (pending docs commit) | — | targeted rejection tests 18 passed; full TEST+COV 2704 passed before test commit; docs commit gates targeted | yes | 0 | — |
-| S10 | BLOCKED | — | no code change; evidence below | yes | 0 | store already deduplicates (S10a condition); unified key already landed |
+| S3F | APPROVED | `820b61e31b24d9040c428897ac73ca8bcb15ecb3` | targeted startup tests incl. cleanup tests; full gate before commit | yes | 0 | — |
+| S6 | BLOCKED | `859fca4991d4ddaac9444a9d82b608ee29642bd8` (docs record; no code change) | no code change; grep evidence S6-grep (no matches in production) | yes | 0 | trial producer entrypoint needs owner decision |
+| S7 | APPROVED | `69c7e59819e2d54f4eb27bc8879c60a9899e0aec` | targeted validate_study test 1 passed immediately (failing-first does not apply: no production line changes); full gate before commit | yes | 0 | — |
+| S8 | APPROVED | `08ec5749e902287e3670ea8b33bb9a343e6008bf` | targeted live-path guards 4 passed immediately (test-only step; no production gap found); full gate before commit | yes | 0 | — |
+| S9 | APPROVED | `1840c360c7f13f9f8fd5bdc8c8dc0371309f0147`, `da51b146bd6c686f25f53942945e0e55db18a97d` | targeted rejection tests 18 passed; full TEST+COV 2704 passed before test commit; docs commit gates targeted | yes | 0 | — |
+| S10 | BLOCKED | `70f5e38a4590f0c0e48e3d70d5c3c674b8ba62a0` (docs record; no code change) | no code change; evidence below | yes | 0 | store already deduplicates (S10a condition); unified key already landed |
 
 S10 evidence (premise CORRECTED): `fetch_ohlcv_data` uses one
 unified Redis key without limit
@@ -209,7 +211,7 @@ note for the owner: a cached entry warmer than the requested limit
 is returned unsliced, and a smaller-limit warm entry does not serve
 a larger later request in the same cycle (one extra source fetch);
 changing either is a separate proposal-worthy behavior change.
-| S11 | APPROVED (pending commit) | — | targeted monthly/performance/outcome 114 passed (fail-before: import error + 5 failures); full gates incl. slow x2 before commit | yes | 1 | — |
+| S11 | APPROVED | `d51379ff02874363e79df5a387450883c994c832` | targeted monthly/performance/outcome 114 passed (fail-before: import error + 5 failures); full gates incl. slow x2 before commit | yes | 1 | — |
 
 S11 exact-name trace (continuation a): `PerformanceConfig` had no
 candle-duration field (new optional
@@ -218,7 +220,7 @@ candle-duration field (new optional
 `TradingService._resolve_signal_outcome` (`candle_duration` at its
 line 1032, scalar path unchanged for non-`1M`); the line-1396 caller
 is `_last_closed_candle` (paper mark price, unchanged).
-| S12 | BLOCKED (Parts A/C; Part B APPROVED in its test commit) | — | Part B targeted 8 passed; full TEST+COV 2717 passed before Part B commit | yes | 0 | openspec CLI absent (Parts A/C validation and scaffolding) |
+| S12 | BLOCKED (Parts A/C; Part B APPROVED) | `4ae03deb0c3d4df4f738208ad3827df612c0d6c8`, `dfb4b505da9a8db1ae936a3b864e585be3dbeaf7`, `56d87af8b75c4c5457e0f8be77f4eecb67c5bf13` | Part B targeted 8 passed; full TEST+COV 2717 passed before Part B commit | yes | 0 | openspec CLI absent (Parts A/C validation and scaffolding) |
 
 S12 Part C: proposals `add-run-level-fetch-memo`,
 `add-feature-store-training-reuse`, and `add-paper-cost-model-fills`
@@ -235,7 +237,7 @@ approval; it was not validated or implemented in this run because
 the `openspec` CLI is absent on this host (`openspec --version`:
 not recognized; node/npx present but installing the CLI would need
 a network download). Part A is BLOCKED for that reason.
-| S13 | APPROVED (pending commit) | — | documentation only; golden hashes recomputed (see verdict) | yes | 0 | — |
+| S13 | APPROVED | `19b6c3ab48cfd5bd030640d3190cee0f518bcd5d` | documentation only; golden hashes recomputed (see verdict) | yes | 0 | — |
 
 S13 verdict: `tests/golden/golden.sha256` entry for
 `signals_baseline.json` is
@@ -250,7 +252,7 @@ records a sandbox venv trampoline pointing at a missing base
 interpreter in that earlier environment; this run used the
 repository `.venv` interpreter directly (Python 3.13.17) with no
 `PYTHONPATH` workaround.
-| S14 | APPROVED (pending commit) | — | docs-only sync; targeted doc/dead-code tests before commit | yes | 0 | — |
+| S14 | APPROVED | `e863a025eca0d3ae8cad175aa77090bc150be499` | docs-only sync; targeted doc/dead-code tests before commit | yes | 0 | — |
 
 S14: `docs/operator_pending.md` section 20 registers OD-INC1-B
 (urgent), the salt-review, S6, S10 residual, S12C approvals, the S13
@@ -258,4 +260,68 @@ verdict, G-24, and P-01 exactly once each, updates the stale A4
 threshold bullet to the S5 wired-shadow reality, and cross-refers
 G-13/G-25/G-26 to their existing sections. All other section-1.6
 items were already present in sections 1-19 and were not duplicated.
-| S15 | — | — | — | — | — | — |
+| S15 | APPROVED (pending closing commit) | this commit | TEST+COV 2717 passed/5 skipped/20 deselected COV 94.20%; LINT/TYPES clean; SLOW 20 passed x2; no-comments+architecture 7 passed | yes | 0 | — |
+
+
+## Final record (S15)
+
+Final gates at S15: GATE-TEST+COV 2717 passed, 5 skipped,
+20 deselected, 0 xfailed, domain coverage 94.20%; GATE-LINT clean
+(`python -m ruff check .` and `format --check .`); GATE-TYPES clean
+(18 files); GATE-SLOW 20 passed twice; GATE-GOLDEN hashes equal the
+S0 values in section 0.6; `test_no_comments` and
+`test_architecture` green (7 passed). Branch list equals the S0
+baseline (`baseline/pre-agent`, `main`); `git log
+f6dd9af..HEAD` lists only this run's commits;
+`git status --porcelain` shows only the foreign file.
+
+### Changed rendered or logged text (before -> after)
+
+1. S2 legacy password: before, returning `None` silently; after, one
+   error log: "ENCRYPTION_PASSWORD is set but the legacy name is not
+   read; set SECRET_ENCRYPTION_PASSWORD instead."
+2. S3 salt: before, a missing salt was silently regenerated; after,
+   a critical refusal log naming the salt path, plus the startup
+   error "Encryption salt is missing at secret.salt ..." with exit 2
+   (S3F: before stack creation).
+3. S4 veto warnings: before, one warning saying the store is only
+   populated manually until extraction is scheduled; after, one
+   warning per missing flag, each naming `llm_enabled` or
+   `event_extraction_enabled`.
+4. S5 training script: before, unknown/`enforce` modes were not
+   checked; after, unknown logs the allowed values and `enforce`
+   logs "validation_gate_mode=enforce is not supported: owner
+   acceptance pending (ADR-0018)", both exit 2 before setup.
+   Shadow decisions gain the `validation_gate` entry; the
+   `guard_disabled` branch logs the shadow gate result once.
+5. S5 startup: before, enforce said no promotion path consumes
+   statistics and shadow said the setting has no effect; after,
+   enforce uses the exact S5 wording above and shadow says the gate
+   is evaluated for training promotion with no effect on live
+   signals.
+6. S11 report: before, the coverage block had no duration key;
+   after, it carries `duration_source` (`fixed`, `timestamps`, or
+   `fixed_fallback`).
+
+### BLOCKED list
+
+- S6 trial producer entrypoint needs owner decision (no production
+  caller of `HyperparameterOptimizer(` exists).
+- S10 OHLCV deduplication already landed (unified key + PK-upsert
+  store); residual warm-order behavior needs an owner proposal.
+- S12 Parts A/C: openspec CLI absent, so no validation and no
+  scaffolding; proposals await owner approval. Part B is approved.
+- INC-1 OD-INC1-B (urgent, owner decision): 25 xgboost pointers
+  changed by the incident; old values unknown; nothing restored.
+
+### Owner and operator list
+
+Canonical register: `docs/operator_pending.md` (sections 1-20 after
+S14). Remaining owner-only actions include live activation, key
+rotation and credential-report deletion, runtime-file restoration,
+network training/holdout/soaks/sandbox runs, scheduled-job and
+`config.json` changes, the Q-05/I-03-I-07/L-06/G-13/G-24/G-25/G-26/
+P-01 decisions, ADR-0011..0014 acceptance, Ourbit/LBank rules,
+validation-threshold confirmation and any `enforce` acceptance,
+the ADR-0016 salt fail-closed review, the S6/S10/S12 decisions
+above, and the S13 golden-manifest decision. None was performed.
