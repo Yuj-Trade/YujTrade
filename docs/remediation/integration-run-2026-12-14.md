@@ -188,7 +188,7 @@ unchanged.
 | S3F | APPROVED (pending commit) | — | targeted startup tests incl. cleanup tests; full gate before commit | yes | 0 | — |
 | S6 | BLOCKED | — | no code change; grep evidence S6-grep (no matches in production) | yes | 0 | trial producer entrypoint needs owner decision |
 | S7 | APPROVED (pending commit) | — | targeted validate_study test 1 passed immediately (failing-first does not apply: no production line changes); full gate before commit | yes | 0 | — |
-| S8 | — | — | — | — | — | — |
+| S8 | APPROVED (pending commit) | — | targeted live-path guards 4 passed immediately (test-only step; no production gap found); full gate before commit | yes | 0 | — |
 | S9 | — | — | — | — | — | — |
 | S10 | — | — | — | — | — | — |
 | S11 | — | — | — | — | — | — |

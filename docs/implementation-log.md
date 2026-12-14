@@ -692,3 +692,7 @@ there with gate counts; SHAs are collected in S15.
 - 2026-12-14 S7 validate_study empty-study test: file
   `tests/unit/scripts/test_validate_study.py` (1 test added, passes
   immediately; no production change). Gates: see run file.
+- 2026-12-14 S8 exchange live-path guards: file
+  `tests/unit/trading/test_exchange_live_path_guards.py` (4 tests,
+  fake gateway records every call, tmp ledger only; no production
+  change — no gap found). Gates: see run file.
