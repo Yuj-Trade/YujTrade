@@ -72,8 +72,12 @@ probe/sandbox, lock refresh, model training).
 
 ## Remaining — still true, verified
 
-- [ ] Live execution: no live-exchange adapter exists; paper only. Out of
-  scope until a separately reviewed live deployment.
+- [ ] Live execution: the ccxt gateway
+  (`trading/exchanges/ccxt_gateway.py`) and the execution service
+  (`trading/exchanges/execution_service.py`) exist; submission is
+  blocked by `exchange_live_enabled=false` and
+  `execution_dry_run=true`; live activation is operator-only
+  (`docs/operator_pending.md` section 6).
 - [ ] `bulk_download` for higher timeframes needs user approval and execution;
   `mtf_data_missing` rejections on thin data are expected until then.
 - [ ] Real-data training, real holdout, and the 14-day paper soak are
@@ -231,7 +235,9 @@ probe/sandbox, lock refresh, model training).
 
 ## Out of scope (user-side)
 
-- [ ] Move `ENCRYPTION_PASSWORD` to `SECRET_ENCRYPTION_PASSWORD` env var (user).
+- [ ] Move `ENCRYPTION_PASSWORD` to `SECRET_ENCRYPTION_PASSWORD` env var (user):
+  the code reads `SECRET_ENCRYPTION_PASSWORD` only; operator migration
+  remains open (see S2 of the integration run).
 - [ ] Physical reshuffle into `infrastructure/` (future work).
 - [ ] Organization secret manager adoption (future work).
 - [ ] Live execution enablement (future work, requires `execution_dry_run` review).

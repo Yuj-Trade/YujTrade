@@ -72,7 +72,15 @@ invocation with identical counts.
 | Step | Status | SHA | Gate counts | Golden unchanged | Changed text | Blocked reason |
 |---|---|---|---|---|---|---|
 | S0 | APPROVED (pending commit) | — | TEST 2674 passed/5 skipped/20 deselected; COV 94.16%; LINT clean; TYPES clean; SLOW 20 passed x2 | yes | 0 | — |
-| S1 | — | — | — | — | — | — |
+| S1 | APPROVED (pending commit) | — | docs-only; gates before commit | yes | 0 | — |
+
+S1 named-path check: every backticked path-like token in CLAUDE.md,
+README.md, and docs/open_issues.md was existence-checked (evidence
+`v2-S1-named-paths.txt`): 77 present in the repository; the missing
+tokens are marked "not present in repository" in that evidence list
+and are /tmp evidence files, bot commands, URLs, runtime files, or
+files the text itself documents as removed. No genuine repository
+file path named as existing was missing.
 | S2 | — | — | — | — | — | — |
 | S3 | — | — | — | — | — | — |
 | S4 | — | — | — | — | — | — |

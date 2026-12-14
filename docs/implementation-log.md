@@ -624,3 +624,10 @@ there with gate counts; SHAs are collected in S15.
   slow 20 passed twice, golden hashes equal to the S0 baseline.
   Foreign file `docs/remediation/learning-review-2026-10-29.md`
   recorded (1 file, 1+/1-) and left untouched.
+- 2026-12-14 S1 documentation reconciliation: files `CLAUDE.md`,
+  `README.md`, `docs/open_issues.md`, plus this log and the run file;
+  no tests added. Test counts updated to the S0 measured
+  2674 passed / 5 skipped / 20 deselected; live-execution and
+  encryption-variable status reconciled with the code; named paths
+  existence-checked (evidence list). Gates before commit: default
+  suite plus coverage, ruff, mypy, golden (see run file).
