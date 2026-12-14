@@ -94,6 +94,35 @@ python scripts/train_models.py --warm-start --only-on-drift
 - `--artifact-root` writes a separate artifact tree (useful for a rehearsal
   that must not touch the live pointer).
 
+#### Legacy regime and meta-label artifact retraining
+
+Operator action; not executed by this run. Use only when a load rejects a
+legacy artifact:
+
+- Regime: an artifact whose sidecar lacks usable
+  `observation_mean`/`observation_deviation` values (missing, partial,
+  non-finite, or a zero deviation) is rejected at load and HMM states fall
+  back to unknown. Retrain with `scripts/train_regime.py`, whose flags are
+  `--symbol` (default: the configured universe), `--timeframe` (default
+  `1d` in the run), `--bars` (default `400`), and `--version` (default:
+  generated). Example:
+
+  ```bash
+  python scripts/train_regime.py --symbol BTC/USDT --timeframe 1d --bars 400
+  ```
+
+- Meta-label: an artifact without a (non-empty) `store_feature_set_hash`
+  raises `meta-label artifact lacks store_feature_set_hash; retrain` at
+  load. Retrain from labeled feature-store rows with
+  `scripts/train_meta_label.py`, whose flags are `--symbol` (default: the
+  configured universe), `--timeframe`, `--min-samples` (default `0`, the
+  configured `meta_label_min_samples` applies), and `--version` (default:
+  generated). Example:
+
+  ```bash
+  python scripts/train_meta_label.py --symbol BTC/USDT --timeframe 1h
+  ```
+
 ### 3.3 Walk-forward validation
 
 ```bash

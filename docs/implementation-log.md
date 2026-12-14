@@ -696,3 +696,10 @@ there with gate counts; SHAs are collected in S15.
   `tests/unit/trading/test_exchange_live_path_guards.py` (4 tests,
   fake gateway records every call, tmp ledger only; no production
   change — no gap found). Gates: see run file.
+- 2026-12-14 S9 artifact rejection coverage and retraining runbook:
+  files `tests/unit/strategy/test_regime_model.py` and
+  `tests/unit/modeling/test_meta_model_contract.py` (2 rejection
+  cases added; the basic missing-stats/store-hash cases already
+  existed), `docs/runbook.md` (legacy regime/meta-label retraining
+  procedure, operator action), plus this log and the run file.
+  Gates: see run file.

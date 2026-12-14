@@ -189,7 +189,7 @@ unchanged.
 | S6 | BLOCKED | — | no code change; grep evidence S6-grep (no matches in production) | yes | 0 | trial producer entrypoint needs owner decision |
 | S7 | APPROVED (pending commit) | — | targeted validate_study test 1 passed immediately (failing-first does not apply: no production line changes); full gate before commit | yes | 0 | — |
 | S8 | APPROVED (pending commit) | — | targeted live-path guards 4 passed immediately (test-only step; no production gap found); full gate before commit | yes | 0 | — |
-| S9 | — | — | — | — | — | — |
+| S9 | APPROVED (pending docs commit) | — | targeted rejection tests 18 passed; full TEST+COV 2704 passed before test commit; docs commit gates targeted | yes | 0 | — |
 | S10 | — | — | — | — | — | — |
 | S11 | — | — | — | — | — | — |
 | S12 | — | — | — | — | — | — |
