@@ -250,5 +250,12 @@ records a sandbox venv trampoline pointing at a missing base
 interpreter in that earlier environment; this run used the
 repository `.venv` interpreter directly (Python 3.13.17) with no
 `PYTHONPATH` workaround.
-| S14 | — | — | — | — | — | — |
+| S14 | APPROVED (pending commit) | — | docs-only sync; targeted doc/dead-code tests before commit | yes | 0 | — |
+
+S14: `docs/operator_pending.md` section 20 registers OD-INC1-B
+(urgent), the salt-review, S6, S10 residual, S12C approvals, the S13
+verdict, G-24, and P-01 exactly once each, updates the stale A4
+threshold bullet to the S5 wired-shadow reality, and cross-refers
+G-13/G-25/G-26 to their existing sections. All other section-1.6
+items were already present in sections 1-19 and were not duplicated.
 | S15 | — | — | — | — | — | — |

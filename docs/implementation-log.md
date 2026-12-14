@@ -719,6 +719,10 @@ there with gate counts; SHAs are collected in S15.
   The `golden.sha256` signals entry (`8f7173b7...`) does not match
   the computed file hash (`5fb62233...`); the backtest entry
   matches; neither file was edited. Details in the run file.
+- 2026-12-14 S14 owner/operator register sync: file
+  `docs/operator_pending.md` (section 20 added, A4 bullet updated),
+  plus this log and the run file. Every 1.6 item and v2 BLOCKED row
+  now appears exactly once; no decision changed.
 - 2026-12-14 S11 per-candle duration for 1M coverage: files
   `domain/performance.py`, `domain/outcome.py`,
   `application/performance_report.py`, `services/trading_service.py`,

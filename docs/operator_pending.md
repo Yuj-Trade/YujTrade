@@ -334,12 +334,14 @@ No code or configuration in the repository makes these decisions for
 you; every item below defaults to the conservative current behavior.
 
 - **A4 thresholds**: confirm `validation_gate_max_pbo=0.5` and
-  `validation_gate_min_dsr=0.95` before ever setting
-  `validation_gate_mode=enforce`. No promotion path consumes optimizer
-  study results today (`modeling/learner.py` and
-  `scripts/train_models.py` promote from out-of-sample metrics only),
-  so decide whether one should pass `validation_stats` into
-  `evaluate_promotion`; until then the gate is advisory.
+  `validation_gate_min_dsr=0.95` before ever accepting
+  `validation_gate_mode=enforce`. Update (integration run v2 S5):
+  `scripts/train_models.py` now passes the mode and thresholds with
+  `validation_stats=None` into `evaluate_promotion`, so shadow is
+  evaluated for training promotion (no effect on live signals) and
+  `enforce` is refused before setup; no producer supplies real study
+  statistics yet. Enforce additionally needs a reviewed shadow
+  period and your written confirmation (ADR-0018).
 - **Enabling event extraction**: set both `event_extraction_enabled`
   and `llm_enabled` (plus `ANTHROPIC_API_KEY`) only with the hourly/
   daily budgets reviewed; the loop then records `event_extraction`
@@ -360,3 +362,52 @@ you; every item below defaults to the conservative current behavior.
   `openspec/changes/add-intrabar-outcome-feed/` including the data
   source choice; supply the missing roadmap section 8 specification.
   `NullIntrabarPriceFeed` stays unchanged until then.
+
+## 20. Integration run v2 register sync (2026-12-14)
+
+Status: `blocked_by_operator` / owner decisions. Evidence for every
+item below is in `docs/remediation/integration-run-2026-12-14.md`
+(run file) plus the evidence files it names. No decision below was
+changed by the agent.
+
+- **OD-INC1-B (URGENT)**: the S5 fail-before incident rewrote 25
+  xgboost artifact pointers; old pointer values are unknown.
+  Decision needed from the owner: keep the incident pointers or
+  restore/repoint from your own backup, and whether to delete the
+  unpromoted incident version directories. The agent restored and
+  deleted nothing. Evidence: run file INC-1 section and the
+  `INC1-inventory.txt` / `INC1-pointers.txt` evidence files.
+- **Salt fail-closed review (S3/S3F)**: confirm the ADR-0016
+  addendum choice — refuse startup (exit 2, before stack creation)
+  when encrypted material exists but the salt is missing — or direct
+  a different recovery. Evidence: ADR-0016 addendum (status line
+  unchanged), run file S3/S3F rows.
+- **Trial producer entrypoint (S6 BLOCKED)**: decide whether a
+  production entrypoint should instantiate `HyperparameterOptimizer`
+  and record trials. No caller exists today. Evidence: run file S6
+  row (`S6-grep.txt` evidence, no matches).
+- **OHLCV warm-order residual (S10 BLOCKED)**: decide whether a
+  separate proposal should slice cached frames to the requested
+  limit and/or serve larger requests from a smaller warm entry.
+  The unified key and deduplicating store already landed; no code
+  changed. Evidence: run file S10 note.
+- **Deferred proposals (S12C BLOCKED)**: approve or reject
+  `add-run-level-fetch-memo`, `add-feature-store-training-reuse`,
+  and `add-paper-cost-model-fills` once scaffolded on a host with
+  the openspec CLI; the existing intrabar proposal in section 16
+  likewise still needs `openspec validate --strict` there.
+  Evidence: run file S12 rows; open_issues items 6, 8, 14.
+- **Golden manifest drift (S13 verdict)**: the
+  `tests/golden/golden.sha256` signals entry does not match the
+  committed file hash and has no cost-v2 entry. Decision needed:
+  accept the computed hashes as truth and regenerate the manifest
+  in a reviewed owner commit, or investigate the drift first. The
+  agent edited neither file. Evidence: run file S13 verdict.
+- **G-24 (by design)**: halt does not cancel open orders; confirm
+  this stays acceptable or direct a proposal. (G-25 LBank and G-26
+  Ourbit substance is tracked in sections 8 and 7 above; G-13 secret
+  encoding in section 9.) Evidence: `docs/open_issues.md`
+  exchange-remediation register.
+- **P-01 (known gap)**: attestation is the only guard for most
+  venues without a permission endpoint; accept the gap or direct
+  venue-endpoint work. Evidence: `docs/open_issues.md` P-01 item.
