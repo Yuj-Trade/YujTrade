@@ -609,3 +609,18 @@ and format clean; `mypy domain` clean; golden JSON files unchanged
 by R1–R4. Slow suite run twice: 19 passed, 1 failed — the signals
 byte-compare differs in 2 fields (~1e-15) and fails identically at
 base `a397c34` in this environment (open_issues R5).
+
+## Integration and completion run v2 2026-12-14
+
+Executed on `main` by the v2 brief; run file
+`docs/remediation/integration-run-2026-12-14.md`. Steps are recorded
+there with gate counts; SHAs are collected in S15.
+
+- 2026-12-14 S0 baseline and premise verification: files
+  `docs/remediation/integration-run-2026-12-14.md` (created, premise
+  table P1–P10) and this log; no tests added and no production
+  change. Gates: 2674 passed / 5 skipped / 20 deselected, domain
+  coverage 94.16%, ruff check/format clean, `mypy domain` clean,
+  slow 20 passed twice, golden hashes equal to the S0 baseline.
+  Foreign file `docs/remediation/learning-review-2026-10-29.md`
+  recorded (1 file, 1+/1-) and left untouched.
