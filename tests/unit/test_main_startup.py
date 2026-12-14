@@ -82,6 +82,28 @@ def test_startup_exits_2_when_salt_refused(monkeypatch):
     assert any("secret.salt" in event for event in events)
 
 
+def test_salt_refusal_exits_before_stack_factory(monkeypatch):
+    monkeypatch.setattr(SecretsManager, "ENCRYPTOR_SALT_REFUSED", True)
+    calls = []
+
+    async def recording_create():
+        calls.append(True)
+        config_manager = MagicMock()
+        config_manager.get.side_effect = lambda key, default=None: default
+        return (
+            config_manager,
+            MagicMock(cleanup=AsyncMock()),
+            MagicMock(close=AsyncMock()),
+            MagicMock(cleanup=AsyncMock()),
+        )
+
+    monkeypatch.setattr("services.trading_service.create_trading_stack", recording_create)
+    with pytest.raises(SystemExit) as exc_info:
+        asyncio.run(MainApp().run())
+    assert exc_info.value.code == 2
+    assert calls == []
+
+
 def test_validation_gate_enforce_without_consumer_refuses_startup():
     from config.logger import logger
 

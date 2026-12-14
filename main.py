@@ -35,13 +35,16 @@ class MainApp:
             logger.info(f"Shutdown signal {sig} received. Initiating graceful shutdown...")
             self.shutdown_event.set()
 
-    def _check_startup_dependencies(self, config_manager) -> None:
+    def _check_salt_refusal(self) -> None:
         if getattr(SecretsManager, "ENCRYPTOR_SALT_REFUSED", False):
             logger.error(
                 "Encryption salt is missing at secret.salt and encrypted secrets exist; "
                 "refusing to start. Restore the original salt."
             )
             raise SystemExit(2)
+
+    def _check_startup_dependencies(self, config_manager) -> None:
+        self._check_salt_refusal()
         meta_mode = str(config_manager.get("meta_label_mode", "off") or "off").strip().lower()
         if meta_mode in ("shadow", "enforce") and not config_manager.get(
             "feature_store_enabled", False
@@ -364,6 +367,7 @@ class MainApp:
 
         try:
             logger.info("Initializing application components...")
+            self._check_salt_refusal()
 
             from services.trading_service import create_trading_stack
 

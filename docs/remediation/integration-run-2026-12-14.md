@@ -160,6 +160,11 @@ cleanup-after-refusal contract, so only the flag check lives there.
 Changed logged text (2): the new critical salt-refusal line in
 `build_secrets_encryptor` and the new startup error naming
 `secret.salt` (before: a fresh salt was silently created).
+Ordering correction (S3F, continuation): the salt check now also
+runs in `run()` before `create_trading_stack()` via
+`_check_salt_refusal()`; `_check_startup_dependencies` keeps the
+same check first, and the remaining startup checks keep their
+existing cleanup behavior unchanged.
 | S4 | COMMITTED | — | commit 1 full gate 2685 passed; commit 2 targeted extraction tests 9 passed; full gate before commit 2 | yes | 2 | — |
 
 S4 changed logged text (2): llm warning reworded (no longer claims the
@@ -180,6 +185,7 @@ registry root is outside the repository (tmp_path), enforcing rule
 1.7; a repository-root registry raises. Existing lifecycle tests
 use tmp_path registries and injected doubles, so they pass
 unchanged.
+| S3F | APPROVED (pending commit) | — | targeted startup tests incl. cleanup tests; full gate before commit | yes | 0 | — |
 | S6 | — | — | — | — | — | — |
 | S7 | — | — | — | — | — | — |
 | S8 | — | — | — | — | — | — |

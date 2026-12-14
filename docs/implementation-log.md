@@ -681,3 +681,8 @@ there with gate counts; SHAs are collected in S15.
   Behavior: shadow wired with `validation_stats=None` (outcome
   unchanged, decision gains `validation_gate`); unknown/enforce exit
   2 before setup. Gates: see run file.
+- 2026-12-14 S3F salt-refusal ordering: files `main.py`,
+  `tests/unit/test_main_startup.py` (1 test added), plus this log
+  and the run file. The salt check now runs before stack creation
+  in `run()`; existing cleanup tests pass unchanged. Gates: see
+  run file.
