@@ -13,6 +13,7 @@ from common.constants import SYMBOLS, TIME_FRAMES
 from config.logger import logger
 from config.settings import ConfigManager
 from data.data_provider import MarketDataProvider
+from domain.validation_stats import validation_gate_decision
 from modeling.artifacts import ArtifactRegistry
 from modeling.drift import (
     DEFAULT_DRIFT_FEATURES,
@@ -76,6 +77,39 @@ class LocalCsvDataProvider(TrainingDataProvider):
         return self._frame.tail(limit)
 
 
+def _validation_gate_settings(config_manager) -> tuple[str, float, float]:
+    defaults = ConfigManager.DEFAULT_CONFIG
+    mode_value = config_manager.get("validation_gate_mode", defaults["validation_gate_mode"])
+    if mode_value is None:
+        mode_value = defaults["validation_gate_mode"]
+    mode = str(mode_value).strip().lower()
+
+    def _float_setting(key):
+        value = config_manager.get(key, defaults[key])
+        return float(defaults[key] if value is None else value)
+
+    return (
+        mode,
+        _float_setting("validation_gate_max_pbo"),
+        _float_setting("validation_gate_min_dsr"),
+    )
+
+
+def _validation_gate_exit(config_manager) -> int | None:
+    mode, _max_pbo, _min_dsr = _validation_gate_settings(config_manager)
+    if mode not in ("off", "shadow", "enforce"):
+        logger.error(
+            f"Invalid validation_gate_mode={mode!r}: allowed values are off, shadow, enforce"
+        )
+        return 2
+    if mode == "enforce":
+        logger.error(
+            "validation_gate_mode=enforce is not supported: owner acceptance pending (ADR-0018)"
+        )
+        return 2
+    return None
+
+
 def load_csv_ohlcv(path: str | Path) -> pd.DataFrame:
     frame = pd.read_csv(path, index_col=0, parse_dates=True)
     required = ("open", "high", "low", "close", "volume")
@@ -102,6 +136,11 @@ class ModelTrainer:
         self.rollback_guard = rollback_guard
         self.only_on_drift = only_on_drift
         self.policy = PromotionPolicy.from_config(config)
+        (
+            self.validation_gate_mode,
+            self.validation_gate_max_pbo,
+            self.validation_gate_min_dsr,
+        ) = _validation_gate_settings(config)
         self.alpha = float(config.get("drift_alpha", 0.05))
         self.min_window = int(config.get("drift_min_window", 100))
         self.default_live_window = int(config.get("drift_live_window", 300))
@@ -199,6 +238,15 @@ class ModelTrainer:
                     f"Rollback guard disabled; promoting {model_type} for {symbol}-{timeframe} "
                     "without degradation check"
                 )
+                if self.validation_gate_mode == "shadow":
+                    gate = validation_gate_decision(
+                        None, self.validation_gate_max_pbo, self.validation_gate_min_dsr
+                    )
+                    logger.info(
+                        f"validation_gate_shadow: decision={gate['decision']} "
+                        f"reasons={','.join(gate['reasons']) if gate['reasons'] else 'none'}"
+                    )
+                    entry["decision"] = {"validation_gate": gate}
                 try:
                     self.model_manager.artifacts.promote_version(
                         model_type, symbol, timeframe, outcome.version
@@ -216,8 +264,20 @@ class ModelTrainer:
                 entry["reason"] = "guard_disabled"
                 return entry
 
-            decision = evaluate_promotion(baseline, outcome.oos_metrics, self.policy)
+            decision = evaluate_promotion(
+                baseline,
+                outcome.oos_metrics,
+                self.policy,
+                validation_stats=None,
+                validation_gate_mode=self.validation_gate_mode,
+                validation_gate_max_pbo=self.validation_gate_max_pbo,
+                validation_gate_min_dsr=self.validation_gate_min_dsr,
+            )
             entry["decision"] = decision.to_dict()
+            if self.validation_gate_mode == "shadow":
+                entry["decision"]["validation_gate"] = validation_gate_decision(
+                    None, self.validation_gate_max_pbo, self.validation_gate_min_dsr
+                )
             if decision.promote:
                 try:
                     self.model_manager.artifacts.promote_version(
@@ -352,6 +412,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
 async def _run(args: argparse.Namespace) -> int:
     config_manager = ConfigManager()
+    gate_exit = _validation_gate_exit(config_manager)
+    if gate_exit is not None:
+        return gate_exit
     symbols, timeframes = _resolve_targets(args, config_manager)
 
     if args.data is not None:

@@ -202,6 +202,38 @@ class TestPromotionDecision:
         assert "dsr_unavailable" in decision.reasons
         assert "pbo_unavailable" in decision.reasons
 
+    def test_off_mode_decision_equals_default_call(self):
+        baseline = {"rmse": 10.0, "directional_accuracy": 0.60}
+        candidate = {"rmse": 9.0, "directional_accuracy": 0.62}
+        expected = evaluate_promotion(baseline, candidate, PromotionPolicy())
+        actual = evaluate_promotion(
+            baseline,
+            candidate,
+            PromotionPolicy(),
+            validation_stats=None,
+            validation_gate_mode="off",
+            validation_gate_max_pbo=0.3,
+            validation_gate_min_dsr=0.9,
+        )
+        assert actual.to_dict() == expected.to_dict()
+
+    def test_validation_gate_shadow_outcome_matches_off(self):
+        baseline = {"rmse": 10.0, "directional_accuracy": 0.60}
+        candidate = {"rmse": 9.0, "directional_accuracy": 0.62}
+        off = evaluate_promotion(baseline, candidate, PromotionPolicy())
+        shadow = evaluate_promotion(
+            baseline,
+            candidate,
+            PromotionPolicy(),
+            validation_stats=None,
+            validation_gate_mode="shadow",
+        )
+        assert shadow.promote == off.promote
+        assert shadow.reasons == off.reasons
+        assert shadow.baseline_metrics == off.baseline_metrics
+        assert shadow.candidate_metrics == off.candidate_metrics
+        assert shadow.deltas == off.deltas
+
     def test_decision_payload_is_json_serializable(self):
         decision = evaluate_promotion(
             {"rmse": 10.0, "directional_accuracy": 0.60},

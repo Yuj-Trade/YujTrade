@@ -55,15 +55,15 @@ class MainApp:
         gate_mode = str(config_manager.get("validation_gate_mode", "off") or "off").strip().lower()
         if gate_mode == "enforce":
             logger.error(
-                "validation_gate_mode is enforce but no promotion path consumes "
-                "validation statistics in this release; refusing to start. "
+                "validation_gate_mode=enforce is not supported: "
+                "owner acceptance pending (ADR-0018); refusing to start. "
                 "Set validation_gate_mode=off."
             )
             raise SystemExit(2)
         if gate_mode == "shadow":
             logger.warning(
-                "validation_gate_mode is shadow but no promotion path consumes "
-                "validation statistics in this release; the setting has no effect."
+                "validation_gate_mode=shadow: gate evaluated for training promotion; "
+                "no effect on live signals."
             )
         veto_mode = str(config_manager.get("event_veto_mode", "off") or "off").strip().lower()
         if veto_mode in ("shadow", "enforce"):

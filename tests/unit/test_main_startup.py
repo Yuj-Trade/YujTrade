@@ -83,11 +83,23 @@ def test_startup_exits_2_when_salt_refused(monkeypatch):
 
 
 def test_validation_gate_enforce_without_consumer_refuses_startup():
+    from config.logger import logger
+
     app = _app_with_regime(None, True)
     config = _Config({"meta_label_mode": "off", "validation_gate_mode": "enforce"})
-    with pytest.raises(SystemExit) as exc_info:
-        app._check_startup_dependencies(config)
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="ERROR")
+    try:
+        with pytest.raises(SystemExit) as exc_info:
+            app._check_startup_dependencies(config)
+    finally:
+        logger.remove(handler_id)
     assert exc_info.value.code == 2
+    assert any(
+        "validation_gate_mode=enforce is not supported: owner acceptance pending (ADR-0018)"
+        in event
+        for event in events
+    )
 
 
 def test_validation_gate_shadow_without_consumer_warns_once():
@@ -101,9 +113,10 @@ def test_validation_gate_shadow_without_consumer_warns_once():
         app._check_startup_dependencies(config)
     finally:
         logger.remove(handler_id)
-    matched = [event for event in events if "validation_gate_mode is shadow" in event.lower()]
+    matched = [event for event in events if "validation_gate_mode=shadow" in event]
     assert len(matched) == 1
-    assert "no effect" in matched[0]
+    assert "gate evaluated for training promotion" in matched[0]
+    assert "no effect on live signals" in matched[0]
 
 
 def test_validation_gate_off_is_silent():
@@ -117,7 +130,7 @@ def test_validation_gate_off_is_silent():
         app._check_startup_dependencies(config)
     finally:
         logger.remove(handler_id)
-    assert not any("validation_gate_mode is shadow" in event.lower() for event in events)
+    assert not any("validation_gate_mode=shadow" in event for event in events)
 
 
 def test_meta_off_without_feature_store_is_never_refused():
