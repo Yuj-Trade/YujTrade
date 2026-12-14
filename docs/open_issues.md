@@ -236,8 +236,7 @@ probe/sandbox, lock refresh, model training).
 ## Out of scope (user-side)
 
 - [ ] Move `ENCRYPTION_PASSWORD` to `SECRET_ENCRYPTION_PASSWORD` env var (user):
-  the code reads `SECRET_ENCRYPTION_PASSWORD` only; operator migration
-  remains open (see S2 of the integration run).
+  code detects the legacy name; operator migrates.
 - [ ] Physical reshuffle into `infrastructure/` (future work).
 - [ ] Organization secret manager adoption (future work).
 - [ ] Live execution enablement (future work, requires `execution_dry_run` review).

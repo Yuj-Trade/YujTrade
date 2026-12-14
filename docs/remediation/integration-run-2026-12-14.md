@@ -81,7 +81,7 @@ tokens are marked "not present in repository" in that evidence list
 and are /tmp evidence files, bot commands, URLs, runtime files, or
 files the text itself documents as removed. No genuine repository
 file path named as existing was missing.
-| S2 | — | — | — | — | — | — |
+| S2 | APPROVED (pending commit) | — | targeted security tests 25 passed (3 new; legacy test failed before with 0 error logs); full gate before commit | yes | 1 | — |
 | S3 | — | — | — | — | — | — |
 | S4 | — | — | — | — | — | — |
 | S5 | — | — | — | — | — | — |

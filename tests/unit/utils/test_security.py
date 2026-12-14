@@ -159,3 +159,62 @@ class TestPasswordResolution:
         monkeypatch.setattr(security.Path, "read_text", _raise)
 
         assert get_password_from_key_manager() == "from-env"
+
+
+def _missing_secret_file(self, encoding=None):
+    raise FileNotFoundError("no secret file")
+
+
+def _error_records():
+    from config.logger import logger as loguru_logger
+
+    records = []
+
+    def _collect(message):
+        records.append(message.record)
+
+    handler_id = loguru_logger.add(_collect, level="ERROR")
+    return loguru_logger, handler_id, records
+
+
+def test_new_variable_alone_returns_value(monkeypatch):
+    monkeypatch.delenv("ENCRYPTION_PASSWORD", raising=False)
+    monkeypatch.setenv("SECRET_ENCRYPTION_PASSWORD", "from-env")
+    monkeypatch.setattr(security.Path, "read_text", _missing_secret_file)
+
+    assert get_password_from_key_manager() == "from-env"
+
+
+def test_legacy_variable_only_returns_none_and_logs_one_error(monkeypatch):
+    legacy_value = "legacy-sentinel-value-not-real"
+    monkeypatch.delenv("SECRET_ENCRYPTION_PASSWORD", raising=False)
+    monkeypatch.setenv("ENCRYPTION_PASSWORD", legacy_value)
+    monkeypatch.setattr(security.Path, "read_text", _missing_secret_file)
+    loguru_logger, handler_id, records = _error_records()
+    try:
+        result = get_password_from_key_manager()
+    finally:
+        loguru_logger.remove(handler_id)
+
+    assert result is None
+    errors = [record for record in records if record["level"].name == "ERROR"]
+    assert len(errors) == 1
+    message = errors[0]["message"]
+    assert "SECRET_ENCRYPTION_PASSWORD" in message
+    assert "ENCRYPTION_PASSWORD" in message
+    assert "not read" in message
+    assert legacy_value not in message
+
+
+def test_no_variable_returns_none_without_error_log(monkeypatch):
+    monkeypatch.delenv("SECRET_ENCRYPTION_PASSWORD", raising=False)
+    monkeypatch.delenv("ENCRYPTION_PASSWORD", raising=False)
+    monkeypatch.setattr(security.Path, "read_text", _missing_secret_file)
+    loguru_logger, handler_id, records = _error_records()
+    try:
+        result = get_password_from_key_manager()
+    finally:
+        loguru_logger.remove(handler_id)
+
+    assert result is None
+    assert [record for record in records if record["level"].name == "ERROR"] == []

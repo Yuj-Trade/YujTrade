@@ -15,7 +15,11 @@ git status --porcelain   # must be empty
 - Create `.env` in the repo root (never commit it). Required: `TELEGRAM_BOT_TOKEN`,
   `ADMIN_CHAT_ID`. Optional providers degrade gracefully when absent.
 - `SECRET_ENCRYPTION_PASSWORD` is read from `/run/secrets/SECRET_ENCRYPTION_PASSWORD`
-  first, then the environment. Rotation procedure:
+  first, then the environment. The legacy name `ENCRYPTION_PASSWORD` is not
+  read: when only it is set, startup logs one error naming both variables;
+  migrate by renaming the variable to `SECRET_ENCRYPTION_PASSWORD` (and
+  re-encrypting with `scripts/encrypt_keys.py` if the value changed).
+  Rotation procedure:
   1. Set the new password in the secret store (or env).
   2. Run `python scripts/encrypt_keys.py` to re-encrypt `.env` values.
   3. Restart the bot; watch for `Failed to create encryptor` in logs — it means

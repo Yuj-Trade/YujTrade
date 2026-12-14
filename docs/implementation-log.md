@@ -631,3 +631,8 @@ there with gate counts; SHAs are collected in S15.
   encryption-variable status reconciled with the code; named paths
   existence-checked (evidence list). Gates before commit: default
   suite plus coverage, ruff, mypy, golden (see run file).
+- 2026-12-14 S2 legacy encryption variable detection: files
+  `utils/security.py`, `tests/unit/utils/test_security.py` (3 tests
+  added), `docs/runbook.md`, `docs/open_issues.md`, plus this log and
+  the run file. Behavior: legacy-only password logs one error naming
+  both variables and returns None. Gates before commit: see run file.

@@ -102,4 +102,9 @@ def get_password_from_key_manager() -> str | None:
     if password:
         logger.info("Loaded encryption password from protected environment variable.")
         return password
+    if os.environ.get("ENCRYPTION_PASSWORD"):
+        logger.error(
+            "ENCRYPTION_PASSWORD is set but the legacy name is not read; "
+            "set SECRET_ENCRYPTION_PASSWORD instead."
+        )
     return None
