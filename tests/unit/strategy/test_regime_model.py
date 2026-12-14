@@ -119,6 +119,28 @@ def test_load_parameters_requires_standardization_statistics(tmp_path):
     assert _load_parameters(tmp_path) is None
 
 
+def test_load_parameters_rejects_partial_or_zero_standardization(tmp_path):
+    base = {
+        "means": [[-1.0, 0.0], [1.0, 0.0]],
+        "variances": [[0.5, 1.0], [0.5, 1.0]],
+        "transitions": [[0.95, 0.05], [0.05, 0.95]],
+        "initial": [0.5, 0.5],
+        "log_likelihood_threshold": -1e9,
+        "state_names": ["bear", "bull"],
+    }
+    cases = [
+        {**base, "observation_mean": [0.0, 0.0]},
+        {
+            **base,
+            "observation_mean": [0.0, 0.0],
+            "observation_deviation": [0.0, 1.0],
+        },
+    ]
+    for payload in cases:
+        (tmp_path / "regime_hmm.json").write_text(json.dumps(payload), encoding="utf-8")
+        assert _load_parameters(tmp_path) is None
+
+
 def test_payload_round_trips_standardization_statistics(tmp_path):
     root = Path(__file__).resolve().parents[3]
     spec = importlib.util.spec_from_file_location(

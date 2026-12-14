@@ -67,3 +67,18 @@ def test_load_model_rejects_artifact_without_store_hash(tmp_path):
     (tmp_path / "meta_label.ubj").write_bytes(b"")
     with pytest.raises(ValueError, match="retrain"):
         load_model(tmp_path)
+
+
+def test_load_model_rejects_empty_store_hash(tmp_path):
+    payload = {
+        "symbol": "BTC/USDT",
+        "timeframe": "1h",
+        "feature_list": ["f1"],
+        "feature_set_hash": "abc",
+        "store_feature_set_hash": "",
+        "calibrator": {"kind": "platt", "points": [], "slope": 1.0, "intercept": 0.0},
+    }
+    (tmp_path / "meta_label.json").write_text(json.dumps(payload), encoding="utf-8")
+    (tmp_path / "meta_label.ubj").write_bytes(b"")
+    with pytest.raises(ValueError, match="retrain"):
+        load_model(tmp_path)
