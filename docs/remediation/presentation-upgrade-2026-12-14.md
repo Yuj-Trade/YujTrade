@@ -112,7 +112,8 @@ caller escapes the whole text):
 | S1 | APPROVED | `8bd14c6` | G1 2644 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.09% | yes | 0 | — |
 | S2 | APPROVED | `c5cebec` | G1 2661 passed, 5 skipped, 20 deselected; G2 clean; G3 clean (18 files); G4 94.16%, `domain/presentation.py` 100% | yes | 0 | — |
 | S3 | APPROVED | `95be125` | G1 2665 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.16% | yes | 2 | — |
-| S4 | APPROVED (pending this commit SHA) | this commit | targeted emoji tests 4 passed on current code (no violation found, no production change); full gate before commit | yes | 0 | — |
+| S4 | APPROVED | `f6e8528` | G1 2669 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.16% | yes | 0 | — |
+| S5 | APPROVED (pending this commit SHA) | this commit | targeted style-pin tests 2 passed; ruff pin `0.13.1` already equals pre-commit rev `v0.13.1` (no config change); no new ruff rules (decision recorded in `docs/presentation-style.md`); full gate before commit | yes | 0 | — |
 | S3 | — | — | — | — | — | — |
 | S4 | — | — | — | — | — | — |
 | S5 | — | — | — | — | — | — |
