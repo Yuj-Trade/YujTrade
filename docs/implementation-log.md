@@ -672,3 +672,12 @@ there with gate counts; SHAs are collected in S15.
   still work. Targeted folder run: 77 passed, only the four saved
   S5 WIP tests failed (awaiting S5-B/C); full gates run at S5
   completion.
+- 2026-12-14 S5 validation gate inputs in training promotion: files
+  `scripts/train_models.py`, `main.py`,
+  `tests/unit/scripts/test_train_validation_gate.py` (5 tests),
+  `tests/unit/modeling/test_promotion.py` (2 tests),
+  `tests/unit/test_main_startup.py` (messages updated), ADR-0018 and
+  the runbook validation section, plus this log and the run file.
+  Behavior: shadow wired with `validation_stats=None` (outcome
+  unchanged, decision gains `validation_gate`); unknown/enforce exit
+  2 before setup. Gates: see run file.

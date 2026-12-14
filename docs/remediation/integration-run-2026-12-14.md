@@ -168,7 +168,7 @@ store is only populated manually until scheduled); new
 manual population. After: one warning per missing flag, each naming
 its flag. Test-first: extraction-flag test failed before (0 matched)
 and passed after.
-| S5 | IN PROGRESS (S5-A committed; B/C/D/E pending) | — | S5-A targeted: scripts folder 77 passed, 4 failed (only the saved S5 WIP tests awaiting S5-B/C; no real training — run took 61s); full gates at S5 completion | yes | 0 | — |
+| S5 | APPROVED (pending docs commit) | — | TEST+COV 2696 passed/5 skipped/20 deselected, COV 94.16%; LINT/TYPES clean; SLOW 20 passed x2 (309s, 373s); fail-before with guard 6 failed by assertion (S5B-before evidence) | yes | 5 | — |
 
 S5-A guard note: `tests/unit/scripts/conftest.py` replaces
 `ModelManager.train_model`, `ModelTrainer.train_all_models` /

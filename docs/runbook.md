@@ -965,17 +965,19 @@ path, unchanged. `cpcv_report` deflates only when benchmark
 inputs are provided. The promotion gate lives on
 `evaluate_promotion` as an optional input: shadow logs
 `validation_gate_shadow: decision=<pass|fail> reasons=<...>`, enforce
-refuses on fail (fail-closed on any `None` statistic). No caller
-passes study statistics yet, so the gate is advisory until a
-study-consuming promotion path exists. Owner decision (2026-12-13):
-the chain currently has neither producer nor consumer, so startup
-refuses `validation_gate_mode=enforce` with exit 2 (same pattern as
-the meta-label feature-store check) and warns once that `shadow`
-has no effect; `off` stays the default. The threshold defaults are
-not owner-confirmed and must not drive any decision until confirmed
-in writing; shadow activation first needs a real producer (see
-ADR-0018 amendment), and enforce needs a reviewed shadow period
-plus written owner confirmation.
+refuses on fail (fail-closed on any `None` statistic). Training
+promotion now passes the configured mode and thresholds with
+`validation_stats=None` (no producer exists yet): in shadow mode the
+gate is evaluated for training promotion, the outcome is unchanged,
+and the entry decision gains a `validation_gate` result; it has no
+effect on live signals. `scripts/train_models.py` exits 2 before any
+setup for an unknown mode or for `enforce`, and startup refuses
+`validation_gate_mode=enforce` with exit 2 (same pattern as the
+meta-label feature-store check); `off` stays the default. The
+threshold defaults are not owner-confirmed and must not drive any
+decision until confirmed in writing; shadow activation first needs a
+real producer (see ADR-0018 amendment), and enforce needs a reviewed
+shadow period plus written owner confirmation.
 
 ### 22.3 Rollout and rollback
 

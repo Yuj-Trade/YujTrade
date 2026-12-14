@@ -117,6 +117,20 @@ Three defects made study statistics unusable:
   alternatives: leaving the key a silent no-op, and wiring promotion
   to an empty statistics source.
 
+**Implementation (2026-12-14, integration run v2 S5):** shadow is now
+wired into training promotion. `scripts/train_models.py` reads
+`validation_gate_mode`, `validation_gate_max_pbo`, and
+`validation_gate_min_dsr` from `ConfigManager` (with
+`DEFAULT_CONFIG` fallbacks and no literals) and passes them with
+`validation_stats=None` to `evaluate_promotion`; in shadow mode the
+training entry's decision dictionary gains a `validation_gate` entry
+from the direct `validation_gate_decision(None, ...)` call, the
+`guard_disabled` branch logs the same shadow result once, and the
+promotion outcome is unchanged from `off`. An unknown mode or
+`enforce` exits 2 before any setup in the training script, and
+startup still refuses `enforce` (exit 2). Thresholds remain
+unconfirmed; this ADR's status line is unchanged.
+
 ## Consequences
 
 - Reported PBO/DSR values change (they were wrong); trading defaults
