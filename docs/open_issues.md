@@ -1074,7 +1074,11 @@ are true; it records `event_extraction` job runs in the scheduler
 store (minimum interval 5 minutes, default 60; currencies default
 `["BTC", "ETH"]`) and continues after failures. The LLM budget stays
 enforced by `LlmClient` (E3). Runbook section 25 (F1) documents the
-manual and scheduled paths.
+manual and scheduled paths. Loop states are pinned by
+`test_loop_returns_when_extraction_disabled`,
+`test_success_records_success_in_scheduler_store`,
+`test_exception_records_failed_row_with_error_text`, and
+`test_interval_below_five_is_clamped_and_logged`.
 
 ### D2 — Meta-label feature-set contract (2026-12-12)
 

@@ -6,7 +6,9 @@ import pytest
 
 import main as main_module
 from analysis.event_extractor import extract_events_from_news
+from config.logger import logger
 from main import MainApp
+from utils.scheduler_store import SchedulerStore
 
 
 class _Config:
@@ -149,3 +151,116 @@ async def test_event_extraction_loop_records_failure_and_continues(tmp_path, mon
     monkeypatch.setattr(main_module, "extract_events_from_news", failing_extract)
     await asyncio.wait_for(app._event_extraction_loop(config), timeout=5)
     assert app.scheduler_store.records == [("event_extraction", "failed", "boom")]
+
+
+def _loop_app_real(tmp_path, config_values):
+    app = MainApp()
+    store_path = tmp_path / "scheduler.db"
+    app.scheduler_store = SchedulerStore(store_path)
+    app.trading_service = SimpleNamespace(
+        llm_client=object(),
+        event_veto=SimpleNamespace(path=tmp_path / "llm_events.db"),
+        market_data_provider=SimpleNamespace(news_fetcher=object()),
+    )
+    return app, _Config(config_values), store_path
+
+
+def _job_row(store_path):
+    return (
+        sqlite3.connect(store_path)
+        .execute("SELECT status, error FROM job_runs WHERE job_name = 'event_extraction'")
+        .fetchone()
+    )
+
+
+async def test_loop_returns_when_extraction_disabled(tmp_path, monkeypatch):
+    app, config, store_path = _loop_app_real(
+        tmp_path, {"event_extraction_enabled": False, "llm_enabled": True}
+    )
+    called = []
+
+    async def fake_extract(*args, **kwargs):
+        called.append(True)
+        return (0, 0)
+
+    monkeypatch.setattr(main_module, "extract_events_from_news", fake_extract)
+    await asyncio.wait_for(app._event_extraction_loop(config), timeout=2)
+    assert called == []
+    assert not store_path.exists()
+
+
+async def test_success_records_success_in_scheduler_store(tmp_path, monkeypatch):
+    app, config, store_path = _loop_app_real(
+        tmp_path,
+        {
+            "event_extraction_enabled": True,
+            "llm_enabled": True,
+            "event_extraction_interval_minutes": 30,
+            "event_extraction_currencies": ["BTC"],
+        },
+    )
+
+    async def fake_extract(*args, **kwargs):
+        app.shutdown_event.set()
+        return (1, 1)
+
+    monkeypatch.setattr(main_module, "extract_events_from_news", fake_extract)
+    await asyncio.wait_for(app._event_extraction_loop(config), timeout=5)
+    assert _job_row(store_path) == ("success", "")
+
+
+async def test_exception_records_failed_row_with_error_text(tmp_path, monkeypatch):
+    app, config, store_path = _loop_app_real(
+        tmp_path,
+        {
+            "event_extraction_enabled": True,
+            "llm_enabled": True,
+            "event_extraction_interval_minutes": 30,
+            "event_extraction_currencies": ["BTC"],
+        },
+    )
+
+    async def failing_extract(*args, **kwargs):
+        app.shutdown_event.set()
+        raise RuntimeError("x" * 600)
+
+    monkeypatch.setattr(main_module, "extract_events_from_news", failing_extract)
+    await asyncio.wait_for(app._event_extraction_loop(config), timeout=5)
+    status, error = _job_row(store_path)
+    assert status == "failed"
+    assert error == "x" * 500
+
+
+async def test_interval_below_five_is_clamped_and_logged(tmp_path, monkeypatch):
+    app, config, store_path = _loop_app_real(
+        tmp_path,
+        {
+            "event_extraction_enabled": True,
+            "llm_enabled": True,
+            "event_extraction_interval_minutes": 1,
+            "event_extraction_currencies": ["BTC"],
+        },
+    )
+    intervals = []
+    real_is_due = app.scheduler_store.is_due
+
+    async def recording_is_due(job_name, now, interval_seconds):
+        intervals.append(interval_seconds)
+        return await real_is_due(job_name, now, interval_seconds)
+
+    app.scheduler_store.is_due = recording_is_due
+
+    async def fake_extract(*args, **kwargs):
+        app.shutdown_event.set()
+        return (1, 1)
+
+    monkeypatch.setattr(main_module, "extract_events_from_news", fake_extract)
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        await asyncio.wait_for(app._event_extraction_loop(config), timeout=5)
+    finally:
+        logger.remove(handler_id)
+    assert any("below the minimum 5" in event for event in events)
+    assert intervals == [300.0]
+    assert _job_row(store_path) == ("success", "")

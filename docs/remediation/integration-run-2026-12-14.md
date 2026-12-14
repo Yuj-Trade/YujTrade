@@ -92,7 +92,14 @@ cleanup-after-refusal contract, so only the flag check lives there.
 Changed logged text (2): the new critical salt-refusal line in
 `build_secrets_encryptor` and the new startup error naming
 `secret.salt` (before: a fresh salt was silently created).
-| S4 | — | — | — | — | — | — |
+| S4 | APPROVED (pending commit 2) | — | commit 1 full gate 2685 passed; commit 2 targeted extraction tests 9 passed; full gate before commit 2 | yes | 2 | — |
+
+S4 changed logged text (2): llm warning reworded (no longer claims the
+store is only populated manually until scheduled); new
+`event_extraction_enabled` warning. Before: one warning mentioning
+manual population. After: one warning per missing flag, each naming
+its flag. Test-first: extraction-flag test failed before (0 matched)
+and passed after.
 | S5 | — | — | — | — | — | — |
 | S6 | — | — | — | — | — | — |
 | S7 | — | — | — | — | — | — |

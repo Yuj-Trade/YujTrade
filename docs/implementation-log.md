@@ -644,3 +644,9 @@ there with gate counts; SHAs are collected in S15.
   `docs/runbook.md`, plus this log and the run file. Behavior:
   missing salt with encrypted material is refused (flag + startup
   exit 2); no material keeps create-as-before. Gates: see run file.
+- 2026-12-14 S4 event veto startup warnings and extraction loop tests:
+  files `main.py`, `tests/unit/test_main_startup.py` (3 tests added,
+  1 updated), `tests/unit/analysis/test_event_extraction_scheduled.py`
+  (4 tests added, real SchedulerStore), `docs/runbook.md`,
+  `docs/open_issues.md`, plus this log and the run file. Gates: see
+  run file (full gate green after commit 1; see run file for final).
