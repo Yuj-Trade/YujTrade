@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from common.exceptions import ArtifactIntegrityError
+from config.logger import logger
 
 REQUIRED_METADATA_KEYS = (
     "data_start",
@@ -83,6 +84,31 @@ class ArtifactRegistry:
         safe_symbol = symbol.lower().replace("/", "")
         return self.root / safe_symbol / timeframe / model_type
 
+    def _quarantine_path(self) -> Path:
+        return self.root.parent / "runs" / "quarantine.json"
+
+    def _quarantine_keys(self) -> set[str] | None:
+        path = self._quarantine_path()
+        if not path.exists():
+            return set()
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            keys = payload["keys"]
+            if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+                raise TypeError("quarantine keys must be a list of strings")
+            return {key.lower() for key in keys}
+        except (OSError, TypeError, ValueError, KeyError) as exc:
+            logger.critical(
+                f"Model quarantine file unreadable ({exc}); treating every model as unavailable."
+            )
+            return None
+
+    def _is_quarantined(self, model_type: str, symbol: str, timeframe: str) -> bool:
+        keys = self._quarantine_keys()
+        if keys is None:
+            return True
+        return f"{model_type}:{symbol}:{timeframe}".lower() in keys
+
     def create_version(
         self,
         model_type: str,
@@ -138,6 +164,8 @@ class ArtifactRegistry:
         return version_dir
 
     def current_dir(self, model_type: str, symbol: str, timeframe: str) -> Path | None:
+        if self._is_quarantined(model_type, symbol, timeframe):
+            return None
         current = self.model_dir(model_type, symbol, timeframe) / "current.json"
         if not current.exists():
             return None
@@ -151,6 +179,8 @@ class ArtifactRegistry:
         return directory
 
     def current_version(self, model_type: str, symbol: str, timeframe: str) -> str | None:
+        if self._is_quarantined(model_type, symbol, timeframe):
+            return None
         current = self.model_dir(model_type, symbol, timeframe) / "current.json"
         if not current.exists():
             return None
