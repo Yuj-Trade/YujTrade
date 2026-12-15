@@ -40,7 +40,7 @@ those named pre-existing tests are listed per step.
 | B1 | APPROVED (pending commit) | — | docs-only; targeted doc tests before commit | yes | 0 | — |
 | B2 | APPROVED (pending commit) | — | docs-only; targeted doc tests before commit | yes | 0 | — |
 | B3 | APPROVED (pending commit) | — | recomputed emoji set (45 codepoints) and box set (3) match `docs/presentation-style.md` exactly; GATE-PRESENT subset 21 passed; no document change needed | yes | 0 | — |
-| B4 | — | — | — | — | — | — |
+| B4 | APPROVED (pending commit) | — | TEST+COV 2718 passed COV 94.20%; LINT/TYPES clean; SLOW 20 passed x2; ARCH+PRESENT 28 passed | yes | 0 | — |
 | C0 | — | — | — | — | — | — |
 | C1 | — | — | — | — | — | — |
 | C2 | — | — | — | — | — | — |

@@ -785,3 +785,8 @@ there with gate counts; SHAs are collected in S15.
   (45) and box-drawing (3) sets from production string literals;
   both match `docs/presentation-style.md` exactly and the precision
   table is unchanged (snapshot tests green). No document change.
+- 2026-12-15 v3 B4 presentation closing gates: full gates green
+  (2718 passed, slow twice, golden unchanged) and presentation S7
+  marked APPROVED in its run file. Inventory: only the known
+  pre-existing `runs/` suite writes and log appends; `artifacts/`
+  unchanged.

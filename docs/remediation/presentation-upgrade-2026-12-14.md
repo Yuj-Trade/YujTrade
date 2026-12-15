@@ -115,7 +115,7 @@ caller escapes the whole text):
 | S4 | APPROVED | `f6e8528` | G1 2669 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.16% | yes | 0 | — |
 | S5 | APPROVED | `c4c0e45` | G1 2671 passed, 5 skipped, 20 deselected; G2 clean; G3 clean; G4 94.16% | yes | 0 | — |
 | S6 | APPROVED | `f6dd9af92dc4e4016c85482ccff376e5432ef80a` | targeted doc-style tests 3 passed after fix (failed before: mojibake marker in `docs/open_issues.md` only; ADR status and link checks passed before and after, no broken links found, none recorded as not present); 4 mojibake em-dashes replaced (lines 9, 73, 141, 185; script evidence S6-mojibake); full gate before commit | yes | 0 | — |
-| S7 | PENDING | — | pending B4 closing gates in completion run v3 | — | — | — |
+| S7 | APPROVED | this commit | Closing gates in completion run v3 B4: TEST+COV 2718 passed, COV 94.20%; LINT/TYPES clean; SLOW 20 passed twice; ARCH+PRESENT 28 passed; golden unchanged | yes | 0 | — |
 
 S0 snapshot tests: `tests/unit/app/test_presentation_snapshots.py`
 (8 tests: BUY/SELL signal cards with a fixed timestamp monkeypatched
