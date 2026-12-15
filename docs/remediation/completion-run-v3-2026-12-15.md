@@ -41,7 +41,14 @@ those named pre-existing tests are listed per step.
 | B2 | APPROVED (pending commit) | — | docs-only; targeted doc tests before commit | yes | 0 | — |
 | B3 | APPROVED (pending commit) | — | recomputed emoji set (45 codepoints) and box set (3) match `docs/presentation-style.md` exactly; GATE-PRESENT subset 21 passed; no document change needed | yes | 0 | — |
 | B4 | APPROVED (pending commit) | — | TEST+COV 2718 passed COV 94.20%; LINT/TYPES clean; SLOW 20 passed x2; ARCH+PRESENT 28 passed | yes | 0 | — |
-| C0 | — | — | — | — | — | — |
+| C0 | APPROVED (pending commit) | — | governance only (`openspec --version` not recognized; no documented install command in README/CLAUDE/docs) | yes | 0 | — |
+
+Governance mode: **WAIVED** (OD-VAL-WAIVER). The openspec CLI is
+absent on this host and no install command for it is documented in
+README.md, CLAUDE.md, or docs/. Implementation of section C is
+authorized by this brief (the owner's written instruction); each
+proposal's tasks.md carries the waiver line from section 0.4.
+CLAUDE.md is not edited for this waiver.
 | C1 | — | — | — | — | — | — |
 | C2 | — | — | — | — | — | — |
 | C3 | — | — | — | — | — | — |

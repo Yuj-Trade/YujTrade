@@ -790,3 +790,6 @@ there with gate counts; SHAs are collected in S15.
   marked APPROVED in its run file. Inventory: only the known
   pre-existing `runs/` suite writes and log appends; `artifacts/`
   unchanged.
+- 2026-12-15 v3 C0 governance mode: WAIVED (`openspec` CLI absent,
+  no documented install command); OD-VAL-WAIVER recorded in the v3
+  run file and `docs/operator_pending.md` section 20.

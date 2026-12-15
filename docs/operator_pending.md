@@ -411,6 +411,11 @@ changed by the agent.
 - **P-01 (known gap)**: attestation is the only guard for most
   venues without a permission endpoint; accept the gap or direct
   venue-endpoint work. Evidence: `docs/open_issues.md` P-01 item.
+- **OD-VAL-WAIVER**: confirm or revoke the proposal-validation
+  waiver for completion run v3 (openspec CLI absent on the run
+  host; telegram proposals implemented under owner instruction
+  without `openspec validate --strict`). Evidence: v3 run file
+  C0 governance record.
 - **OD-INC1-C**: `runs/ohlcv.db` changed in the incident window
   (mtime 2026-12-14T07:40:12+03:30, integration run v2 INC-1).
   Owner decides keep or revert the cache rows written during the
