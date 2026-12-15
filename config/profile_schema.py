@@ -583,6 +583,14 @@ PROFILE_ENTRIES: tuple[ProfileEntry, ...] = (
         restart=True,
     ),
     ProfileEntry(
+        key="weekly_report_enabled",
+        kind=KIND_BOOL,
+        default=False,
+        section=SECTION_NOTIFICATIONS,
+        label="Weekly report",
+        restart=True,
+    ),
+    ProfileEntry(
         key="notifications_muted_until",
         kind=KIND_STR,
         default="",

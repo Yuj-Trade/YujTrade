@@ -837,3 +837,9 @@ there with gate counts; SHAs are collected in S15.
   (4 tests), `docs/runbook.md`, `docs/operator_pending.md`
   (OD-SCHED-C8C9). Wiring BLOCKED: no existing periodic source-health
   loop; creating one is owner-only.
+- 2026-12-15 v3 C9 weekly report evaluation: files
+  `application/weekly_report.py`, `config/settings.py` and
+  `config/profile_schema.py` (`weekly_report_enabled`, default
+  false), `app/profile_i18n.py` (labels/help),
+  `tests/unit/application/test_weekly_report.py` (3 tests),
+  `docs/runbook.md`. Sending wired BLOCKED as OD-SCHED-C8C9.

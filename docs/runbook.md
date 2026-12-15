@@ -1178,3 +1178,8 @@ rendered in the profile language (`ui_language`) through
   Wiring into a periodic loop is BLOCKED as OD-SCHED-C8C9: no
   existing loop snapshots source health periodically, and creating
   a scheduled job is owner-only.
+- Weekly report (no command): `weekly_report_enabled` (default
+  `false`) gates `application/weekly_report.py`, which builds the
+  plain-text (C2) weekly text from the performance report. Sending
+  is BLOCKED as OD-SCHED-C8C9 for the same reason: no weekly loop
+  exists and creating one is owner-only.

@@ -635,6 +635,7 @@ ENTRY_LABELS: dict[str, dict[str, str]] = {
         "en": "Source health alert minimum interval (minutes)",
         "fa": "حداقل فاصله هشدار سلامت منابع (دقیقه)",
     },
+    "weekly_report_enabled": {"en": "Weekly report", "fa": "گزارش هفتگی"},
     "notifications_muted_until": {"en": "Muted until (UTC)", "fa": "بی‌صدا تا (UTC)"},
     "enable_scheduled_analysis": {
         "en": "Scheduled analysis",
@@ -873,6 +874,10 @@ ENTRY_HELP: dict[str, dict[str, str]] = {
     "source_health_alert_min_interval_minutes": {
         "en": "Minimum minutes between alerts for the same source.",
         "fa": "حداقل دقیقه بین دو هشدار برای یک منبع.",
+    },
+    "weekly_report_enabled": {
+        "en": "Send the plain-text weekly performance report.",
+        "fa": "گزارش هفتگی عملکرد را به صورت متن ساده ارسال کنید.",
     },
     "notifications_muted_until": {
         "en": "UTC instant until which scheduled messages stay muted.",
