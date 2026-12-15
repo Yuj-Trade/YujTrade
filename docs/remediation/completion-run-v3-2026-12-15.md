@@ -49,7 +49,7 @@ README.md, CLAUDE.md, or docs/. Implementation of section C is
 authorized by this brief (the owner's written instruction); each
 proposal's tasks.md carries the waiver line from section 0.4.
 CLAUDE.md is not edited for this waiver.
-| C1 | — | — | — | — | — | — |
+| C1 | APPROVED (pending commit) | — | docs-only scaffolding (WAIVED mode; 8 waiver lines and 40 scenarios verified by grep) | yes | 0 | — |
 | C2 | — | — | — | — | — | — |
 | C3 | — | — | — | — | — | — |
 | C4 | — | — | — | — | — | — |

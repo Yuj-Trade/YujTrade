@@ -793,3 +793,8 @@ there with gate counts; SHAs are collected in S15.
 - 2026-12-15 v3 C0 governance mode: WAIVED (`openspec` CLI absent,
   no documented install command); OD-VAL-WAIVER recorded in the v3
   run file and `docs/operator_pending.md` section 20.
+- 2026-12-15 v3 C1 telegram proposals: 8 proposal directories under
+  `openspec/changes/` (enablers, models, outcomes, digest,
+  validation, events, source-health alert, weekly report), each
+  with proposal, tasks (waiver line), and a spec delta with five
+  scenarios; enablers also carries a design.md. Docs only.
