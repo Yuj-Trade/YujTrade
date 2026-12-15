@@ -877,6 +877,10 @@ there with gate counts; SHAs are collected in S15.
   `runs/learning-review-latest.md`; the tracked document is a
   historical artifact and was not touched by this step (its
   pre-existing dirty state is unchanged).
+- 2026-12-15 SD R5 trial-study CLI: files `scripts/run_trial_study.py`,
+  `tests/unit/scripts/test_run_trial_study.py` (5 tests),
+  `docs/runbook.md`. Default objective is empty (exit 2, no write);
+  injection is the seam. The CLI was not run against any registry.
 - 2026-12-15 v3 E1/E2 final gates and record: all gates green
   (2777 passed, slow twice, golden unchanged, presentation S7 SHA
   filled from B4); v3 run file completed with SHAs, changed texts,

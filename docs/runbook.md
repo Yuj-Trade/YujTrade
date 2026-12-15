@@ -1015,6 +1015,16 @@ decision until confirmed in writing; shadow activation first needs a
 real producer (see ADR-0018 amendment), and enforce needs a reviewed
 shadow period plus written owner confirmation.
 
+`scripts/run_trial_study.py` records trials for one study
+(`--study`, `--trials` 1–200 default 20, `--registry` default
+`runs/trial_registry.db`). It takes an injectable objective factory;
+without one it records nothing and exits 2. The operator runs it —
+the agent never does. There is no standalone objective runner in the
+codebase (the optimizer objective needs a constructed optimizer,
+data, and an Optuna trial), so the default factory is empty;
+`purged_objective_score` in `modeling/optimization.py` is the
+existing score aggregation an injected objective can reuse.
+
 ### 22.3 Rollout and rollback
 
 Statistics are report-only. Enable the gate in shadow first; enforce

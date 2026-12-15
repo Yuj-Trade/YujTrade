@@ -46,7 +46,15 @@ R4 references note: `docs/rollout-plan.md`, `docs/architecture.md`,
 and `docs/exceptions_audit.md` contain no learning-review output
 reference (checked by grep); historical implementation-log entries
 were left intact and the move is recorded in the R4 log entry.
-| R5 | — | — | — | — | — | — |
+| R5 | APPROVED (pending commit) | — | targeted CLI tests (fail-before import error); full gate at F1 | yes | 0 | — |
+
+R5 premise CORRECTED in part: `purged_objective_score` exists
+(`modeling/optimization.py:462`) and `HyperparameterOptimizer._objective`
+exists, but no standalone trial runner fits the CLI arguments (the
+optimizer objective needs a constructed optimizer, data, a running
+loop, and an Optuna trial), so the default factory returns `None`
+and the CLI exits 2 without writing. The CLI was not run against any
+registry in this run.
 | R6 | — | — | — | — | — | — |
 | R7 | — | — | — | — | — | — |
 | R8 | — | — | — | — | — | — |
