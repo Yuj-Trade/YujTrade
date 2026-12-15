@@ -753,3 +753,31 @@ there with gate counts; SHAs are collected in S15.
   resolved), plus this log and the run file. Behavior: 1M coverage
   uses actual month lengths from timestamps; constant unchanged.
   Gates: see run file.
+- 2026-12-14 presentation S0 baseline and snapshots: files
+  `tests/unit/app/test_presentation_snapshots.py` (8 tests) and the
+  presentation run file (created). Gates: 2644 passed, coverage
+  94.09%, golden unchanged.
+- 2026-12-14 presentation S1 contract document: files
+  `docs/presentation-style.md` (created, frozen from S0), `CLAUDE.md`
+  (one-line pointer), `docs/open_issues.md` (D6 noted entry). Gates:
+  2644 passed, coverage 94.09%.
+- 2026-12-14 presentation S2 shared formatting helpers: files
+  `domain/presentation.py`, `tests/unit/domain/test_presentation.py`
+  (17 tests), `app/telegram_bot.py`, `application/outcome_message.py`
+  (byte-identical routing). Gates: 2661 passed, coverage 94.16%,
+  `domain/presentation.py` 100%.
+- 2026-12-14 presentation S3 escaping contract: files
+  `tests/unit/app/test_presentation_contract.py` (4 tests),
+  `app/telegram_bot.py` (Trend/Condition code-span escaping fix,
+  [behavior-change]). Gates: 2665 passed, coverage 94.16%.
+- 2026-12-14 presentation S4 emoji and language contract: file
+  `tests/unit/app/test_presentation_emoji.py` (4 tests, no violation
+  found). Gates: 2669 passed, coverage 94.16%.
+- 2026-12-14 presentation S5 style gate parity: file
+  `tests/unit/scripts/test_style_pins.py` (2 tests; ruff pins already
+  agreed, no config change). Gates: 2671 passed, coverage 94.16%.
+- 2026-12-14 presentation S6 documentation style: files
+  `docs/open_issues.md` (4 mojibake em-dashes fixed),
+  `tests/unit/scripts/test_doc_style.py` (3 tests),
+  `docs/presentation-style.md` (documentation conventions). Gates:
+  2674 passed, coverage 94.16%.
