@@ -841,3 +841,53 @@ class AsyncContextManager:
 @pytest.fixture
 def async_context_manager():
     return AsyncContextManager
+
+
+@pytest.fixture(autouse=True)
+def hermetic_runtime(tmp_path, monkeypatch):
+    import app.profile_service
+    import backtesting.trial_registry
+    import config.profile_keys
+    import data.warehouse
+    import features.feature_store
+    import trading.event_veto
+    import trading.ledger
+    import trading.live_ledger
+    import trading.orderbook_recorder
+    from config.settings import ConfigManager
+    from modeling.artifacts import ArtifactRegistry
+
+    monkeypatch.setattr(
+        app.profile_service,
+        "PROFILE_HISTORY_PATH",
+        str(tmp_path / app.profile_service.PROFILE_HISTORY_PATH),
+    )
+    for module, attribute in (
+        (data.warehouse, "DEFAULT_PATH"),
+        (backtesting.trial_registry, "DEFAULT_PATH"),
+        (features.feature_store, "DEFAULT_PATH"),
+        (trading.ledger, "DEFAULT_PATH"),
+        (trading.live_ledger, "DEFAULT_PATH"),
+        (trading.orderbook_recorder, "DEFAULT_PATH"),
+        (trading.event_veto, "DEFAULT_PATH"),
+        (config.profile_keys, "DEFAULT_STORE_PATH"),
+    ):
+        monkeypatch.setattr(module, attribute, str(tmp_path / getattr(module, attribute)))
+    monkeypatch.setattr(ArtifactRegistry.__init__, "__defaults__", (str(tmp_path / "artifacts"),))
+    for key, value in list(ConfigManager.DEFAULT_CONFIG.items()):
+        if isinstance(value, str) and value.startswith(("runs/", "artifacts/")):
+            monkeypatch.setitem(ConfigManager.DEFAULT_CONFIG, key, str(tmp_path / value))
+    yield
+
+
+@pytest.fixture(autouse=True)
+def runtime_write_guard():
+    from tests.support.runtime_guard import diff_snapshots, snapshot_tree
+
+    repo_root = Path(__file__).parent.parent
+    before = {name: snapshot_tree(repo_root / name) for name in ("runs", "artifacts")}
+    yield
+    after = {name: snapshot_tree(repo_root / name) for name in ("runs", "artifacts")}
+    changes = {name: diff_snapshots(before[name], after[name]) for name in ("runs", "artifacts")}
+    if any(any(part.values()) for part in changes.values()):
+        raise AssertionError(f"runtime write guard: {changes}")
