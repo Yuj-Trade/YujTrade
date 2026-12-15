@@ -416,6 +416,11 @@ changed by the agent.
   host; telegram proposals implemented under owner instruction
   without `openspec validate --strict`). Evidence: v3 run file
   C0 governance record.
+- **OD-SCHED-C8C9**: decide whether a periodic loop may snapshot
+  source health and send the weekly report (new scheduled job is
+  owner-only). Until then the alert evaluator and weekly-text
+  builder exist unwired behind default-off flags. Evidence: v3
+  run file C8/C9 rows.
 - **OD-INC1-C**: `runs/ohlcv.db` changed in the incident window
   (mtime 2026-12-14T07:40:12+03:30, integration run v2 INC-1).
   Owner decides keep or revert the cache rows written during the

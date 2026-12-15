@@ -627,6 +627,14 @@ ENTRY_LABELS: dict[str, dict[str, str]] = {
         "en": "Daily digest hour (-1 = off)",
         "fa": "ساعت خلاصه روزانه (۱- = خاموش)",
     },
+    "source_health_alerts_enabled": {
+        "en": "Source health alerts",
+        "fa": "هشدارهای سلامت منابع",
+    },
+    "source_health_alert_min_interval_minutes": {
+        "en": "Source health alert minimum interval (minutes)",
+        "fa": "حداقل فاصله هشدار سلامت منابع (دقیقه)",
+    },
     "notifications_muted_until": {"en": "Muted until (UTC)", "fa": "بی‌صدا تا (UTC)"},
     "enable_scheduled_analysis": {
         "en": "Scheduled analysis",
@@ -857,6 +865,14 @@ ENTRY_HELP: dict[str, dict[str, str]] = {
     "daily_digest_hour": {
         "en": "Local hour the daily digest is sent. Minus one disables it.",
         "fa": "ساعت محلی ارسال خلاصه روزانه. منفی یک آن را خاموش می‌کند.",
+    },
+    "source_health_alerts_enabled": {
+        "en": "Send plain-text alerts when a data source degrades or recovers.",
+        "fa": "هنگام افت یا بازیابی منبع داده، هشدار متنی ساده ارسال کنید.",
+    },
+    "source_health_alert_min_interval_minutes": {
+        "en": "Minimum minutes between alerts for the same source.",
+        "fa": "حداقل دقیقه بین دو هشدار برای یک منبع.",
     },
     "notifications_muted_until": {
         "en": "UTC instant until which scheduled messages stay muted.",

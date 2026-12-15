@@ -830,3 +830,10 @@ there with gate counts; SHAs are collected in S15.
   `tests/unit/trading/test_event_veto_recent.py` (3 tests),
   `tests/unit/app/test_telegram_events_command.py` (6 tests),
   `README.md`, `docs/runbook.md`.
+- 2026-12-15 v3 C8 source-health alert evaluation: files
+  `application/source_health_alerts.py`, `config/settings.py` and
+  `config/profile_schema.py` (both keys default-off/30),
+  `app/profile_i18n.py` (labels/help), `tests/unit/application/test_source_health_alerts.py`
+  (4 tests), `docs/runbook.md`, `docs/operator_pending.md`
+  (OD-SCHED-C8C9). Wiring BLOCKED: no existing periodic source-health
+  loop; creating one is owner-only.

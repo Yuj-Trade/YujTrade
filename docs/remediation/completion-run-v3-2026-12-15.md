@@ -56,7 +56,7 @@ CLAUDE.md is not edited for this waiver.
 | C5 | APPROVED (pending commit) | — | targeted digest tests (fail-before 4 failed); full gate before commit | yes | 1 | — |
 | C6 | APPROVED (pending commit) | — | targeted registry+handler tests (fail-before 8 failed); full gate before commit | yes | 1 | — |
 | C7 | APPROVED (pending commit) | — | targeted reader+handler tests (fail-before 9 failed); full gate before commit | yes | 1 | — |
-| C8 | — | — | — | — | — | — |
+| C8 | BLOCKED (evaluation implemented; wiring blocked) | — | targeted alerts + profile-schema tests (fail-before import error); full gate before commit | yes | 2 | wiring BLOCKED as OD-SCHED-C8C9 (no existing source-health loop; creating one is owner-only) |
 | C9 | — | — | — | — | — | — |
 | C10 | — | — | — | — | — | — |
 | C11 | — | — | — | — | — | — |

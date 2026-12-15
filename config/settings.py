@@ -203,6 +203,8 @@ class ConfigManager:
         "event_veto_severity_min": 4,
         "event_veto_hours": 24,
         "event_veto_types": "hack,exploit,delisting,regulatory_ban",
+        "source_health_alerts_enabled": False,
+        "source_health_alert_min_interval_minutes": 30,
         "regime_mode": "heuristic",
         "regime_states": 3,
         "regime_em_iterations": 100,

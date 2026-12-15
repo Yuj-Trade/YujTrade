@@ -1170,3 +1170,11 @@ rendered in the profile language (`ui_language`) through
 - `/events [severity]` — recent extracted events (severity 1–5 filter
   when given) plus the veto map. Replies disabled while
   `llm_enabled` is false.
+- Source-health alerts (no command): `source_health_alerts_enabled`
+  (default `false`) and `source_health_alert_min_interval_minutes`
+  (default `30`) gate a pure transition evaluator
+  (`application/source_health_alerts.py`) that emits plain-text
+  degradation/recovery alerts with a per-source minimum interval.
+  Wiring into a periodic loop is BLOCKED as OD-SCHED-C8C9: no
+  existing loop snapshots source health periodically, and creating
+  a scheduled job is owner-only.
