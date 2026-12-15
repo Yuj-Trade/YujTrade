@@ -18,6 +18,9 @@ from telegram.ext import (
 )
 from telegram.request import HTTPXRequest
 
+from app.bot_i18n import t as bot_t
+from app.profile_i18n import profile_language
+from app.telegram_paging import paginate_lines
 from application.outcome_ports import NotificationDeliveryError
 from application.performance_report import PerformanceReport
 from application.telegram_read_ports import (
@@ -205,6 +208,7 @@ class TelegramBotHandler:
         self.application.add_handler(CommandHandler("performance", self.performance_command))
         self.application.add_handler(CommandHandler("risk", self.risk_command))
         self.application.add_handler(CommandHandler("portfolio", self.portfolio_command))
+        self.application.add_handler(CommandHandler("models", self.models_command))
         self.application.add_handler(CommandHandler("health", self.health_command))
         self.application.add_handler(CommandHandler("explain", self.explain_command))
         self.application.add_handler(CommandHandler("ask", self.ask_command))
@@ -473,6 +477,38 @@ class TelegramBotHandler:
             logger.opt(exception=True).debug(f"Portfolio snapshot unavailable: {e}")
             text = "Portfolio unavailable."
         await update.message.reply_text(escape_markdown_v2(text), parse_mode=ParseMode.MARKDOWN_V2)
+
+    async def models_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._is_admin(update, context):
+            return
+        lang = profile_language(self.config_manager)
+        if self.model_status_port is None:
+            await update.message.reply_text(
+                escape_markdown_v2(bot_t(lang, "unavailable")),
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+        rows = await self.model_status_port.statuses()
+        registered = [row for row in rows if row.versions > 0 or row.current_version is not None]
+        if not registered:
+            lines = [bot_t(lang, "no_models")]
+        else:
+            lines = [
+                bot_t(
+                    lang,
+                    "models_line",
+                    symbol=row.symbol,
+                    timeframe=row.timeframe,
+                    model_type=row.model_type,
+                    version=row.current_version or "none",
+                    versions=row.versions,
+                    verification=row.verification,
+                )
+                for row in registered
+            ]
+        escaped_lines = [escape_markdown_v2(line) for line in lines]
+        for chunk in paginate_lines(escaped_lines):
+            await update.message.reply_text(chunk, parse_mode=ParseMode.MARKDOWN_V2)
 
     async def health_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not await self._is_admin(update, context):

@@ -793,6 +793,10 @@ there with gate counts; SHAs are collected in S15.
 - 2026-12-15 v3 C0 governance mode: WAIVED (`openspec` CLI absent,
   no documented install command); OD-VAL-WAIVER recorded in the v3
   run file and `docs/operator_pending.md` section 20.
+- 2026-12-15 v3 C3 /models command: files `app/telegram_bot.py`
+  (`/models` handler, registered), `tests/unit/app/test_telegram_models_command.py`
+  (6 tests), `README.md`, `docs/runbook.md` (section 26). Read-only;
+  no artifact directory is created by the adapter's read methods.
 - 2026-12-15 v3 C1 telegram proposals: 8 proposal directories under
   `openspec/changes/` (enablers, models, outcomes, digest,
   validation, events, source-health alert, weekly report), each

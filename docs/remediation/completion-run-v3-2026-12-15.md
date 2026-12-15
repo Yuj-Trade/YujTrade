@@ -51,7 +51,7 @@ proposal's tasks.md carries the waiver line from section 0.4.
 CLAUDE.md is not edited for this waiver.
 | C1 | APPROVED (pending commit) | — | docs-only scaffolding (WAIVED mode; 8 waiver lines and 40 scenarios verified by grep) | yes | 0 | — |
 | C2 | APPROVED (pending commit) | — | TEST+COV 2734 passed COV 94.28%; LINT/TYPES clean (after E501 fix); ARCH green | yes | 0 | — |
-| C3 | — | — | — | — | — | — |
+| C3 | APPROVED (pending commit) | — | targeted models/presentation/emoji/no-comments 16 passed (fail-before: 5 failed, adapter premise passed); full gate before commit | yes | 1 | — |
 | C4 | — | — | — | — | — | — |
 | C5 | — | — | — | — | — | — |
 | C6 | — | — | — | — | — | — |

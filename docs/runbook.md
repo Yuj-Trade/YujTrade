@@ -1147,3 +1147,14 @@ a missing `event_extraction_enabled` logs a startup warning naming
 `event_extraction_enabled`; both may fire. The store may still be
 populated by the manual script. See section 21 for the meta-label
 startup refusal (exit 2 without the feature store).
+
+## 26. Telegram read-only commands
+
+All commands in this section are administrator-only, read-only, and
+rendered in the profile language (`ui_language`) through
+`app/bot_i18n.py`; long output is paged with `app/telegram_paging.py`.
+
+- `/models` — registered model artifacts per symbol/timeframe/model
+  type: current version or `none`, version count, and verification
+  (`valid`/`invalid`/`missing`). No file paths are shown. When nothing
+  is registered it replies `No models registered.`
