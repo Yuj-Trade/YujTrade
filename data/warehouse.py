@@ -14,9 +14,12 @@ CREATE TABLE IF NOT EXISTS indicator_history (
 """
 
 
+DEFAULT_PATH = "runs/indicator_history.db"
+
+
 class IndicatorHistoryWarehouse:
-    def __init__(self, path: str | Path = "runs/indicator_history.db") -> None:
-        self.path = Path(path)
+    def __init__(self, path: str | Path | None = None) -> None:
+        self.path = Path(path or DEFAULT_PATH)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = asyncio.Lock()
         self._initialized = False

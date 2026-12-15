@@ -82,9 +82,12 @@ def _parse(value: str) -> datetime:
     return parsed.astimezone(UTC)
 
 
+DEFAULT_PATH = "runs/feature_store.db"
+
+
 class FeatureStore:
-    def __init__(self, path: str | Path = "runs/feature_store.db") -> None:
-        self.path = Path(path)
+    def __init__(self, path: str | Path | None = None) -> None:
+        self.path = Path(path or DEFAULT_PATH)
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     async def initialize(self) -> None:

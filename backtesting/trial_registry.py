@@ -25,9 +25,12 @@ CREATE TABLE IF NOT EXISTS trials (
 SERIES_KINDS = {"legacy", "walk_forward_oos", "cpcv_median_path", "unavailable"}
 
 
+DEFAULT_PATH = "runs/trial_registry.db"
+
+
 class TrialRegistry:
-    def __init__(self, path: str | Path = "runs/trial_registry.db") -> None:
-        self.path = Path(path)
+    def __init__(self, path: str | Path | None = None) -> None:
+        self.path = Path(path or DEFAULT_PATH)
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     async def initialize(self) -> None:

@@ -147,9 +147,12 @@ _RESOLUTION_COLUMNS = (
 )
 
 
+DEFAULT_PATH = "runs/paper_ledger.db"
+
+
 class PaperLedger:
-    def __init__(self, path: str | Path = "runs/paper_ledger.db") -> None:
-        self.path = Path(path)
+    def __init__(self, path: str | Path | None = None) -> None:
+        self.path = Path(path or DEFAULT_PATH)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._schema_ready = False
         self._schema_lock = asyncio.Lock()

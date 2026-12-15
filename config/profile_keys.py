@@ -50,8 +50,8 @@ def _restrict_permissions(path: Path) -> None:
 
 
 class ProfileKeyStore:
-    def __init__(self, path: str | Path = DEFAULT_STORE_PATH):
-        self.path = Path(path)
+    def __init__(self, path: str | Path | None = None):
+        self.path = Path(path or DEFAULT_STORE_PATH)
 
     def available(self) -> bool:
         return SecretsManager.active_encryptor() is not None

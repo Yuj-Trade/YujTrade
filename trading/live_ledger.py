@@ -68,9 +68,12 @@ def _row_to_dict(row: tuple[Any, ...]) -> dict[str, Any]:
     return dict(zip(keys, row, strict=True))
 
 
+DEFAULT_PATH = "runs/live_ledger.db"
+
+
 class LiveLedger:
-    def __init__(self, path: str | Path = "runs/live_ledger.db") -> None:
-        self.path = Path(path)
+    def __init__(self, path: str | Path | None = None) -> None:
+        self.path = Path(path or DEFAULT_PATH)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._schema_ready = False
 

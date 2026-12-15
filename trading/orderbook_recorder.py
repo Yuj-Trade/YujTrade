@@ -19,15 +19,18 @@ CREATE TABLE IF NOT EXISTS orderbook_snapshots (
 """
 
 
+DEFAULT_PATH = "runs/orderbook.db"
+
+
 class OrderbookRecorder:
     def __init__(
         self,
         provider: Any,
         config_manager: Any,
-        path: str | Path = "runs/orderbook.db",
+        path: str | Path | None = None,
     ) -> None:
         self.provider = provider
-        self.path = Path(path)
+        self.path = Path(path or DEFAULT_PATH)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.symbols = [str(symbol) for symbol in (config_manager.get("symbols") or [])]
         self.interval = int(config_manager.get("orderbook_snapshot_interval_seconds", 300))

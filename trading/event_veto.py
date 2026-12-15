@@ -12,12 +12,15 @@ MODES = ("off", "shadow", "enforce")
 DEFAULT_TYPES = ("hack", "exploit", "delisting", "regulatory_ban")
 
 
+DEFAULT_PATH = "runs/llm_events.db"
+
+
 class EventVetoService:
     def __init__(
         self,
         config: Any,
         symbols: list[str] | None = None,
-        path: str | Path = "runs/llm_events.db",
+        path: str | Path | None = None,
     ) -> None:
         mode = str(config.get("event_veto_mode", "off")).strip().lower()
         if mode not in MODES:
@@ -27,7 +30,7 @@ class EventVetoService:
         self.hours = float(config.get("event_veto_hours", 24))
         raw = str(config.get("event_veto_types", ",".join(DEFAULT_TYPES)))
         self.types = tuple(item.strip() for item in raw.split(",") if item.strip())
-        self.path = Path(path)
+        self.path = Path(path or DEFAULT_PATH)
         self.symbols = list(symbols) if symbols is not None else None
         self._blocked: dict[str, str] = {}
 

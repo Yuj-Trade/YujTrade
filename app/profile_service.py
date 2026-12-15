@@ -36,12 +36,12 @@ class ProfileService:
         config_manager: Any,
         trading_service: Any = None,
         market_data_provider: Any = None,
-        history_path: str | Path = PROFILE_HISTORY_PATH,
+        history_path: str | Path | None = None,
     ):
         self.config_manager = config_manager
         self.trading_service = trading_service
         self.market_data_provider = market_data_provider
-        self.history_path = Path(history_path)
+        self.history_path = Path(history_path or PROFILE_HISTORY_PATH)
         self.history_path.parent.mkdir(parents=True, exist_ok=True)
         self._baseline = {
             entry.key: self.current(entry.key) for entry in ALL_ENTRIES if entry.restart
