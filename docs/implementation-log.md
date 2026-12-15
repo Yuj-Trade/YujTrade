@@ -853,6 +853,12 @@ there with gate counts; SHAs are collected in S15.
   recorded (origin at `2612f3d`, not `97b56b7`); no bot process.
   Run file `docs/remediation/standard-decisions-run-2026-12-15.md`
   created.
+- 2026-12-15 SD P1 test isolation: call-time default paths in 9
+  production modules (refactor), hermetic fixtures + write guard in
+  `tests/conftest.py` with `tests/support/runtime_guard.py`, and
+  isolation fixes in the holdout-guard, standalone-scripts, and
+  signal-generator tests (tmp outputs/cwd/warehouse path). First
+  full run flagged exactly those three tests; all pass targeted now.
 - 2026-12-15 v3 C11 docs and register: files `README.md` (command
   prose and 2777 counts), `CLAUDE.md` (counts and layer-map rows for
   the new modules), plus this log and the run file. Runbook section

@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +30,7 @@ def _project_scripts() -> list[Path]:
     return scripts
 
 
-def test_selected_scripts_run_standalone():
+def test_selected_scripts_run_standalone(tmp_path):
     for path in _project_scripts():
         if path.name in SKIPPED:
             continue
@@ -41,7 +42,8 @@ def test_selected_scripts_run_standalone():
             capture_output=True,
             text=True,
             timeout=120,
-            cwd=ROOT,
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": str(ROOT)},
         )
         combined = result.stdout + result.stderr
         assert "ModuleNotFoundError" not in combined, f"{path.name}: {combined[-400:]}"

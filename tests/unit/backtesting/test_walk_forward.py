@@ -178,16 +178,17 @@ class TestRunHoldoutScript:
         module = _load_run_holdout()
         csv = _ohlcv_csv(tmp_path / "ohlcv.csv")
         state = tmp_path / "holdout_used.json"
+        out = tmp_path / "holdout_report.json"
         with pytest.raises(PermissionError):
-            module.run_holdout(csv, state, confirm=False)
-        result = module.run_holdout(csv, state, confirm=True)
+            module.run_holdout(csv, state, confirm=False, out=out)
+        result = module.run_holdout(csv, state, confirm=True, out=out)
         assert result["rows"] == 18
         assert result["data_hash"]
         assert result["config_hash"]
         assert result["start"] < result["end"]
         with pytest.raises(RuntimeError):
-            module.run_holdout(csv, state, confirm=True)
-        forced = module.run_holdout(csv, state, confirm=True, force_rerun=True)
+            module.run_holdout(csv, state, confirm=True, out=out)
+        forced = module.run_holdout(csv, state, confirm=True, force_rerun=True, out=out)
         assert forced["forced"] is True
         assert forced["rows"] == 18
 

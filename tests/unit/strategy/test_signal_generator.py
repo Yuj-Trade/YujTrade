@@ -31,10 +31,12 @@ from strategy.signal_generator import SignalGenerator
 @pytest.fixture
 def config_manager(tmp_path):
     """ConfigManager واقعی با فایل‌های tmp — DEFAULT_CONFIG خالص."""
-    return ConfigManager(
+    config = ConfigManager(
         config_path=str(tmp_path / "config.json"),
         weights_path=str(tmp_path / "weights.json"),
     )
+    config.set("indicator_history_path", str(tmp_path / "indicator_history.db"))
+    return config
 
 
 @pytest.fixture

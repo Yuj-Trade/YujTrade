@@ -29,7 +29,7 @@ Start inventory: evidence `v3-inventory-SD-start.txt` (1054 files).
 | Step | Status | SHA | Gate counts | Golden unchanged | Runtime changes (backup path) | Blocked reason |
 |---|---|---|---|---|---|---|
 | H0 | APPROVED (pending commit) | — | backups + baseline inventory recorded | yes | backups only, in rt-backup/20261215T043644Z | — |
-| P1 | — | — | — | — | — | — |
+| P1 | APPROVED (pending isolation commit) | — | first full run with guard: 2778 passed + 3 teardown guard errors (holdout report, standalone scripts, warehouse write); all three isolated and passing targeted; P2 re-verifies full gates | yes | 0 | — |
 | P2 | — | — | — | — | — | — |
 | R1 | — | — | — | — | — | — |
 | R2 | — | — | — | — | — | — |
