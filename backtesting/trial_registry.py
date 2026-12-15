@@ -5,6 +5,8 @@ from typing import Any
 
 import aiosqlite
 
+from domain.telegram_read_models import StudyStatus
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS trials (
     study TEXT NOT NULL,
@@ -120,6 +122,35 @@ class TrialRegistry:
                 }
             )
         return result
+
+    async def latest_study_summary(self) -> StudyStatus | None:
+        if not self.path.exists():
+            return None
+        connection = await aiosqlite.connect(self.path)
+        try:
+            cursor = await connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'trials'"
+            )
+            if await cursor.fetchone() is None:
+                return None
+            cursor = await connection.execute(
+                "SELECT study, COUNT(*), MAX(sharpe) FROM trials "
+                "GROUP BY study ORDER BY MAX(created_at) DESC LIMIT 1"
+            )
+            row = await cursor.fetchone()
+        except aiosqlite.Error:
+            return None
+        finally:
+            await connection.close()
+        if row is None:
+            return None
+        return StudyStatus(
+            study_id=str(row[0]),
+            trials=int(row[1]),
+            best_value=None if row[2] is None else float(row[2]),
+            deflated_sharpe=None,
+            pbo=None,
+        )
 
     async def count(self, study: str) -> int:
         connection = await self._connect()

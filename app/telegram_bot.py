@@ -212,6 +212,7 @@ class TelegramBotHandler:
         self.application.add_handler(CommandHandler("models", self.models_command))
         self.application.add_handler(CommandHandler("outcomes", self.outcomes_command))
         self.application.add_handler(CommandHandler("digest", self.digest_command))
+        self.application.add_handler(CommandHandler("validation", self.validation_command))
         self.application.add_handler(CommandHandler("health", self.health_command))
         self.application.add_handler(CommandHandler("explain", self.explain_command))
         self.application.add_handler(CommandHandler("ask", self.ask_command))
@@ -1040,6 +1041,42 @@ class TelegramBotHandler:
         open_positions, counts = await self._load_digest_counts(datetime.now(UTC))
         text = self._digest_text(open_positions, counts)
         await update.message.reply_text(escape_markdown_v2(text), parse_mode=ParseMode.MARKDOWN_V2)
+
+    async def validation_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._is_admin(update, context):
+            return
+        lang = profile_language(self.config_manager)
+        if self.validation_status_port is None:
+            await update.message.reply_text(
+                escape_markdown_v2(bot_t(lang, "unavailable")),
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+        status = await self.validation_status_port.latest()
+        if status is None:
+            lines = [bot_t(lang, "no_trials")]
+        else:
+            lines = [
+                bot_t(
+                    lang,
+                    "validation_line",
+                    study=status.study_id,
+                    trials=status.trials,
+                    best=format_optional(status.best_value, format_ratio),
+                )
+            ]
+            if status.deflated_sharpe is not None or status.pbo is not None:
+                lines.append(
+                    bot_t(
+                        lang,
+                        "validation_stats_line",
+                        dsr=format_optional(status.deflated_sharpe, format_ratio),
+                        pbo=format_optional(status.pbo, format_ratio),
+                    )
+                )
+        escaped_lines = [escape_markdown_v2(line) for line in lines]
+        for chunk in paginate_lines(escaped_lines):
+            await update.message.reply_text(chunk, parse_mode=ParseMode.MARKDOWN_V2)
 
     async def maybe_send_daily_digest(self, now_utc: datetime, config_manager: Any) -> None:
         from zoneinfo import ZoneInfo

@@ -191,7 +191,8 @@ administrator-only, read-only command listing registered model artifacts
 `/outcomes [n]` (administrator-only, read-only) lists the most recent
 signal resolutions, `n` from 1 to 20 (default 10). `/digest`
 (administrator-only) returns the daily digest text on demand without
-sending or recording state.
+sending or recording state. `/validation` (administrator-only,
+read-only) shows the latest trial study summary.
 
 `/start` also has a `⚙️ Profile` row for the administrator: exchange API keys,
 data-provider keys, and the personalizable trading settings (risk, stop and

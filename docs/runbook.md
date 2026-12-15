@@ -1164,3 +1164,6 @@ rendered in the profile language (`ui_language`) through
 - `/digest` — the daily digest text on demand (same text as the
   scheduled digest, which stays plain-text). Sends nothing and writes
   no digest state.
+- `/validation` — latest trial study summary (study, trial count,
+  best stored value; DSR/PBO only when stored — currently never, so
+  they are omitted). Computes no new statistics.

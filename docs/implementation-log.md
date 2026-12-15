@@ -819,3 +819,9 @@ there with gate counts; SHAs are collected in S15.
   (digest counts/text helpers extracted, scheduled path byte-identical,
   `/digest` handler registered), `tests/unit/app/test_telegram_digest_command.py`
   (4 tests), `README.md`, `docs/runbook.md`.
+- 2026-12-15 v3 C6 /validation command: files
+  `backtesting/trial_registry.py` (read-only `latest_study_summary`),
+  `app/telegram_bot.py` (`/validation`),
+  `tests/unit/backtesting/test_trial_registry_latest.py` (3 tests),
+  `tests/unit/app/test_telegram_validation_command.py` (5 tests),
+  `README.md`, `docs/runbook.md`.
