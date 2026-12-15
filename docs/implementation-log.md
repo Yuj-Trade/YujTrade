@@ -742,6 +742,9 @@ there with gate counts; SHAs are collected in S15.
   `tests/unit/scripts/test_train_validation_gate.py` (promotion
   tests now request the opt-in), plus this log and the run file.
   Gates: see run file.
+- 2026-12-15 v3 B1 presentation run-table repair: file
+  `docs/remediation/presentation-upgrade-2026-12-14.md` (duplicate
+  placeholder rows removed, S6 SHA filled, S7 marked PENDING).
 - 2026-12-14 S11 per-candle duration for 1M coverage: files
   `domain/performance.py`, `domain/outcome.py`,
   `application/performance_report.py`, `services/trading_service.py`,

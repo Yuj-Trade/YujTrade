@@ -37,7 +37,7 @@ training, promotion, or network fetch occurred — so this is recorded
 as reported runtime state, not repaired. The inventory rule is
 applied strictly to `artifacts/` from here on; `runs/` diffs from
 those named pre-existing tests are listed per step.
-| B1 | — | — | — | — | — | — |
+| B1 | APPROVED (pending commit) | — | docs-only; targeted doc tests before commit | yes | 0 | — |
 | B2 | — | — | — | — | — | — |
 | B3 | — | — | — | — | — | — |
 | B4 | — | — | — | — | — | — |
