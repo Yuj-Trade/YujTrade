@@ -843,3 +843,7 @@ there with gate counts; SHAs are collected in S15.
   false), `app/profile_i18n.py` (labels/help),
   `tests/unit/application/test_weekly_report.py` (3 tests),
   `docs/runbook.md`. Sending wired BLOCKED as OD-SCHED-C8C9.
+- 2026-12-15 v3 C10 F7 decision: docs only. `/portfolio` already
+  shows the open-position count in its aggregate snapshot (no
+  per-position lines); no new command created. OD-F7 kept open in
+  the register.

@@ -431,6 +431,7 @@ changed by the agent.
   decides whether a record-only push is allowed. The v3 run never
   pushes. Evidence: integration v2 run file S15 push verification.
 - **OD-F7**: decide whether to merge the paper position view into
-  `/portfolio` or keep it as is. `/portfolio` already lists open
-  positions; no new command is created for this in v3.
-  Evidence: run file v3 C10 note.
+  `/portfolio` or keep it as is. `/portfolio` already shows the open
+  position count with equity/cash/exposure (aggregate snapshot, not
+  per-position lines); no new command is created for this in v3
+  (C10). Evidence: run file v3 C10 note.
