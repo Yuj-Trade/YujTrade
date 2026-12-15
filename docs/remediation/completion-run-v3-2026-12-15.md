@@ -1,0 +1,46 @@
+# Completion run v3 2026-12-15
+
+Executed on `main` only, unattended, with no push. Start HEAD
+`f3a7f9f613a36e74e85aa00e428a004932565f9b`; `origin/main` verified at
+start as `97b56b7fe3d68580927acb95e9288141f33cd189` (local ahead by
+the one v2 record commit). Foreign file
+`docs/remediation/learning-review-2026-10-29.md` is never staged,
+edited, formatted, or reverted.
+
+Baseline inherited from the v2 S15 final gates at (test-identical)
+HEAD: 2717 passed, 5 skipped, 20 deselected, 0 xfailed; domain
+coverage 94.20%; slow 20 passed twice; golden hashes as in the v2
+run file section 0.6. Start inventory of `artifacts/`, `runs/`,
+`logs/` recorded in evidence (`v3-inventory-start.txt`, 1041 files;
+`runs/profile_keys.enc.json` hashed as EXCLUDED per protected
+content). Note: `logs/*.log` entries append on every test run
+(pre-existing behavior); state-change comparisons in this run
+therefore track `artifacts/` and `runs/` and report log appends
+separately.
+
+Governance mode: recorded at C0 (pending).
+
+## Step table
+
+| Step | Status | SHA | Gate counts | Golden unchanged | Changed text | Blocked reason |
+|---|---|---|---|---|---|---|
+| A1 | APPROVED (pending commit) | — | docs-only; targeted doc tests before commit | yes | 0 | — |
+| A2 | — | — | — | — | — | — |
+| B1 | — | — | — | — | — | — |
+| B2 | — | — | — | — | — | — |
+| B3 | — | — | — | — | — | — |
+| B4 | — | — | — | — | — | — |
+| C0 | — | — | — | — | — | — |
+| C1 | — | — | — | — | — | — |
+| C2 | — | — | — | — | — | — |
+| C3 | — | — | — | — | — | — |
+| C4 | — | — | — | — | — | — |
+| C5 | — | — | — | — | — | — |
+| C6 | — | — | — | — | — | — |
+| C7 | — | — | — | — | — | — |
+| C8 | — | — | — | — | — | — |
+| C9 | — | — | — | — | — | — |
+| C10 | — | — | — | — | — | — |
+| C11 | — | — | — | — | — | — |
+| E1 | — | — | — | — | — | — |
+| E2 | — | — | — | — | — | — |

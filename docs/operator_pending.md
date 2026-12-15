@@ -411,3 +411,16 @@ changed by the agent.
 - **P-01 (known gap)**: attestation is the only guard for most
   venues without a permission endpoint; accept the gap or direct
   venue-endpoint work. Evidence: `docs/open_issues.md` P-01 item.
+- **OD-INC1-C**: `runs/ohlcv.db` changed in the incident window
+  (mtime 2026-12-14T07:40:12+03:30, integration run v2 INC-1).
+  Owner decides keep or revert the cache rows written during the
+  unintended training run. The agent does not restore or delete
+  runtime files. Evidence: integration v2 run file INC-1 section.
+- **OD-PUSH-REC**: commit `f3a7f9f` (the v2 push-verification
+  record) is local only; `origin/main` is at `97b56b7`. Owner
+  decides whether a record-only push is allowed. The v3 run never
+  pushes. Evidence: integration v2 run file S15 push verification.
+- **OD-F7**: decide whether to merge the paper position view into
+  `/portfolio` or keep it as is. `/portfolio` already lists open
+  positions; no new command is created for this in v3.
+  Evidence: run file v3 C10 note.

@@ -104,7 +104,10 @@ the S5-A guard in place (see S5-A/S5-B below).
   `logs/` (`INC1-inventory.txt` in evidence; 347 inside the window).
   `runs/profile_keys.enc.json` was not read or hashed (protected);
   `runs/ohlcv.db` changed inside the window (mtime
-  `2026-12-14T07:40:12+03:30`). No training report file was written
+  `2026-12-14T07:40:12+03:30`; OD-INC1-C in completion run v3:
+  owner decides keep or revert the cache rows written during the
+  unintended run — recorded in `docs/operator_pending.md` section
+  20). No training report file was written
   inside the window (both `_run` calls used `report=None`).
 - Pointer state (I4): pointer files are
   `artifacts/<symbol>/<tf>/<model_type>/current.json`
@@ -260,7 +263,7 @@ verdict, G-24, and P-01 exactly once each, updates the stale A4
 threshold bullet to the S5 wired-shadow reality, and cross-refers
 G-13/G-25/G-26 to their existing sections. All other section-1.6
 items were already present in sections 1-19 and were not duplicated.
-| S15 | APPROVED (pending closing commit) | this commit | TEST+COV 2717 passed/5 skipped/20 deselected COV 94.20%; LINT/TYPES clean; SLOW 20 passed x2; no-comments+architecture 7 passed | yes | 0 | — |
+| S15 | APPROVED | `97b56b7fe3d68580927acb95e9288141f33cd189` (closing commit; final v2 HEAD `f3a7f9f613a36e74e85aa00e428a004932565f9b` push-verification record) | TEST+COV 2717 passed/5 skipped/20 deselected COV 94.20%; LINT/TYPES clean; SLOW 20 passed x2; no-comments+architecture 7 passed | yes | 0 | — |
 
 
 ## Final record (S15)

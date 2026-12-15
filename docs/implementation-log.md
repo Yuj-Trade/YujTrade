@@ -728,6 +728,12 @@ there with gate counts; SHAs are collected in S15.
   unchanged); run file completed with SHAs, changed texts, BLOCKED
   list, and owner list. Push `22a2d5d..97b56b7` verified with
   `git ls-remote` equal to local HEAD at verification time.
+- 2026-12-15 v3 A1 register corrections: files
+  `docs/operator_pending.md` (OD-INC1-C, OD-PUSH-REC, OD-F7 added to
+  section 20), `docs/remediation/integration-run-2026-12-14.md`
+  (ohlcv.db fact cross-referenced, S15 row APPROVED with closing
+  commit f3a7f9f), the v3 run file (created), plus this log. Docs
+  only; no decision changed.
 - 2026-12-14 S11 per-candle duration for 1M coverage: files
   `domain/performance.py`, `domain/outcome.py`,
   `application/performance_report.py`, `services/trading_service.py`,
