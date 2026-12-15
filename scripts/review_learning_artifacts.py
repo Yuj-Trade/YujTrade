@@ -11,7 +11,7 @@ from config.logger import logger
 from modeling.artifacts import ArtifactRegistry
 
 DEFAULT_ARTIFACT_ROOT = Path("artifacts")
-DEFAULT_OUTPUT = Path("docs/remediation/learning-review-2026-10-29.md")
+DEFAULT_OUTPUT = Path("runs/learning-review-latest.md")
 
 
 def _artifact_entries(root: Path) -> list[tuple[str, str, str, str]]:

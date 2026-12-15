@@ -7,7 +7,12 @@ import pandas as pd
 import pytest
 
 from modeling.artifacts import ArtifactRegistry, build_metadata
-from scripts.review_learning_artifacts import main, render_review, review_artifacts
+from scripts.review_learning_artifacts import (
+    DEFAULT_OUTPUT,
+    main,
+    render_review,
+    review_artifacts,
+)
 
 
 def _artifact(root: Path, model_type="xgboost", symbol="BTC/USDT", timeframe="1h") -> Path:
@@ -21,6 +26,11 @@ def _artifact(root: Path, model_type="xgboost", symbol="BTC/USDT", timeframe="1h
     metadata = build_metadata(frame, ["close"], {"p": 1}, {"rmse": 0.1}, source_files=[source])
     registry = ArtifactRegistry(root / "artifacts")
     return registry.create_version(model_type, symbol, timeframe, [source], metadata=metadata)
+
+
+def test_default_output_is_under_runs_not_docs():
+    assert DEFAULT_OUTPUT == Path("runs/learning-review-latest.md")
+    assert "docs" not in DEFAULT_OUTPUT.parts
 
 
 def test_a_verified_tree_exits_zero(tmp_path):
