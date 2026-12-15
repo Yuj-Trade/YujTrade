@@ -1161,3 +1161,6 @@ rendered in the profile language (`ui_language`) through
 - `/outcomes [n]` — most recent signal resolutions (`n` 1–20, default
   10): time, symbol, timeframe, side, exit kind, and signed move
   percent. Read-only; the history file is not modified.
+- `/digest` — the daily digest text on demand (same text as the
+  scheduled digest, which stays plain-text). Sends nothing and writes
+  no digest state.

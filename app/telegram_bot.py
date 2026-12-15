@@ -211,6 +211,7 @@ class TelegramBotHandler:
         self.application.add_handler(CommandHandler("portfolio", self.portfolio_command))
         self.application.add_handler(CommandHandler("models", self.models_command))
         self.application.add_handler(CommandHandler("outcomes", self.outcomes_command))
+        self.application.add_handler(CommandHandler("digest", self.digest_command))
         self.application.add_handler(CommandHandler("health", self.health_command))
         self.application.add_handler(CommandHandler("explain", self.explain_command))
         self.application.add_handler(CommandHandler("ask", self.ask_command))
@@ -1005,12 +1006,44 @@ class TelegramBotHandler:
             self._no_signals_text("No new signals found from scheduled analysis. 🤷"),
         )
 
-    async def maybe_send_daily_digest(self, now_utc: datetime, config_manager: Any) -> None:
+    def _digest_text(
+        self, open_positions: int, counts: dict[str, int], config_manager: Any = None
+    ) -> str:
+        from app.daily_digest import build_digest_text
+
+        return build_digest_text(
+            open_positions,
+            counts,
+            profile_language(config_manager or self.config_manager),
+        )
+
+    async def _load_digest_counts(self, now_utc: datetime) -> tuple[int, dict[str, int]]:
         from datetime import timedelta
+
+        from app.daily_digest import count_outcomes
+
+        ledger = getattr(self.trading_service, "performance_ledger", None)
+        counts = {"target": 0, "stop": 0, "expired": 0}
+        open_positions = 0
+        if ledger is not None:
+            try:
+                records = await ledger.load_resolutions(now_utc - timedelta(hours=24), now_utc)
+                counts = count_outcomes(records)
+                open_positions = len(await ledger.load_open_positions())
+            except Exception as exc:
+                logger.debug(f"Digest ledger load failed: {exc}")
+        return open_positions, counts
+
+    async def digest_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._is_admin(update, context):
+            return
+        open_positions, counts = await self._load_digest_counts(datetime.now(UTC))
+        text = self._digest_text(open_positions, counts)
+        await update.message.reply_text(escape_markdown_v2(text), parse_mode=ParseMode.MARKDOWN_V2)
+
+    async def maybe_send_daily_digest(self, now_utc: datetime, config_manager: Any) -> None:
         from zoneinfo import ZoneInfo
 
-        from app.daily_digest import build_digest_text, count_outcomes
-        from app.profile_i18n import profile_language
         from common.quiet_hours import automatic_signals_allowed
 
         config = config_manager.config if hasattr(config_manager, "config") else config_manager
@@ -1030,17 +1063,8 @@ class TelegramBotHandler:
             return
         if not automatic_signals_allowed(now_utc, config):
             return
-        ledger = getattr(self.trading_service, "performance_ledger", None)
-        counts = {"target": 0, "stop": 0, "expired": 0}
-        open_positions = 0
-        if ledger is not None:
-            try:
-                records = await ledger.load_resolutions(now_utc - timedelta(hours=24), now_utc)
-                counts = count_outcomes(records)
-                open_positions = len(await ledger.load_open_positions())
-            except Exception as exc:
-                logger.debug(f"Digest ledger load failed: {exc}")
-        text = build_digest_text(open_positions, counts, profile_language(config_manager))
+        open_positions, counts = await self._load_digest_counts(now_utc)
+        text = self._digest_text(open_positions, counts, config_manager)
         if await self._send_message_with_retry(self.admin_chat_id, text):
             self._digest_sent_for = today
 
