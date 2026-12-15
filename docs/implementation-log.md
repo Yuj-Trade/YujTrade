@@ -852,3 +852,7 @@ there with gate counts; SHAs are collected in S15.
   the new modules), plus this log and the run file. Runbook section
   26 and operator register section 20 already carried the new
   commands, flags, OD-VAL-WAIVER, and OD-SCHED-C8C9.
+- 2026-12-15 v3 E1/E2 final gates and record: all gates green
+  (2777 passed, slow twice, golden unchanged, presentation S7 SHA
+  filled from B4); v3 run file completed with SHAs, changed texts,
+  BLOCKED list (C8/C9 wiring OD-SCHED-C8C9), and owner list. No push.
