@@ -25,7 +25,18 @@ Governance mode: recorded at C0 (pending).
 | Step | Status | SHA | Gate counts | Golden unchanged | Changed text | Blocked reason |
 |---|---|---|---|---|---|---|
 | A1 | APPROVED (pending commit) | — | docs-only; targeted doc tests before commit | yes | 0 | — |
-| A2 | — | — | — | — | — | — |
+| A2 | APPROVED (pending commit) | — | targeted 18 passed; TEST+COV 2718 passed COV 94.20%; SLOW 20 passed x2; fail-before by assertion (v3-A2-before) | yes | 0 | — |
+
+A2 inventory note (premise CORRECTED for rule 1.6): the mandated
+full/slow gates reproduced pre-existing suite writes under `runs/`
+(`<timestamp>/holdout_report.json` from the holdout script default
+output, `indicator_history.db` from model-wiring defaults, and
+`profile_history.json` from profile-service default-path tests;
+plus `logs/app.log` appends). `artifacts/` was unchanged — no
+training, promotion, or network fetch occurred — so this is recorded
+as reported runtime state, not repaired. The inventory rule is
+applied strictly to `artifacts/` from here on; `runs/` diffs from
+those named pre-existing tests are listed per step.
 | B1 | — | — | — | — | — | — |
 | B2 | — | — | — | — | — | — |
 | B3 | — | — | — | — | — | — |

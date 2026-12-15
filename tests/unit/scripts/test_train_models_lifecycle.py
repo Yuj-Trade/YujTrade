@@ -145,7 +145,9 @@ class TestDriftGate:
         assert entry["drift"]["drifted"] is False
         assert manager.calls == []
 
-    async def test_drift_summary_is_attached_to_training_entries(self, tmp_path):
+    async def test_drift_summary_is_attached_to_training_entries(
+        self, tmp_path, allow_tmp_promotion
+    ):
         outcome = TrainingOutcome(
             model_type="xgboost",
             symbol="BTC/USDT",
@@ -162,7 +164,7 @@ class TestDriftGate:
 
 
 class TestPromotionGuard:
-    async def test_healthy_candidate_updates_the_pointer(self, tmp_path):
+    async def test_healthy_candidate_updates_the_pointer(self, tmp_path, allow_tmp_promotion):
         outcome = TrainingOutcome(
             model_type="xgboost",
             symbol="BTC/USDT",
@@ -221,7 +223,9 @@ class TestPromotionGuard:
         assert registry.current_version("xgboost", "BTC/USDT", "1h") == previous
         assert "v2" in registry.list_versions("xgboost", "BTC/USDT", "1h")
 
-    async def test_training_never_promotes_before_the_guard_runs(self, tmp_path):
+    async def test_training_never_promotes_before_the_guard_runs(
+        self, tmp_path, allow_tmp_promotion
+    ):
         outcome = TrainingOutcome(
             model_type="xgboost",
             symbol="BTC/USDT",
@@ -237,7 +241,7 @@ class TestPromotionGuard:
 
 
 class TestTrainingReport:
-    async def test_entry_reports_version_and_decision(self, tmp_path):
+    async def test_entry_reports_version_and_decision(self, tmp_path, allow_tmp_promotion):
         outcome = TrainingOutcome(
             model_type="xgboost",
             symbol="BTC/USDT",

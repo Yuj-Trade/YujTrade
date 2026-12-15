@@ -4,7 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from modeling.artifacts import ArtifactRegistry
+
 ROOT = Path(__file__).resolve().parents[3]
+_ORIGINAL_PROMOTE_VERSION = ArtifactRegistry.promote_version
 
 
 def _load_train_models_module():
@@ -20,16 +23,18 @@ def _load_train_models_module():
     return module
 
 
-def _guarded(name, calls, original=None):
+def _guarded(name, calls):
     def _guard(self, *args, **kwargs):
-        if name == "ArtifactRegistry.promote_version":
-            root = Path(getattr(self, "root", "")).resolve()
-            if not str(root).startswith(str(ROOT.resolve())):
-                return original(self, *args, **kwargs)
         calls.append(name)
         raise AssertionError("real training path reached from unit test")
 
     return _guard
+
+
+@pytest.fixture
+def allow_tmp_promotion(monkeypatch):
+    monkeypatch.setattr(ArtifactRegistry, "promote_version", _ORIGINAL_PROMOTE_VERSION)
+    return _ORIGINAL_PROMOTE_VERSION
 
 
 @pytest.fixture(autouse=True)
@@ -49,5 +54,5 @@ def _block_real_training_paths(monkeypatch):
         ("MarketDataProvider.fetch_ohlcv_data", MarketDataProvider, "fetch_ohlcv_data"),
     ]
     for name, owner, attribute in targets:
-        monkeypatch.setattr(owner, attribute, _guarded(name, calls, getattr(owner, attribute)))
+        monkeypatch.setattr(owner, attribute, _guarded(name, calls))
     return calls

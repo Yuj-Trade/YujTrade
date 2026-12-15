@@ -734,6 +734,14 @@ there with gate counts; SHAs are collected in S15.
   (ohlcv.db fact cross-referenced, S15 row APPROVED with closing
   commit f3a7f9f), the v3 run file (created), plus this log. Docs
   only; no decision changed.
+- 2026-12-15 v3 A2 guard hardening: files
+  `tests/unit/scripts/conftest.py` (pass-through removed,
+  `allow_tmp_promotion` opt-in fixture),
+  `tests/unit/scripts/test_guard_promote.py` (1 test),
+  `tests/unit/scripts/test_train_models_lifecycle.py` and
+  `tests/unit/scripts/test_train_validation_gate.py` (promotion
+  tests now request the opt-in), plus this log and the run file.
+  Gates: see run file.
 - 2026-12-14 S11 per-candle duration for 1M coverage: files
   `domain/performance.py`, `domain/outcome.py`,
   `application/performance_report.py`, `services/trading_service.py`,

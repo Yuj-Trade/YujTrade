@@ -200,7 +200,7 @@ def test_enforce_gate_mode_exits_2_before_setup(monkeypatch, _block_real_trainin
     )
 
 
-async def test_off_mode_decision_equals_default_call(tmp_path):
+async def test_off_mode_decision_equals_default_call(tmp_path, allow_tmp_promotion):
     module = _load_train_module()
     trainer, _manager, _registry = _make_trainer(tmp_path, module, {"validation_gate_mode": "off"})
 
@@ -213,7 +213,7 @@ async def test_off_mode_decision_equals_default_call(tmp_path):
     assert entry["decision"] == expected.to_dict()
 
 
-async def test_shadow_adds_only_validation_gate_entry(tmp_path):
+async def test_shadow_adds_only_validation_gate_entry(tmp_path, allow_tmp_promotion):
     module = _load_train_module()
     trainer, _manager, _registry = _make_trainer(
         tmp_path,
@@ -237,7 +237,7 @@ async def test_shadow_adds_only_validation_gate_entry(tmp_path):
     assert entry["decision"]["validation_gate"] == validation_gate_decision(None, 0.4, 0.9)
 
 
-async def test_guard_disabled_shadow_logs_gate_once(tmp_path):
+async def test_guard_disabled_shadow_logs_gate_once(tmp_path, allow_tmp_promotion):
     module = _load_train_module()
     trainer, _manager, _registry = _make_trainer(
         tmp_path,
