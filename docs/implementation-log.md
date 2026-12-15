@@ -810,3 +810,8 @@ there with gate counts; SHAs are collected in S15.
   construction site wiring), `docs/presentation-style.md` (D6
   language rule), tests for paging (6), adapters (6), and bot
   strings (4). Gates: see run file.
+- 2026-12-15 v3 C4 /outcomes command: files `strategy/signal_tracker.py`
+  (`recent_resolutions` pure read), `app/telegram_bot.py` (`/outcomes`),
+  `tests/unit/strategy/test_signal_tracker_read.py` (3 tests),
+  `tests/unit/app/test_telegram_outcomes_command.py` (6 tests),
+  `README.md`, `docs/runbook.md`.

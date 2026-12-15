@@ -188,6 +188,8 @@ See `docs/runbook.md` for the daily checks and
 and is restricted to the configured administrator. `/models` is an
 administrator-only, read-only command listing registered model artifacts
 (current version, version count, verification) with no file paths.
+`/outcomes [n]` (administrator-only, read-only) lists the most recent
+signal resolutions, `n` from 1 to 20 (default 10).
 
 `/start` also has a `⚙️ Profile` row for the administrator: exchange API keys,
 data-provider keys, and the personalizable trading settings (risk, stop and

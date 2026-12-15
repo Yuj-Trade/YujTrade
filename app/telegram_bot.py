@@ -41,6 +41,7 @@ from domain.presentation import (
     format_grouped_whole,
     format_one_decimal,
     format_optional,
+    format_percent,
     format_price,
     format_ratio,
     format_six_decimals,
@@ -209,6 +210,7 @@ class TelegramBotHandler:
         self.application.add_handler(CommandHandler("risk", self.risk_command))
         self.application.add_handler(CommandHandler("portfolio", self.portfolio_command))
         self.application.add_handler(CommandHandler("models", self.models_command))
+        self.application.add_handler(CommandHandler("outcomes", self.outcomes_command))
         self.application.add_handler(CommandHandler("health", self.health_command))
         self.application.add_handler(CommandHandler("explain", self.explain_command))
         self.application.add_handler(CommandHandler("ask", self.ask_command))
@@ -505,6 +507,52 @@ class TelegramBotHandler:
                     verification=row.verification,
                 )
                 for row in registered
+            ]
+        escaped_lines = [escape_markdown_v2(line) for line in lines]
+        for chunk in paginate_lines(escaped_lines):
+            await update.message.reply_text(chunk, parse_mode=ParseMode.MARKDOWN_V2)
+
+    async def outcomes_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._is_admin(update, context):
+            return
+        lang = profile_language(self.config_manager)
+        args = list(getattr(context, "args", []) or [])
+        limit = 10
+        if args:
+            try:
+                limit = int(args[0])
+            except (TypeError, ValueError):
+                limit = -1
+            if limit < 1 or limit > 20:
+                await update.message.reply_text(
+                    escape_markdown_v2(bot_t(lang, "usage_outcomes")),
+                    parse_mode=ParseMode.MARKDOWN_V2,
+                )
+                return
+        if self.outcome_history_port is None:
+            await update.message.reply_text(
+                escape_markdown_v2(bot_t(lang, "unavailable")),
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+        rows = await self.outcome_history_port.recent(limit)
+        if not rows:
+            lines = [bot_t(lang, "no_outcomes")]
+        else:
+            lines = [
+                bot_t(
+                    lang,
+                    "outcome_line",
+                    timestamp=row.timestamp.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    symbol=row.symbol,
+                    timeframe=row.timeframe,
+                    side=row.side.upper(),
+                    kind=row.kind,
+                    move=format_optional(
+                        row.move_percent, lambda value: format_percent(value, signed=True)
+                    ),
+                )
+                for row in rows
             ]
         escaped_lines = [escape_markdown_v2(line) for line in lines]
         for chunk in paginate_lines(escaped_lines):

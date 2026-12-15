@@ -1158,3 +1158,6 @@ rendered in the profile language (`ui_language`) through
   type: current version or `none`, version count, and verification
   (`valid`/`invalid`/`missing`). No file paths are shown. When nothing
   is registered it replies `No models registered.`
+- `/outcomes [n]` — most recent signal resolutions (`n` 1–20, default
+  10): time, symbol, timeframe, side, exit kind, and signed move
+  percent. Read-only; the history file is not modified.

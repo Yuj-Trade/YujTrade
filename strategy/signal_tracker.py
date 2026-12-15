@@ -14,6 +14,7 @@ from common.constants import SIGNAL_EXPIRY_BY_TIMEFRAME
 from config.logger import logger
 from domain.outcome import OutcomeEvent
 from domain.signal_id import make_signal_id as _make_signal_id
+from domain.telegram_read_models import ResolutionRow
 
 TERMINAL_NOTIFICATION_STATES = frozenset({"sent", "shadowed", "suppressed", "abandoned"})
 
@@ -474,6 +475,51 @@ class SignalTracker:
             "pending": len(self.history) - total_signals,
             "no_data": no_data,
         }
+
+    def recent_resolutions(self, limit: int) -> list[ResolutionRow]:
+        rows: list[ResolutionRow] = []
+        for signal_id, data in list(self.history.items()):
+            details = dict(data.get("details") or {})
+            kind = details.get("outcome_event")
+            if kind not in ("target", "stop", "expired"):
+                continue
+            raw_at = details.get("outcome_event_at")
+            timestamp: datetime | None = None
+            if isinstance(raw_at, str):
+                try:
+                    timestamp = datetime.fromisoformat(raw_at)
+                except ValueError:
+                    timestamp = None
+            if timestamp is None:
+                timestamp = self._extract_created_at(signal_id, details)
+            if timestamp is None:
+                continue
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=UTC)
+            try:
+                entry_price = float(details["entry"])
+                exit_price = float(details["outcome_event_price"])
+                symbol = str(details["symbol"])
+                timeframe = str(details["timeframe"])
+                side = str(details["signal_type"]).lower()
+            except (KeyError, TypeError, ValueError):
+                continue
+            move_percent = None
+            if entry_price > 0:
+                direction = 1.0 if side == "buy" else -1.0
+                move_percent = direction * (exit_price - entry_price) / entry_price * 100
+            rows.append(
+                ResolutionRow(
+                    timestamp=timestamp,
+                    symbol=symbol,
+                    timeframe=timeframe,
+                    side=side,
+                    kind=str(kind),
+                    move_percent=move_percent,
+                )
+            )
+        rows.sort(key=lambda row: row.timestamp, reverse=True)
+        return rows[: max(0, int(limit))]
 
 
 class AdaptiveThresholdManager:
