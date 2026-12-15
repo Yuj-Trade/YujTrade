@@ -781,3 +781,7 @@ there with gate counts; SHAs are collected in S15.
   `tests/unit/scripts/test_doc_style.py` (3 tests),
   `docs/presentation-style.md` (documentation conventions). Gates:
   2674 passed, coverage 94.16%.
+- 2026-12-15 v3 B3 contract-to-code alignment: recomputed emoji
+  (45) and box-drawing (3) sets from production string literals;
+  both match `docs/presentation-style.md` exactly and the precision
+  table is unchanged (snapshot tests green). No document change.
