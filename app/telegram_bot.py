@@ -20,6 +20,13 @@ from telegram.request import HTTPXRequest
 
 from application.outcome_ports import NotificationDeliveryError
 from application.performance_report import PerformanceReport
+from application.telegram_read_ports import (
+    EventFeedPort,
+    ModelStatusPort,
+    OutcomeHistoryPort,
+    SourceHealthPort,
+    ValidationStatusPort,
+)
 from common.constants import LONG_TERM_CONFIG
 from common.core import TradingSignal
 from config.logger import logger
@@ -155,11 +162,21 @@ class TelegramBotHandler:
         trading_service: TradingService,
         background_tasks: BackgroundTaskManager,
         market_data_provider: Any = None,
+        model_status_port: ModelStatusPort | None = None,
+        outcome_history_port: OutcomeHistoryPort | None = None,
+        event_feed_port: EventFeedPort | None = None,
+        validation_status_port: ValidationStatusPort | None = None,
+        source_health_port: SourceHealthPort | None = None,
     ):
         self.config_manager = config_manager
         self.trading_service = trading_service
         self.background_tasks = background_tasks
         self.market_data_provider = market_data_provider
+        self.model_status_port = model_status_port
+        self.outcome_history_port = outcome_history_port
+        self.event_feed_port = event_feed_port
+        self.validation_status_port = validation_status_port
+        self.source_health_port = source_health_port
         self.admin_chat_id = admin_chat_id.strip() if admin_chat_id else None
         self._digest_sent_for = ""
 

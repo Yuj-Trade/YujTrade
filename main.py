@@ -413,6 +413,16 @@ class MainApp:
 
             if bot_token and admin_chat_id:
                 logger.info("Initializing Telegram bot handler...")
+                from backtesting.trial_registry import TrialRegistry
+                from modeling.artifacts import ArtifactRegistry
+                from services.telegram_read_adapters import (
+                    EventFeedAdapter,
+                    ModelStatusAdapter,
+                    OutcomeHistoryAdapter,
+                    SourceHealthAdapter,
+                    ValidationStatusAdapter,
+                )
+
                 self.bot_handler = TelegramBotHandler(
                     bot_token=bot_token,
                     admin_chat_id=admin_chat_id,
@@ -421,6 +431,24 @@ class MainApp:
                     background_tasks=self.background_tasks_manager,
                     market_data_provider=getattr(
                         self.trading_service, "market_data_provider", None
+                    ),
+                    model_status_port=ModelStatusAdapter(ArtifactRegistry()),
+                    outcome_history_port=OutcomeHistoryAdapter(self.trading_service.signal_tracker),
+                    event_feed_port=EventFeedAdapter(
+                        getattr(self.trading_service, "event_veto", None),
+                        getattr(self.trading_service, "event_veto", None),
+                    ),
+                    validation_status_port=ValidationStatusAdapter(
+                        TrialRegistry(
+                            config_manager.get("trial_registry_path", "runs/trial_registry.db")
+                        )
+                    ),
+                    source_health_port=SourceHealthAdapter(
+                        getattr(
+                            getattr(self.trading_service, "market_data_provider", None),
+                            "source_health",
+                            None,
+                        )
                     ),
                 )
 
