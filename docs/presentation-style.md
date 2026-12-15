@@ -138,13 +138,19 @@ not appear in any other string literal in `app/`, `application/`,
 
 ## Language rule
 
-Bot labels are English. Profile menu strings stay bilingual through
-`app/profile_i18n.py` (`STRINGS` carries identical `en` and `fa` key
-sets). No language is added. User-facing labels in
+Bot labels are English by default. Profile menu strings stay
+bilingual through `app/profile_i18n.py` (`STRINGS` carries identical
+`en` and `fa` key sets). Profile and new command replies follow
+`profile_language(config_manager)`, like the daily digest: new
+command replies render through `app/bot_i18n.py` (`BOT_STRINGS`
+carries identical `en` and `fa` key sets) in the profile language.
+The daily digest and the profile were already bilingual. No language
+beyond `en` and `fa` is added. User-facing labels in
 `application/outcome_message.py` and `application/learning_alerts.py`
-contain no Persian characters. The known gap — bot replies outside
-the profile menus are English-only — is recorded as a noted entry in
-`docs/open_issues.md`; it is not a task of this contract.
+contain no Persian characters. The known gap — pre-existing bot
+replies outside the profile and the new commands are English-only —
+is recorded as a noted entry in `docs/open_issues.md`; it is not a
+task of this contract.
 
 ## Missing-value rule
 

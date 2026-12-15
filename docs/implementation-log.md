@@ -798,3 +798,11 @@ there with gate counts; SHAs are collected in S15.
   validation, events, source-health alert, weekly report), each
   with proposal, tasks (waiver line), and a spec delta with five
   scenarios; enablers also carries a design.md. Docs only.
+- 2026-12-15 v3 C2 telegram enablers: files
+  `app/telegram_paging.py`, `domain/telegram_read_models.py`,
+  `application/telegram_read_ports.py`,
+  `services/telegram_read_adapters.py`, `app/bot_i18n.py`,
+  `app/telegram_bot.py` (optional ports), `main.py` (existing
+  construction site wiring), `docs/presentation-style.md` (D6
+  language rule), tests for paging (6), adapters (6), and bot
+  strings (4). Gates: see run file.
