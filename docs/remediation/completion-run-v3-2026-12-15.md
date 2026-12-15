@@ -65,6 +65,6 @@ C10 premise CORRECTED in part: `portfolio_command`
 including the open-position count — it does not list positions
 individually. Per the brief no new command is created; merging a
 per-position view into `/portfolio` remains OD-F7 for the owner.
-| C11 | — | — | — | — | — | — |
+| C11 | APPROVED (pending commit) | — | docs-only; targeted doc tests 10 passed; changed terms grepped across README/CLAUDE/runbook with no stale phrases | yes | 0 | — |
 | E1 | — | — | — | — | — | — |
 | E2 | — | — | — | — | — | — |

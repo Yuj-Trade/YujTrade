@@ -24,7 +24,7 @@ openspec validate <change-id> --strict
 openspec archive <change-id> --yes
 ```
 
-The default suite currently reports 2674 passed, 5 skipped, 20 deselected, 0 xfailed. Slow is 20 tests (the determinism isolation guard included).
+The default suite currently reports 2777 passed, 5 skipped, 20 deselected, 0 xfailed. Slow is 20 tests (the determinism isolation guard included).
 Verify changes with the gates below, never by eyeballing entrypoints alone:
 
 ```bash
@@ -126,8 +126,8 @@ The repository is organized by responsibility rather than by framework:
 | Area | Important files and responsibilities |
 |---|---|
 | Entry and composition | `main.py` starts the async application, installs signal handlers, starts Telegram/scheduling, and performs shutdown; `services/trading_service.py:create_trading_stack()` is the only dependency composition root |
-| Pure decision core | `domain/types.py`, `gates.py`, `levels.py`, `outcome.py`, `sizing.py`, `signal_id.py`, and `portfolio_risk.py`; standard library only and no I/O |
-| Application orchestration | `application/decide.py`, `snapshot.py`, and `gate_config.py`; coordinates domain decisions without owning infrastructure |
+| Pure decision core | `domain/types.py`, `gates.py`, `levels.py`, `outcome.py`, `sizing.py`, `signal_id.py`, `portfolio_risk.py`, and `telegram_read_models.py`; standard library only and no I/O |
+| Application orchestration | `application/decide.py`, `snapshot.py`, `gate_config.py`, `telegram_read_ports.py`, `source_health_alerts.py`, and `weekly_report.py`; coordinates domain decisions without owning infrastructure |
 | Market data | `data/data_provider.py`, `data/data_validator.py`, `data/source_health.py`, `data/warehouse.py`, and `data/sources/*_fetcher.py`; all provider/network paths are async |
 | Features | `features/feature_engineering.py` and `features/indicators/`; indicator construction is centralized in `factory.py` |
 | Analysis and strategy | `analysis/market_analyzer.py`, `scoring.py`, `correlation.py`, `portfolio_covariance.py`; `strategy/signal_generator.py`, `multi_timeframe.py`, `signal_ranking.py`, and `signal_tracker.py` |
@@ -135,7 +135,7 @@ The repository is organized by responsibility rather than by framework:
 | Backtesting | `backtesting/simulator.py`, `walk_forward.py`, `montecarlo.py`, and `historical_signals.py`; historical paths must remain causal and deterministic |
 | Trading | `trading/execution.py`, `paper_trading.py`, `orders.py`, `risk_manager.py`, `margin.py`, `portfolio.py`, `portfolio_risk_service.py`, and append-only `ledger.py` |
 | Runtime support | `config/settings.py`, `config/logger.py`, `common/*`, and `utils/*` for configuration, logging, caching, resources, scheduling, resilience, and encryption |
-| Telegram application | `app/telegram_bot.py`; administrator-only commands include report-only `/signals` and explicit `/paper` execution |
+| Telegram application | `app/telegram_bot.py` plus `telegram_paging.py` and `bot_i18n.py`; administrator-only commands include report-only `/signals`, explicit `/paper` execution, and read-only `/models`, `/outcomes`, `/digest`, `/validation`, `/events` |
 | Operations and checks | `scripts/*`, `Dockerfile`, `.github/workflows/ci.yml`, `tests/`, `docs/`, and `openspec/` |
 
 Do not infer package ownership from a convenient import. Keep the dependency

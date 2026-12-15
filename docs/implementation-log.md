@@ -847,3 +847,8 @@ there with gate counts; SHAs are collected in S15.
   shows the open-position count in its aggregate snapshot (no
   per-position lines); no new command created. OD-F7 kept open in
   the register.
+- 2026-12-15 v3 C11 docs and register: files `README.md` (command
+  prose and 2777 counts), `CLAUDE.md` (counts and layer-map rows for
+  the new modules), plus this log and the run file. Runbook section
+  26 and operator register section 20 already carried the new
+  commands, flags, OD-VAL-WAIVER, and OD-SCHED-C8C9.
