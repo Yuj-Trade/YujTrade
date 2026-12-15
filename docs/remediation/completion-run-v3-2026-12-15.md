@@ -55,7 +55,7 @@ CLAUDE.md is not edited for this waiver.
 | C4 | APPROVED (pending commit) | — | targeted tracker+handler tests (fail-before 9 failed); full gate before commit | yes | 1 | — |
 | C5 | APPROVED (pending commit) | — | targeted digest tests (fail-before 4 failed); full gate before commit | yes | 1 | — |
 | C6 | APPROVED (pending commit) | — | targeted registry+handler tests (fail-before 8 failed); full gate before commit | yes | 1 | — |
-| C7 | — | — | — | — | — | — |
+| C7 | APPROVED (pending commit) | — | targeted reader+handler tests (fail-before 9 failed); full gate before commit | yes | 1 | — |
 | C8 | — | — | — | — | — | — |
 | C9 | — | — | — | — | — | — |
 | C10 | — | — | — | — | — | — |

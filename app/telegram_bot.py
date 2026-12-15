@@ -213,6 +213,7 @@ class TelegramBotHandler:
         self.application.add_handler(CommandHandler("outcomes", self.outcomes_command))
         self.application.add_handler(CommandHandler("digest", self.digest_command))
         self.application.add_handler(CommandHandler("validation", self.validation_command))
+        self.application.add_handler(CommandHandler("events", self.events_command))
         self.application.add_handler(CommandHandler("health", self.health_command))
         self.application.add_handler(CommandHandler("explain", self.explain_command))
         self.application.add_handler(CommandHandler("ask", self.ask_command))
@@ -1074,6 +1075,61 @@ class TelegramBotHandler:
                         pbo=format_optional(status.pbo, format_ratio),
                     )
                 )
+        escaped_lines = [escape_markdown_v2(line) for line in lines]
+        for chunk in paginate_lines(escaped_lines):
+            await update.message.reply_text(chunk, parse_mode=ParseMode.MARKDOWN_V2)
+
+    async def events_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._is_admin(update, context):
+            return
+        lang = profile_language(self.config_manager)
+        if not self.config_manager.get("llm_enabled", False):
+            await update.message.reply_text(
+                escape_markdown_v2(bot_t(lang, "events_disabled")),
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+        args = list(getattr(context, "args", []) or [])
+        severity = None
+        if args:
+            try:
+                severity = int(args[0])
+            except (TypeError, ValueError):
+                severity = -1
+            if severity < 1 or severity > 5:
+                await update.message.reply_text(
+                    escape_markdown_v2(bot_t(lang, "invalid_severity")),
+                    parse_mode=ParseMode.MARKDOWN_V2,
+                )
+                return
+        if self.event_feed_port is None:
+            await update.message.reply_text(
+                escape_markdown_v2(bot_t(lang, "unavailable")),
+                parse_mode=ParseMode.MARKDOWN_V2,
+            )
+            return
+        rows = await self.event_feed_port.recent(10, severity)
+        if rows:
+            lines = [
+                bot_t(
+                    lang,
+                    "events_line",
+                    severity=row.severity,
+                    symbol=row.symbol,
+                    event_type=row.event_type,
+                    direction=row.direction,
+                )
+                for row in rows
+            ]
+        else:
+            lines = [bot_t(lang, "no_events")]
+        veto_map = self.event_feed_port.veto_map()
+        if veto_map:
+            lines.append(bot_t(lang, "veto_header"))
+            lines.extend(
+                bot_t(lang, "veto_line", symbol=symbol, reason=veto_map[symbol])
+                for symbol in sorted(veto_map)
+            )
         escaped_lines = [escape_markdown_v2(line) for line in lines]
         for chunk in paginate_lines(escaped_lines):
             await update.message.reply_text(chunk, parse_mode=ParseMode.MARKDOWN_V2)

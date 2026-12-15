@@ -1167,3 +1167,6 @@ rendered in the profile language (`ui_language`) through
 - `/validation` — latest trial study summary (study, trial count,
   best stored value; DSR/PBO only when stored — currently never, so
   they are omitted). Computes no new statistics.
+- `/events [severity]` — recent extracted events (severity 1–5 filter
+  when given) plus the veto map. Replies disabled while
+  `llm_enabled` is false.

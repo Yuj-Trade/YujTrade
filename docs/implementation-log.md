@@ -825,3 +825,8 @@ there with gate counts; SHAs are collected in S15.
   `tests/unit/backtesting/test_trial_registry_latest.py` (3 tests),
   `tests/unit/app/test_telegram_validation_command.py` (5 tests),
   `README.md`, `docs/runbook.md`.
+- 2026-12-15 v3 C7 /events command: files `trading/event_veto.py`
+  (read-only `recent_events`), `app/telegram_bot.py` (`/events`),
+  `tests/unit/trading/test_event_veto_recent.py` (3 tests),
+  `tests/unit/app/test_telegram_events_command.py` (6 tests),
+  `README.md`, `docs/runbook.md`.

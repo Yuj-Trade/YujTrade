@@ -6,6 +6,7 @@ import aiosqlite
 
 from config.logger import logger
 from domain.event_schema import MarketEvent, is_veto_event
+from domain.telegram_read_models import EventRow
 
 MODES = ("off", "shadow", "enforce")
 DEFAULT_TYPES = ("hack", "exploit", "delisting", "regulatory_ban")
@@ -35,6 +36,55 @@ class EventVetoService:
 
     def snapshot(self) -> dict[str, str]:
         return dict(self._blocked)
+
+    async def recent_events(self, limit: int, severity: int | None = None) -> list[EventRow]:
+        if not self.path.exists():
+            return []
+        try:
+            connection = await aiosqlite.connect(self.path)
+            try:
+                cursor = await connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'market_events'"
+                )
+                if await cursor.fetchone() is None:
+                    return []
+                if severity is None:
+                    cursor = await connection.execute(
+                        "SELECT asset, event_type, direction, severity, published_at "
+                        "FROM market_events ORDER BY published_at DESC LIMIT ?",
+                        (int(limit),),
+                    )
+                else:
+                    cursor = await connection.execute(
+                        "SELECT asset, event_type, direction, severity, published_at "
+                        "FROM market_events WHERE severity >= ? "
+                        "ORDER BY published_at DESC LIMIT ?",
+                        (int(severity), int(limit)),
+                    )
+                rows = await cursor.fetchall()
+            finally:
+                await connection.close()
+        except Exception as exc:
+            logger.warning(f"Event feed read failed: {exc}")
+            return []
+        events: list[EventRow] = []
+        for asset, event_type, direction, severity_value, published in rows:
+            try:
+                published_at = datetime.fromisoformat(str(published))
+            except ValueError:
+                published_at = None
+            if published_at is not None and published_at.tzinfo is None:
+                published_at = published_at.replace(tzinfo=UTC)
+            events.append(
+                EventRow(
+                    severity=int(severity_value),
+                    symbol=str(asset),
+                    event_type=str(event_type),
+                    direction=str(direction),
+                    published_at=published_at,
+                )
+            )
+        return events
 
     def base_assets(self) -> list[str]:
         from common.constants import SYMBOLS
