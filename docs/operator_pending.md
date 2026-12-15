@@ -93,8 +93,8 @@ places the order. The code is consumed only after the risk checks pass.
 - Action: run `python scripts/train_models.py` on the operator machine (it
   needs market data), then run
   `python scripts/review_learning_artifacts.py`. It writes
-  `docs/remediation/learning-review-2026-10-29.md` and exits `0` only when
-  every current artifact verifies and at least one exists.
+  `runs/learning-review-latest.md` and exits `0` only when every
+  current artifact verifies and at least one exists.
 - Then: enable learning locally by setting `model_learning.enabled` to
   `true` in the untracked `config.json` (keep every other `model_learning`
   key; never write a secret). `config.json` is gitignored and is never
@@ -370,13 +370,15 @@ item below is in `docs/remediation/integration-run-2026-12-14.md`
 (run file) plus the evidence files it names. No decision below was
 changed by the agent.
 
-- **OD-INC1-B (URGENT)**: the S5 fail-before incident rewrote 25
-  xgboost artifact pointers; old pointer values are unknown.
-  Decision needed from the owner: keep the incident pointers or
-  restore/repoint from your own backup, and whether to delete the
-  unpromoted incident version directories. The agent restored and
-  deleted nothing. Evidence: run file INC-1 section and the
-  `INC1-inventory.txt` / `INC1-pointers.txt` evidence files.
+- **OD-INC1-B (RESOLVED 2026-12-15, standard-decisions R2)**: per
+  the approved rule, 27 pointers were restored to verified
+  pre-window versions (15 kept unchanged, 12 rewritten) and 13 keys
+  were quarantined in `runs/quarantine.json` (treated as missing by
+  the registry; edit that file to unquarantine). No version
+  directory was deleted. Full 40-row decision table: standard-
+  decisions run file R2 section; evidence `R2-decisions.json`.
+  The bot picks this up at its next restart — restart when ready
+  (the agent does not restart it).
 - **Salt fail-closed review (S3/S3F)**: confirm the ADR-0016
   addendum choice — refuse startup (exit 2, before stack creation)
   when encrypted material exists but the salt is missing — or direct

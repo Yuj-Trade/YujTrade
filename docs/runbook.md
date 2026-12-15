@@ -649,8 +649,10 @@ are trusted. `docs/performance-worked-example-v2.md` shows the arithmetic.
 1. Train the artifacts on the operator machine:
    `python scripts/train_models.py` (network required).
 2. Run the review: `python scripts/review_learning_artifacts.py`. It writes
-   `docs/remediation/learning-review-2026-10-29.md` and exits `0` only when
-   every current artifact verifies and at least one exists.
+   `runs/learning-review-latest.md` (gitignored runtime output; the tracked
+   `docs/remediation/learning-review-2026-10-29.md` is a historical
+   artifact) and exits `0` only when every current artifact verifies and
+   at least one exists.
 3. **Only on exit `0`**, set `model_learning.enabled` to `true` in the
    untracked `config.json`, keeping every other `model_learning` key. Never
    write a secret.
