@@ -81,7 +81,7 @@ fail-closed acceptance note (D10); D6-LANG verified against
 `docs/presentation-style.md` (profile language via `bot_i18n`);
 OD-F7 keep aggregate `/portfolio`; OD-F9 rejected; OD-SCHED-C8C9
 stay unwired and default off.
-| R10 | — | — | — | — | — | — |
+| R10 | APPROVED (pending commit) | — | docs-only register/run-file corrections; OD ids verified single-occurrence by grep | yes | 0 | — |
 | L1 | — | — | — | — | — | — |
 | F1 | — | — | — | — | — | — |
 | F2 | — | — | — | — | — | — |

@@ -419,6 +419,31 @@ changed by the agent.
 - **P-01 (known gap)**: attestation is the only guard for most
   venues without a permission endpoint; accept the gap or direct
   venue-endpoint work. Evidence: `docs/open_issues.md` P-01 item.
+- **OD-POL-TEST (implemented)**: hermetic test isolation and the
+  runtime write guard are in effect (standard-decisions P1/P2);
+  keep the guard active in future test runs. Evidence:
+  standard-decisions run file P1/P2 rows.
+- **OD-RT-STORES (resolved 2026-12-15)**: signature-matched test
+  rows removed (indicator_history: 2 rows; profile_history: none).
+  Evidence: standard-decisions run file R1.
+- **OD-RT-STORES-REPLACED**: no rows were replaced by test writes
+  (0 rows), so nothing is owed here. Revisit only if a future
+  incident shows replacements. Evidence: `R1-replaced.csv`
+  (header only) in the standard-decisions evidence.
+- **OD-FOREIGN (resolved 2026-12-15)**: the learning-review rewrite
+  is accepted; default output moved to `runs/learning-review-latest.md`.
+  The tracked historical document is left as is. Evidence:
+  standard-decisions run file R4.
+- **OD-S6**: trial-study CLI implemented with an injectable
+  objective (default empty, exits 2 without writing). Owner
+  decision remains: supply/approve a real objective factory before
+  any operator run. Evidence: standard-decisions run file R5.
+- **OD-S10 (resolved 2026-12-15)**: cached/stored OHLCV returns are
+  sliced to the requested limit; no caller depended on longer
+  frames. Evidence: standard-decisions run file R6.
+- **OD-S13 (resolved 2026-12-15)**: golden manifest signals line
+  synced to the current file hash per the declared-change rule; no
+  golden JSON changed. Evidence: standard-decisions run file R7.
 - **OD-VAL-WAIVER**: accepted by owner 2026-12-15 with conditions:
   validate every proposal with `openspec validate --strict` on a
   host that has the CLI by 2026-12-31; waiver lines remain in

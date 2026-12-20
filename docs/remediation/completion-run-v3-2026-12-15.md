@@ -67,7 +67,7 @@ individually. Per the brief no new command is created; merging a
 per-position view into `/portfolio` remains OD-F7 for the owner.
 | C11 | APPROVED | `23ccf7f03ed50f394eeb1f7036edf8ac4c90f1fd` | docs-only; targeted doc tests 10 passed; changed terms grepped across README/CLAUDE/runbook with no stale phrases | yes | 0 | — |
 | E1 | APPROVED | — (gates only, recorded at E2) | TEST+COV 2777 passed COV 94.28%; LINT/TYPES clean; SLOW 20 passed x2; ARCH+PRESENT 28 passed; inventory vs E1-before: artifacts unchanged, only known pre-existing runs/ writes + log appends | yes | 0 | — |
-| E2 | APPROVED (pending this commit) | this commit | final record only | yes | 0 | — |
+| E2 | APPROVED | `531b512c3383c07d705583b3ff1e35d6dde969ac` | final record only | yes | 0 | - |
 
 
 ## Final record (E1/E2)

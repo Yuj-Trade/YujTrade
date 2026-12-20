@@ -843,6 +843,9 @@ there with gate counts; SHAs are collected in S15.
   false), `app/profile_i18n.py` (labels/help),
   `tests/unit/application/test_weekly_report.py` (3 tests),
   `docs/runbook.md`. Sending wired BLOCKED as OD-SCHED-C8C9.
+- 2026-12-15 SD R10 register corrections: section 20 now carries
+  OD-POL-TEST, OD-RT-STORES(-REPLACED), OD-FOREIGN, OD-S6, OD-S10,
+  and OD-S13 (each once, with evidence); v3 run-file E2 SHA filled.
 - 2026-12-15 SD R9 owner acceptances: ADR-0016 status completed
   with fail-closed note; register records OD-VAL-WAIVER (accepted
   with conditions, validate by 2026-12-31), D6-LANG accepted as
