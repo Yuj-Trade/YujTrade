@@ -843,6 +843,10 @@ there with gate counts; SHAs are collected in S15.
   false), `app/profile_i18n.py` (labels/help),
   `tests/unit/application/test_weekly_report.py` (3 tests),
   `docs/runbook.md`. Sending wired BLOCKED as OD-SCHED-C8C9.
+- 2026-12-15 SD R8 latest-study error logging: files
+  `backtesting/trial_registry.py` (query errors logged at WARNING,
+  missing file/table still silent `None`),
+  `tests/unit/backtesting/test_trial_registry_latest.py` (1 test).
 - 2026-12-15 SD R7 golden manifest: signals line updated to the
   current file hash per the declared-change rule (last manifest
   refresh at `945ce7a`; intentional re-record at `a280527`). No

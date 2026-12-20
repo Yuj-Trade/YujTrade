@@ -141,7 +141,10 @@ class TrialRegistry:
                 "GROUP BY study ORDER BY MAX(created_at) DESC LIMIT 1"
             )
             row = await cursor.fetchone()
-        except aiosqlite.Error:
+        except aiosqlite.Error as exc:
+            from config.logger import logger
+
+            logger.warning(f"Latest trial study summary query failed: {exc}")
             return None
         finally:
             await connection.close()

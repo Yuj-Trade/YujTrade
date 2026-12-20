@@ -72,7 +72,7 @@ manifest. Branch 1 therefore applies: only the signals line was
 updated to `5fb62233...`. No golden JSON changed (*GATE-GOLDEN holds
 against the H0 file hashes; the manifest itself is the R7-declared
 edit).
-| R8 | — | — | — | — | — | — |
+| R8 | APPROVED (pending commit) | — | targeted latest-summary tests (fail-before 1 failed by assertion); full gate at F1 | yes | 1 | — |
 | R9 | — | — | — | — | — | — |
 | R10 | — | — | — | — | — | — |
 | L1 | — | — | — | — | — | — |
