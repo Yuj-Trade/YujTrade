@@ -843,6 +843,10 @@ there with gate counts; SHAs are collected in S15.
   false), `app/profile_i18n.py` (labels/help),
   `tests/unit/application/test_weekly_report.py` (3 tests),
   `docs/runbook.md`. Sending wired BLOCKED as OD-SCHED-C8C9.
+- 2026-12-15 SD R7 golden manifest: signals line updated to the
+  current file hash per the declared-change rule (last manifest
+  refresh at `945ce7a`; intentional re-record at `a280527`). No
+  golden JSON changed.
 - 2026-12-15 SD R6 OHLCV limit slicing: files `data/data_provider.py`
   (cached/stored returns sliced to the requested limit),
   `tests/unit/data/test_ohlcv_limit_slicing.py` (2 tests),

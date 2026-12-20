@@ -62,7 +62,16 @@ frames (portfolio covariance, signal generation, training fetch,
 regime fit, MTF confirmation, paper mark, and prewarm all consume the
 latest `limit` rows or a minimum-length check), so cached/stored
 returns are sliced with `tail(limit)`.
-| R7 | — | — | — | — | — | — |
+| R7 | APPROVED (pending commit) | — | manifest line updated per declared-change rule; golden files untouched | yes* | 0 | — |
+
+R7 rule outcome: manifest entry `8f7173b7...` equals the signals file
+at `945ce7a` (which refreshed the manifest); the current file equals
+`a280527`, whose message declares the intentional re-record
+(recorder rounding, verified cross-platform) without updating the
+manifest. Branch 1 therefore applies: only the signals line was
+updated to `5fb62233...`. No golden JSON changed (*GATE-GOLDEN holds
+against the H0 file hashes; the manifest itself is the R7-declared
+edit).
 | R8 | — | — | — | — | — | — |
 | R9 | — | — | — | — | — | — |
 | R10 | — | — | — | — | — | — |
