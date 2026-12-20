@@ -159,9 +159,10 @@ probe/sandbox, lock refresh, model training).
    (G9c): the two caller-less CoinDesk helpers (`get_latest_news`,
    `get_bitcoin_price_index`) were removed the same way. If exchange
    filters are wanted, that needs its own proposal first.
-5. Deduplicate OHLCV caching: `fetch_ohlcv_data` caches per timeframe and
-   `_get_higher_tf_data` re-fetches and re-caches the same candles under the
-   `mtf_analysis` TTL. Share one entry per symbol/timeframe/limit.
+5. ~~Deduplicate OHLCV caching.~~ **Resolved** (archived cache-store
+   change unified the entry; standard-decisions R6 sliced cached/stored
+   returns to the requested limit so a warm entry serves smaller requests
+   without refetching). Tests: `test_ohlcv_limit_slicing`.
 6. Memoize run-level static fetches: without Redis,
    `get_fundamental_data`/`get_onchain_data` hit the network once per
    symbol per timeframe (5x per run). Cache per analysis cycle, not per

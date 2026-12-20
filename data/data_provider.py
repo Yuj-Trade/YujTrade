@@ -336,7 +336,7 @@ class MarketDataProvider:
         if not is_valid:
             logger.debug(f"Cached data for {symbol}-{timeframe} is invalid, refetching")
             return None
-        return df
+        return df.tail(limit)
 
     async def _read_stored_ohlcv(
         self, symbol: str, timeframe: str, limit: int
@@ -362,7 +362,7 @@ class MarketDataProvider:
             return None
 
         logger.debug(f"Served {len(df)} candles for {symbol}-{timeframe} from the OHLCV store")
-        return df
+        return df.tail(limit)
 
     def _is_store_fresh(self, df: pd.DataFrame, timeframe: str) -> bool:
         if df.empty or not isinstance(df.index, pd.DatetimeIndex):
