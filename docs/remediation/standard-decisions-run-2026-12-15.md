@@ -55,7 +55,13 @@ optimizer objective needs a constructed optimizer, data, a running
 loop, and an Optuna trial), so the default factory returns `None`
 and the CLI exits 2 without writing. The CLI was not run against any
 registry in this run.
-| R6 | — | — | — | — | — | — |
+| R6 | APPROVED (pending commit) | — | targeted cache tests 51 passed (fail-before 2 failed); full gates incl. slow x2 before commit | yes | 0 | — |
+
+R6 caller audit: no production caller depends on longer-than-requested
+frames (portfolio covariance, signal generation, training fetch,
+regime fit, MTF confirmation, paper mark, and prewarm all consume the
+latest `limit` rows or a minimum-length check), so cached/stored
+returns are sliced with `tail(limit)`.
 | R7 | — | — | — | — | — | — |
 | R8 | — | — | — | — | — | — |
 | R9 | — | — | — | — | — | — |

@@ -35,3 +35,20 @@ async def test_latest_study_summary_missing_file_returns_none_without_creating(t
 
     assert await registry.latest_study_summary() is None
     assert not path.exists()
+
+
+async def test_sql_error_is_logged_and_returns_none(tmp_path):
+    from config.logger import logger
+
+    path = tmp_path / "corrupt.db"
+    path.write_bytes(b"this is not a sqlite database")
+    registry = TrialRegistry(path)
+    records = []
+    handler_id = logger.add(lambda m: records.append(str(m)), level="WARNING")
+    try:
+        result = await registry.latest_study_summary()
+    finally:
+        logger.remove(handler_id)
+
+    assert result is None
+    assert any("latest" in record.lower() or "trial" in record.lower() for record in records)

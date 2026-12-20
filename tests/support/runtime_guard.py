@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 
@@ -6,10 +7,19 @@ def snapshot_tree(root):
     snapshot = {}
     if not root.exists():
         return snapshot
-    for path in root.rglob("*"):
-        if path.is_file():
-            stat = path.stat()
-            snapshot[path.relative_to(root).as_posix()] = (stat.st_size, stat.st_mtime_ns)
+    stack = [root]
+    while stack:
+        current = stack.pop()
+        with os.scandir(current) as entries:
+            for entry in entries:
+                if entry.is_dir(follow_symlinks=False):
+                    stack.append(Path(entry.path))
+                elif entry.is_file(follow_symlinks=False):
+                    stat = entry.stat(follow_symlinks=False)
+                    snapshot[Path(entry.path).relative_to(root).as_posix()] = (
+                        stat.st_size,
+                        stat.st_mtime_ns,
+                    )
     return snapshot
 
 
