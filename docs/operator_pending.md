@@ -370,6 +370,12 @@ item below is in `docs/remediation/integration-run-2026-12-14.md`
 (run file) plus the evidence files it names. No decision below was
 changed by the agent.
 
+- **OD-F9**: rejected 2026-12-15; paper position close from the bot
+  is not to be implemented. Evidence: standard-decisions run file R9.
+- **D6-LANG (accepted as implemented)**: reply language follows the
+  profile language (`profile_language` + `app/bot_i18n.py`, bilingual
+  `en`/`fa`), as documented in `docs/presentation-style.md`.
+  Evidence: v3 C2 commit; standard-decisions run file R9.
 - **OD-INC1-B (RESOLVED 2026-12-15, standard-decisions R2)**: per
   the approved rule, 27 pointers were restored to verified
   pre-window versions (15 kept unchanged, 12 rewritten) and 13 keys
@@ -413,16 +419,17 @@ changed by the agent.
 - **P-01 (known gap)**: attestation is the only guard for most
   venues without a permission endpoint; accept the gap or direct
   venue-endpoint work. Evidence: `docs/open_issues.md` P-01 item.
-- **OD-VAL-WAIVER**: confirm or revoke the proposal-validation
-  waiver for completion run v3 (openspec CLI absent on the run
-  host; telegram proposals implemented under owner instruction
-  without `openspec validate --strict`). Evidence: v3 run file
-  C0 governance record.
-- **OD-SCHED-C8C9**: decide whether a periodic loop may snapshot
-  source health and send the weekly report (new scheduled job is
-  owner-only). Until then the alert evaluator and weekly-text
-  builder exist unwired behind default-off flags. Evidence: v3
-  run file C8/C9 rows.
+- **OD-VAL-WAIVER**: accepted by owner 2026-12-15 with conditions:
+  validate every proposal with `openspec validate --strict` on a
+  host that has the CLI by 2026-12-31; waiver lines remain in
+  tasks.md until then. Evidence: v3 run file C0 governance record;
+  standard-decisions run file R9.
+- **OD-SCHED-C8C9**: decided 2026-12-15 — alerts and weekly report
+  stay unwired and default off; wiring requires a separate owner
+  decision (new scheduled job is owner-only). The evaluator and
+  builder exist behind `source_health_alerts_enabled=false` and
+  `weekly_report_enabled=false`. Evidence: v3 run file C8/C9 rows;
+  standard-decisions run file R9.
 - **OD-INC1-C**: `runs/ohlcv.db` changed in the incident window
   (mtime 2026-12-14T07:40:12+03:30, integration run v2 INC-1).
   Owner decides keep or revert the cache rows written during the
@@ -432,8 +439,8 @@ changed by the agent.
   record) is local only; `origin/main` is at `97b56b7`. Owner
   decides whether a record-only push is allowed. The v3 run never
   pushes. Evidence: integration v2 run file S15 push verification.
-- **OD-F7**: decide whether to merge the paper position view into
-  `/portfolio` or keep it as is. `/portfolio` already shows the open
-  position count with equity/cash/exposure (aggregate snapshot, not
-  per-position lines); no new command is created for this in v3
-  (C10). Evidence: run file v3 C10 note.
+- **OD-F7**: decided 2026-12-15 — keep the aggregate `/portfolio`
+  view as is. `/portfolio` shows the open position count with
+  equity/cash/exposure (aggregate snapshot, not per-position lines);
+  no new command is created. Evidence: run file v3 C10 note;
+  standard-decisions run file R9.

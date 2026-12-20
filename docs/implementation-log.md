@@ -843,6 +843,11 @@ there with gate counts; SHAs are collected in S15.
   false), `app/profile_i18n.py` (labels/help),
   `tests/unit/application/test_weekly_report.py` (3 tests),
   `docs/runbook.md`. Sending wired BLOCKED as OD-SCHED-C8C9.
+- 2026-12-15 SD R9 owner acceptances: ADR-0016 status completed
+  with fail-closed note; register records OD-VAL-WAIVER (accepted
+  with conditions, validate by 2026-12-31), D6-LANG accepted as
+  implemented, OD-F7 keep aggregate, OD-F9 rejected, OD-SCHED-C8C9
+  stay unwired/default-off.
 - 2026-12-15 SD R8 latest-study error logging: files
   `backtesting/trial_registry.py` (query errors logged at WARNING,
   missing file/table still silent `None`),

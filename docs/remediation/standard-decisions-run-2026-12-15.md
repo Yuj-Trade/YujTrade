@@ -73,7 +73,14 @@ updated to `5fb62233...`. No golden JSON changed (*GATE-GOLDEN holds
 against the H0 file hashes; the manifest itself is the R7-declared
 edit).
 | R8 | APPROVED (pending commit) | — | targeted latest-summary tests (fail-before 1 failed by assertion); full gate at F1 | yes | 1 | — |
-| R9 | — | — | — | — | — | — |
+| R9 | APPROVED (pending commit) | — | docs-only acceptances; defaults verified False in DEFAULT_CONFIG | yes | 0 | — |
+
+R9 records: OD-VAL-WAIVER accepted with the 2026-12-31 CLI-validation
+condition; ADR-0016 status updated to owner-review-completed with the
+fail-closed acceptance note (D10); D6-LANG verified against
+`docs/presentation-style.md` (profile language via `bot_i18n`);
+OD-F7 keep aggregate `/portfolio`; OD-F9 rejected; OD-SCHED-C8C9
+stay unwired and default off.
 | R10 | — | — | — | — | — | — |
 | L1 | — | — | — | — | — | — |
 | F1 | — | — | — | — | — | — |

@@ -1,7 +1,7 @@
 # ADR-0016: Second-pass remediation decisions (R-01 to R-20)
 
-Status: accepted — agent default decision, owner review required
-(تصمیم پیش‌فرض ایجنت، بازبینی مالک لازم است)
+Status: accepted — owner review completed 2026-12-15
+(تصمیم پیش‌فرض ایجنت، بازبینی مالک لازم است — بازبینی تکمیل شد)
 
 Accepted on 2026-12-10 under the owner's final remediation instruction
 (second pass), which replaces the earlier R-01 to R-20 instruction. Every
@@ -156,3 +156,7 @@ as `SecretsManager.ENCRYPTOR_SALT_REFUSED` and enforced by
 This addendum is recorded under the same "owner review required"
 status as this ADR — the status line above is unchanged — and the
 owner must confirm the fail-closed choice.
+
+Accepted by the owner on 2026-12-15 (standard-decisions run, D10):
+the fail-closed salt choice stands, including the S3F ordering (the
+refusal is checked before `create_trading_stack()` runs).
