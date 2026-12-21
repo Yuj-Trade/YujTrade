@@ -34,7 +34,7 @@ def _weak_analysis() -> MarketAnalysis:
     )
 
 
-def _generator() -> SignalGenerator:
+def _generator(tmp_path) -> SignalGenerator:
     provider = MagicMock()
     for name in (
         "get_derivatives_data",
@@ -48,7 +48,12 @@ def _generator() -> SignalGenerator:
         setattr(provider, name, AsyncMock(return_value=None))
     model_manager = MagicMock()
     model_manager.predict_with_confidence = AsyncMock(return_value=None)
-    return SignalGenerator(provider, model_manager, ConfigManager())
+    config = ConfigManager(
+        config_path=str(tmp_path / "config.json"),
+        weights_path=str(tmp_path / "weights.json"),
+    )
+    config.set("indicator_history_path", str(tmp_path / "indicator_history.db"))
+    return SignalGenerator(provider, model_manager, config)
 
 
 def _get(values):
@@ -134,16 +139,16 @@ def test_same_config_gives_same_reject_decision_in_both_paths():
     assert decision.reason is service_reason
 
 
-def test_generator_builds_gate_from_config_manager():
-    generator = _generator()
+def test_generator_builds_gate_from_config_manager(tmp_path):
+    generator = _generator(tmp_path)
     config = build_gate_config(generator.config_manager.get, "1h")
     assert isinstance(config, GateConfig)
     assert config.min_trend_strength == "MODERATE"
 
 
 @pytest.mark.asyncio
-async def test_weak_trend_signal_is_dropped_not_returned(valid_1h_ohlcv: pd.DataFrame):
-    generator = _generator()
+async def test_weak_trend_signal_is_dropped_not_returned(valid_1h_ohlcv: pd.DataFrame, tmp_path):
+    generator = _generator(tmp_path)
     generator.market_analyzer.analyze_market_condition = MagicMock(return_value=_weak_analysis())
     generator.scorer.calculate_combined_score = MagicMock(return_value=(90.0, ["r"]))
     result = await generator.generate_signal(
