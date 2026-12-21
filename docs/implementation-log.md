@@ -843,6 +843,11 @@ there with gate counts; SHAs are collected in S15.
   false), `app/profile_i18n.py` (labels/help),
   `tests/unit/application/test_weekly_report.py` (3 tests),
   `docs/runbook.md`. Sending wired BLOCKED as OD-SCHED-C8C9.
+- 2026-12-15 SD L1 Linux gates: container from the repository
+  Dockerfile (copy of HEAD with .git mounted, git installed in the
+  ephemeral container) — 2791 passed, coverage 94.28%, slow passed,
+  golden equal, hermetic diff empty. One test-isolation fix landed
+  first (signal-generator gate warehouse path).
 - 2026-12-15 SD R10 register corrections: section 20 now carries
   OD-POL-TEST, OD-RT-STORES(-REPLACED), OD-FOREIGN, OD-S6, OD-S10,
   and OD-S13 (each once, with evidence); v3 run-file E2 SHA filled.

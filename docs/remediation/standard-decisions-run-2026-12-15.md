@@ -82,7 +82,15 @@ fail-closed acceptance note (D10); D6-LANG verified against
 OD-F7 keep aggregate `/portfolio`; OD-F9 rejected; OD-SCHED-C8C9
 stay unwired and default off.
 | R10 | APPROVED (pending commit) | — | docs-only register/run-file corrections; OD ids verified single-occurrence by grep | yes | 0 | — |
-| L1 | — | — | — | — | — | — |
+| L1 | APPROVED (pending commit) | — | Linux container (python:3.13-slim-bookworm via Podman, copy of HEAD incl. .git): TEST+COV 2791 passed COV 94.28%; LINT/TYPES clean; SLOW 20 passed once; GOLDEN equal; in-container hermetic diff empty | yes | 0 | — |
+
+L1 notes: the slim image has no `git` binary and `.dockerignore`
+excludes `.git` from COPY, so 16 git-dependent tests initially
+failed in the archive copy; the final run installed git in the
+ephemeral container, mounted the copy's `.git`, and set
+`safe.directory` — no repository file changed for this. One real
+isolation hole was found and fixed (`cd61b8c`, signal-generator gate
+warehouse path). Evidence: `SD-L1-full5.txt`.
 | F1 | — | — | — | — | — | — |
 | F2 | — | — | — | — | — | — |
 | F3 | — | — | — | — | — | — |
