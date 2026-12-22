@@ -1,0 +1,90 @@
+# Remaining-issues remediation run 2026-12-22
+
+Executed unattended on `main` only, steps S0-S10 in order, one commit per
+step, no branch, worktree, amend, reset, rebase or push. Release commit
+`chore: release v4.4.0` and annotated tag `v4.4.0` follow after S10 at the
+owner's request (local tag only; push remains an owner action).
+
+## Step table
+
+| Step | Status | SHA | Test counts | Golden unchanged | Evidence / blocker |
+|---|---|---|---|---|---|
+| S0 | APPROVED | this commit | default gate 2791 passed, 5 skipped, 20 deselected; ruff clean; mypy domain clean | yes | preflight below |
+| S1 | pending | | | | |
+| S2 | pending | | | | |
+| S3 | pending | | | | |
+| S4 | pending | | | | |
+| S5 | pending | | | | |
+| S6 | pending | | | | |
+| S7 | pending | | | | |
+| S8 | pending | | | | |
+| S9 | pending | | | | |
+| S10 | pending | | | | |
+
+## S0 preflight (2026-12-22)
+
+- HEAD: `abccb4bcb13ef346197970482122e34f23897ae5` (`chore: release v4.3.0`),
+  branch `main`.
+- `origin/main`: `abccb4bcb13ef346197970482122e34f23897ae5` (equal to HEAD).
+- Working tree: one pre-existing dirty file,
+  `docs/remediation/learning-review-2026-10-29.md` (1 insertion, 1 deletion,
+  generated-at timestamp only). Never staged, edited or reverted in this run.
+- Processes: no bot or training process running. Python processes present are
+  only headroom/graphify MCP tooling (command lines checked).
+- Python: system python 3.13.17 has no project dependencies; `.venv`
+  (3.13.17, pandas 3.1.2) is the working interpreter for every gate.
+  `Main/` is a stale vendored venv pointing at a missing interpreter and was
+  not used.
+- Baseline gates at HEAD: `python -m pytest -m "not slow and not ml" -q`
+  reports 2791 passed, 5 skipped, 20 deselected, 0 xfailed (641.82s);
+  `ruff check .` clean; `ruff format --check .` clean (422 files);
+  `mypy domain` clean (19 files); `git diff --check` clean.
+- Golden hashes (SHA-256, unchanged after the baseline gate):
+  - `tests/golden/backtest_baseline.json`:
+    `d17e604f011a94909796c907321eafb9bd2558e07b50f3d3e5d4e1b4a9c6a512`
+  - `tests/golden/signals_baseline.json`:
+    `5fb62233d3134f7d50d6b1740527f7fd5d3f849dc49d66fffabc92aeba613e19`
+  - `tests/golden/backtest_cost_v2_baseline.json`:
+    `a533b2ad45ccb28c52d051a1c982d303c996eb16c150a081c05dfa57c8c09011`
+  The first two match `tests/golden/golden.sha256`; the cost-v2 file has no
+  manifest line (pre-existing state, unchanged in this run).
+- Runtime hash inventory taken before the baseline gate and verified
+  byte-identical after it (no added, deleted or modified files):
+  `runs/` 455 files / 8,641,295 bytes, `artifacts/` 596 files /
+  48,575,616 bytes, `models/` 138 files / 21,385,155 bytes.
+- Backup outside the repo:
+  `C:\Users\iammr\AppData\Local\Temp\opencode\yujtrade-backup-S0-20261222`
+  containing copies of the three trees plus `inventory.json` (1189 entries
+  with per-file SHA-256 and size).
+- `runs/quarantine.json` at S0 lists 13 keys:
+  `xgboost:ASTR/USDT:1w`, `xgboost:BNB/USDT:1w`, `xgboost:BTC/USDT:1d`,
+  `xgboost:DOT/USDT:1w`, `xgboost:ETH/USDT:1d`, `xgboost:ETH/USDT:1w`,
+  `xgboost:LINK/USDT:1d`, `xgboost:LINK/USDT:1w`, `xgboost:LTC/USDT:1d`,
+  `xgboost:LTC/USDT:1w`, `xgboost:SOL/USDT:1w`, `xgboost:SUI/USDT:1d`,
+  `xgboost:XRP/USDT:1w`.
+
+## Premise verification notes (recorded before editing)
+
+- S1 premise confirmed in `modeling/model_manager.py:get_model`: when
+  `artifacts.current_dir()` returns `None` (quarantined, unreadable quarantine
+  file, or no pointer), the legacy `models/<type>` directory is used and
+  `model.load()` runs after `verify_current()` returns `None` without raising.
+- S2 premise confirmed: `ArtifactRegistry.promote_version` has no quarantine
+  check; `create_version(update_current=True)` writes the pointer
+  unconditionally; `ModelManager.train_model(promote=True)` caches the model
+  as active.
+- S3 premise confirmed: `tests/conftest.py` redirects `ArtifactRegistry`
+  defaults and `runs/`/`artifacts/` config strings, and the runtime write
+  guard snapshots only `runs/` and `artifacts/`; `ModelManager`'s
+  `model_path="models"` default is not redirected.
+- S5 premise confirmed: `scripts/run_trial_study.py:_default_objective_factory`
+  returns `None`.
+- S6/S7 premise confirmed: `evaluate_source_health_alerts` and
+  `build_weekly_report_text` exist with default-off config keys but no caller
+  in `main.py`; the scheduled loop (`_scheduled_analysis_loop`) is the
+  existing loop to wire into.
+- Other loaders checked for the S1 bypass (see S1 row): `run_holdout`
+  (`_assert_no_ml_leakage` + `ModelManager` with ML), regime
+  (`strategy/regime_model.py`), meta-label (`trading/meta_label_service.py`),
+  warm start (`train_model(warm_start=True)` via `get_model`), and the
+  `ModelManager` in-memory cache.
