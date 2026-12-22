@@ -32,6 +32,51 @@ Capability completion pass (2026-12-12), one bullet per step:
 - X1: Portfolio-risk defaults re-verified against runbook section 19 (no change).
 - S1–S16 (third pass): determinism isolation after the configured-history incident, CVaR guard (ADR-0017), outside-universe reason, gated portfolio metrics, compose file, rollout plan, intrabar proposal, ADR checklists.
 
+## [4.3.0] - 2026-12-22
+
+Release label `4.3.0` (annotated tag `v4.3.0`); `app_version` in
+`ConfigManager.DEFAULT_CONFIG` stays `6.0.5`. Consolidates the
+presentation upgrade, integration runs v2/v3 and the
+standard-decisions run: Telegram presentation contract and
+read-only commands, hermetic test isolation, and the INC-1 pointer
+restoration/quarantine.
+
+### Added
+
+- Telegram presentation contract (`docs/presentation-style.md`):
+  MarkdownV2 command replies, plain-text C2 notifications, shared
+  `domain/presentation.py` number helpers, frozen emoji allow-list.
+- Read-only Telegram commands: `/models`, `/outcomes [n]`, `/digest`,
+  `/validation`, `/events [severity]` with paging
+  (`app/telegram_paging.py`), bilingual strings (`app/bot_i18n.py`),
+  and typed read ports/adapters; source-health alert evaluation and
+  weekly report text (both default off, unwired pending OD-SCHED-C8C9).
+- Trial-study CLI (`scripts/run_trial_study.py`) with an injectable
+  objective (default empty; never run by the agent).
+- Operator quarantine for model artifacts (`runs/quarantine.json`
+  honored by `ArtifactRegistry`, fail-closed when malformed).
+- Hermetic test runtime: call-time default paths, tmp-mapped
+  fixtures, and a per-test write guard for `runs/` and `artifacts/`.
+
+### Fixed / Changed
+
+- Legacy `ENCRYPTION_PASSWORD` is detected and logged (never read);
+  missing encryption salt with encrypted material refuses startup
+  before stack creation (exit 2).
+- Event-veto startup warnings name each missing flag separately.
+- Validation gate inputs wired into training promotion (shadow
+  evaluated with `validation_stats=None`; enforce refused).
+- `latest_study_summary` logs query errors instead of returning
+  `None` silently.
+- Cached OHLCV returns are sliced to the requested limit; 1M
+  coverage derives month lengths from candle timestamps.
+- Learning-review default output moved to
+  `runs/learning-review-latest.md`; golden manifest synced to the
+  current signals baseline hash.
+- INC-1 recovery: 27 artifact pointers restored to verified
+  pre-window versions, 13 keys quarantined; 2 test-written indicator
+  rows removed.
+
 ## [4.1.0] - 2026-11-06
 
 Release label `4.1.0` (annotated tag `v4.1.0`); `app_version` in
