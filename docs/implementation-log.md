@@ -848,6 +848,10 @@ there with gate counts; SHAs are collected in S15.
   ephemeral container) — 2791 passed, coverage 94.28%, slow passed,
   golden equal, hermetic diff empty. One test-isolation fix landed
   first (signal-generator gate warehouse path).
+- 2026-12-15 SD F1/F2 final gates and record: Windows gates green
+  (2791 passed, slow twice, golden equal, hermetic inventory clean);
+  run file completed with the D1-D16 decision table and runtime log.
+  F3 BLOCKED (origin precondition failed; no push attempted).
 - 2026-12-15 SD R10 register corrections: section 20 now carries
   OD-POL-TEST, OD-RT-STORES(-REPLACED), OD-FOREIGN, OD-S6, OD-S10,
   and OD-S13 (each once, with evidence); v3 run-file E2 SHA filled.
