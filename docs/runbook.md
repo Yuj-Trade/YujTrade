@@ -1048,13 +1048,17 @@ shadow period plus written owner confirmation.
 
 `scripts/run_trial_study.py` records trials for one study
 (`--study`, `--trials` 1–200 default 20, `--registry` default
-`runs/trial_registry.db`). It takes an injectable objective factory;
-without one it records nothing and exits 2. The operator runs it —
-the agent never does. There is no standalone objective runner in the
-codebase (the optimizer objective needs a constructed optimizer,
-data, and an Optuna trial), so the default factory is empty;
-`purged_objective_score` in `modeling/optimization.py` is the
-existing score aggregation an injected objective can reuse.
+`runs/trial_registry.db`). The default objective (`--symbol`, `--timeframe`,
+`--model-type` lstm/xgboost) reads local stored candles only from the OHLCV
+store (`--ohlcv-store-path`, default `ohlcv_store_path` from config; no
+network), builds a `HyperparameterOptimizer` over a temporary artifact root
+(`--artifact-root` overrides it; fold models never touch production
+artifacts or pointers), and scores each trial with the optimizer's
+walk-forward validation series aggregated by `purged_objective_score`.
+Fewer than 200 stored rows exits 2 and writes nothing. An injectable
+`objective_factory` still takes precedence for callers that supply their
+own objective. The operator runs it against the real registry — the agent
+never does (remediation tests used `tmp_path` only).
 
 ### 22.3 Rollout and rollback
 

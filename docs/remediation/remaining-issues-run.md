@@ -13,8 +13,8 @@ owner's request (local tag only; push remains an owner action).
 | S1 | APPROVED | `e97a56f` | fail-before 11 failed / 2 passed; targeted 47 passed; default gate 2805 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S1 section below |
 | S2 | APPROVED | `b68cf76` | fail-before 6 failed + 1 collection error; targeted 54 passed; default gate 2817 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S2 section below |
 | S3 | APPROVED | `7423de1` | fail-before 2 failed / 1 passed; targeted modeling+services 274 passed; default gate 2820 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S3 section below |
-| S4 | APPROVED | this commit | read-only audit; doc-style tests pass; no code changed since the S3 full gate | yes | S4 section below |
-| S5 | pending | | | | |
+| S4 | APPROVED | `a16fca7` | read-only audit; doc-style tests pass; no code changed since the S3 full gate | yes | S4 section below |
+| S5 | APPROVED | this commit | fail-before collection error; targeted 11 + 37 passed; default gate 2826 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S5 section below |
 | S6 | pending | | | | |
 | S7 | pending | | | | |
 | S8 | pending | | | | |
@@ -187,6 +187,30 @@ recording no push was attempted, but it cannot identify who or what pushed
 (an owner manual push or another credentialed session are both consistent
 with the reflog). This run does not push; authorizing pushes remains an
 owner action.
+
+## S5 default trial objective
+
+- Fail-before: `test_run_trial_study.py` collection error (the default
+  objective helpers did not exist).
+- `scripts/run_trial_study.py` gains `--symbol`, `--timeframe`,
+  `--model-type` (plus `--ohlcv-store-path` and `--artifact-root` overrides).
+  The default objective reads local stored candles only (read-only SQLite
+  against the OHLCV store schema, limit from `model_data_limits`), constructs
+  a `HyperparameterOptimizer` whose trial registry lives under the temporary
+  artifact root, and scores each trial through the existing walk-forward
+  validation series/score aggregated by `purged_objective_score`
+  (`series_kind="walk_forward_oos"`). Fold models are written under the
+  temporary artifact root only; no production artifact or pointer is touched.
+  Fewer than 200 stored rows (or a missing/unreadable store) exits 2 and
+  writes nothing — verified at CLI level with a tmp store and tmp registry.
+  `objective_factory=` injection is unchanged and still takes precedence.
+- Tests use `tmp_path` only (fake optimizer/model for the objective itself,
+  a real sqlite store for the loader); the CLI was not run against the real
+  registry or the real candle store.
+- Docs: runbook section 22.2 trial-study paragraph rewritten to match.
+- Gates: targeted 11 passed plus 37 related optimizer/walk-forward tests;
+  default gate 2826 passed, 5 skipped, 20 deselected; ruff check/format
+  clean; `mypy domain` clean; golden hashes unchanged.
 
 ## Premise verification notes (recorded before editing)
 
