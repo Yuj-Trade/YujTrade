@@ -11,8 +11,8 @@ owner's request (local tag only; push remains an owner action).
 |---|---|---|---|---|---|
 | S0 | APPROVED | `a493f48` | default gate 2791 passed, 5 skipped, 20 deselected; ruff clean; mypy domain clean | yes | preflight below |
 | S1 | APPROVED | `e97a56f` | fail-before 11 failed / 2 passed; targeted 47 passed; default gate 2805 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S1 section below |
-| S2 | APPROVED | this commit | fail-before 6 failed + 1 collection error; targeted 54 passed; default gate 2817 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S2 section below |
-| S3 | pending | | | | |
+| S2 | APPROVED | `b68cf76` | fail-before 6 failed + 1 collection error; targeted 54 passed; default gate 2817 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S2 section below |
+| S3 | APPROVED | this commit | fail-before 2 failed / 1 passed; targeted modeling+services 274 passed; default gate 2820 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S3 section below |
 | S4 | pending | | | | |
 | S5 | pending | | | | |
 | S6 | pending | | | | |
@@ -127,6 +127,32 @@ owner's request (local tag only; push remains an owner action).
   MagicMock issue above), re-run after the fix 2817 passed, 5 skipped,
   20 deselected; ruff check/format clean; `mypy domain` clean; golden
   hashes unchanged.
+
+## S3 test isolation for models/
+
+- Fail-before: `test_hermetic_guard_models.py` 2 failed / 1 passed
+  (`ModelManager` default and `ConfigManager` `model_path` were not
+  redirected; the snapshot/diff probe passed because those helpers are
+  tree-agnostic).
+- `tests/conftest.py:hermetic_runtime` now also redirects
+  `ModelManager.__init__`'s `model_path` default, the `LSTMModel` and
+  `XGBoostModel` `model_path` defaults (VAR-parameter-aware alignment), and
+  `ConfigManager.DEFAULT_CONFIG["model_path"]` to `tmp_path/models`.
+  The runtime write guard snapshots `runs/`, `artifacts/` **and `models/`**
+  per test.
+- New tests prove the redirected defaults and that a write inside the real
+  `models/` tree is detected by snapshot/diff (probe file created and
+  removed inside the test).
+- The first targeted run exposed one failure,
+  `test_models_history_provider.py::test_xgboost_model_wires_a_history_warehouse_by_default`,
+  caused by the defaults patch misaligning on `XGBoostModel`'s `**params`
+  (overwriting `history_provider`); the offset calculation now excludes
+  VAR_POSITIONAL/VAR_KEYWORD parameters. After the fix the full default
+  gate is green with the `models/` guard active, so no other test writes
+  into the real `models/` tree.
+- Gates: targeted 274 passed (guard, modeling, services); default gate
+  2820 passed, 5 skipped, 20 deselected; ruff check/format clean;
+  `mypy domain` clean; golden hashes unchanged. No production code changed.
 
 ## Premise verification notes (recorded before editing)
 

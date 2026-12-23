@@ -856,6 +856,7 @@ def hermetic_runtime(tmp_path, monkeypatch):
     import trading.orderbook_recorder
     from config.settings import ConfigManager
     from modeling.artifacts import ArtifactRegistry
+    from modeling.model_manager import ModelManager
 
     monkeypatch.setattr(
         app.profile_service,
@@ -874,6 +875,30 @@ def hermetic_runtime(tmp_path, monkeypatch):
     ):
         monkeypatch.setattr(module, attribute, str(tmp_path / getattr(module, attribute)))
     monkeypatch.setattr(ArtifactRegistry.__init__, "__defaults__", (str(tmp_path / "artifacts"),))
+    monkeypatch.setattr(
+        ModelManager.__init__,
+        "__defaults__",
+        (str(tmp_path / "models"), None, False, None),
+    )
+    import inspect
+
+    from modeling.models import LSTMModel, XGBoostModel
+
+    for cls, folder in ((LSTMModel, "lstm"), (XGBoostModel, "xgboost")):
+        init = cls.__init__
+        params = [
+            parameter
+            for parameter in inspect.signature(init).parameters.values()
+            if parameter.kind
+            in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        position = [parameter.name for parameter in params].index("model_path")
+        defaults = list(init.__defaults__ or ())
+        offset = len(params) - len(defaults)
+        updated = list(defaults)
+        updated[position - offset] = str(tmp_path / "models" / folder)
+        monkeypatch.setattr(init, "__defaults__", tuple(updated))
+    monkeypatch.setitem(ConfigManager.DEFAULT_CONFIG, "model_path", str(tmp_path / "models"))
     for key, value in list(ConfigManager.DEFAULT_CONFIG.items()):
         if isinstance(value, str) and value.startswith(("runs/", "artifacts/")):
             monkeypatch.setitem(ConfigManager.DEFAULT_CONFIG, key, str(tmp_path / value))
@@ -885,9 +910,10 @@ def runtime_write_guard():
     from tests.support.runtime_guard import diff_snapshots, snapshot_tree
 
     repo_root = Path(__file__).parent.parent
-    before = {name: snapshot_tree(repo_root / name) for name in ("runs", "artifacts")}
+    guarded = ("runs", "artifacts", "models")
+    before = {name: snapshot_tree(repo_root / name) for name in guarded}
     yield
-    after = {name: snapshot_tree(repo_root / name) for name in ("runs", "artifacts")}
-    changes = {name: diff_snapshots(before[name], after[name]) for name in ("runs", "artifacts")}
+    after = {name: snapshot_tree(repo_root / name) for name in guarded}
+    changes = {name: diff_snapshots(before[name], after[name]) for name in guarded}
     if any(any(part.values()) for part in changes.values()):
         raise AssertionError(f"runtime write guard: {changes}")
