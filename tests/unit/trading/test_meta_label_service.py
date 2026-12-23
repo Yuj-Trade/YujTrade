@@ -58,6 +58,22 @@ def test_model_for_reloads_after_refresh_and_mtime_change(tmp_path, monkeypatch)
     assert len(calls) == 2
 
 
+def test_cached_probability_not_served_when_model_unavailable(tmp_path):
+    service = MetaLabelService(
+        _Config({"meta_label_mode": "enforce"}),
+        feature_store_path=tmp_path / "feature_store.db",
+    )
+    service.registry = _FakeRegistry(None)
+    signal = SimpleNamespace(
+        symbol="BTC/USDT",
+        timeframe="1h",
+        timestamp=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    service._cache[service._stamp(signal.symbol, signal.timeframe, signal.timestamp)] = 0.7
+
+    assert service.probability(signal) is None
+
+
 class _CapturingBooster:
     def __init__(self):
         self.frame = None

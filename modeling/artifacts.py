@@ -109,6 +109,9 @@ class ArtifactRegistry:
             return True
         return f"{model_type}:{symbol}:{timeframe}".lower() in keys
 
+    def is_quarantined(self, model_type: str, symbol: str, timeframe: str) -> bool:
+        return self._is_quarantined(model_type, symbol, timeframe)
+
     def create_version(
         self,
         model_type: str,

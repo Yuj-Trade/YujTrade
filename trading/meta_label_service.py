@@ -83,6 +83,8 @@ class MetaLabelService:
         return self._cache.get(f"{symbol}|{timeframe}|{moment}")
 
     def probability(self, signal: Any) -> float | None:
+        if self.model_for(signal.symbol, signal.timeframe) is None:
+            return None
         return self.cached_probability(signal.symbol, signal.timeframe, signal.timestamp)
 
     async def _stored_vector(

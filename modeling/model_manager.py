@@ -143,17 +143,24 @@ class ModelManager:
     ) -> Optional["BaseModel"]:
         self._check_if_closed()
         key = f"{model_type}-{symbol}-{timeframe}"
+        artifact_dir = self.artifacts.current_dir(model_type, symbol, timeframe)
+        quarantined = self.artifacts.is_quarantined(model_type, symbol, timeframe)
+        legacy_blocked = quarantined or (
+            artifact_dir is None
+            and bool(self.artifacts.list_versions(model_type, symbol, timeframe))
+        )
 
         async with self._lock:
             if key in self._cache:
                 cached_model = self._cache[key]
-                if not cached_model._is_closed:
+                if not cached_model._is_closed and not legacy_blocked:
                     return cached_model
                 del self._cache[key]
+                if not cached_model._is_closed:
+                    cached_model.cleanup()
 
         model_dir = self.model_path / model_type
         model_class = self._get_model_class(model_type)
-        artifact_dir = self.artifacts.current_dir(model_type, symbol, timeframe)
         if artifact_dir is not None:
             model_dir = artifact_dir
         model_path_str = str(model_dir)
@@ -172,7 +179,14 @@ class ModelManager:
             if auto_load:
                 model_name_map = {"lstm": "keras", "xgboost": "json"}
                 model_ext = model_name_map.get(model_type)
-                if model_ext:
+                if model_ext and legacy_blocked:
+                    reason = "quarantined" if quarantined else "no current artifact pointer"
+                    self.logger.warning(
+                        f"model_unavailable: {reason} for {model_type.upper()} model "
+                        f"for {key}; legacy model not loaded"
+                    )
+                    model.is_trained = False
+                elif model_ext:
                     model_file, scaler_file = model._get_model_paths(model_type, model_ext)
 
                     if model_file.exists() and scaler_file.exists():

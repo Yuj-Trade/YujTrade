@@ -9,8 +9,8 @@ owner's request (local tag only; push remains an owner action).
 
 | Step | Status | SHA | Test counts | Golden unchanged | Evidence / blocker |
 |---|---|---|---|---|---|
-| S0 | APPROVED | this commit | default gate 2791 passed, 5 skipped, 20 deselected; ruff clean; mypy domain clean | yes | preflight below |
-| S1 | pending | | | | |
+| S0 | APPROVED | `a493f48` | default gate 2791 passed, 5 skipped, 20 deselected; ruff clean; mypy domain clean | yes | preflight below |
+| S1 | APPROVED | this commit | fail-before 11 failed / 2 passed; targeted 47 passed; default gate 2805 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S1 section below |
 | S2 | pending | | | | |
 | S3 | pending | | | | |
 | S4 | pending | | | | |
@@ -62,6 +62,38 @@ owner's request (local tag only; push remains an owner action).
   `xgboost:LINK/USDT:1d`, `xgboost:LINK/USDT:1w`, `xgboost:LTC/USDT:1d`,
   `xgboost:LTC/USDT:1w`, `xgboost:SOL/USDT:1w`, `xgboost:SUI/USDT:1d`,
   `xgboost:XRP/USDT:1w`.
+
+## S1 quarantine bypass (critical)
+
+- Fail-before: `tests/unit/modeling/test_quarantine_legacy_bypass.py` reports
+  11 failed, 2 passed against the pre-fix code (legacy positive controls for
+  lstm and xgboost pass before and after).
+- Fix: `ArtifactRegistry.is_quarantined()` is now public (fail-closed: an
+  unreadable quarantine file quarantines every key). `ModelManager.get_model`
+  computes the legacy block before any cache return: a quarantined key, an
+  unreadable quarantine file, or registry versions without a current pointer
+  never loads the legacy `models/<type>` files and returns the model with
+  `is_trained=False`; a cached trained model is evicted and cleaned up as soon
+  as its key becomes blocked. Legacy loading remains only for keys with no
+  registry version and no quarantine.
+- Other loaders checked: `scripts/run_holdout.py` loads ML only through
+  `ModelManager` (fixed by the same change) and its leakage check reads
+  `current_dir()` (never a legacy path). Regime
+  (`strategy/regime_model.py`) and meta-label model loading
+  (`trading/meta_label_service.py:model_for`) resolve only through
+  `current_dir()` and were already fail-closed; the meta-label prediction
+  cache accessor `probability()` now re-checks `model_for()` before serving a
+  cached probability. Warm start derives from `get_model(...).is_trained`, so
+  a blocked key can no longer warm-start (covered by a dedicated test).
+- Read-only real-registry verification after the fix: every one of the 13
+  keys in `runs/quarantine.json` resolves to `is_trained=False` with no load
+  call, and **all 13 keys have both a legacy model file and a legacy scaler
+  file present** under `models/xgboost/` — i.e. every quarantined key was
+  loadable through the bypass before this step. No runtime file was changed.
+- Gates: targeted 47 passed (bypass, quarantine, artifacts, training
+  isolation, meta-label service, regime); default gate 2805 passed,
+  5 skipped, 20 deselected; ruff check/format clean; `mypy domain` clean;
+  `git diff --check` clean; golden hashes unchanged.
 
 ## Premise verification notes (recorded before editing)
 
