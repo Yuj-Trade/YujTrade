@@ -380,9 +380,17 @@ changed by the agent.
   the approved rule, 27 pointers were restored to verified
   pre-window versions (15 kept unchanged, 12 rewritten) and 13 keys
   were quarantined in `runs/quarantine.json` (treated as missing by
-  the registry; edit that file to unquarantine). No version
+  the registry; release only via `scripts/release_quarantine.py`
+  after retraining a verified version — see runbook section 3.2; do
+  not hand-edit the file). No version
   directory was deleted. Full 40-row decision table: standard-
   decisions run file R2 section; evidence `R2-decisions.json`.
+  Correction (2026-12-23, remediation run S1): the R2 "40/40 verified"
+  check covered `ArtifactRegistry` pointers only. `ModelManager` could
+  still load legacy `models/` files for quarantined keys through its
+  fallback until S1 blocked it; after S1 all 13 keys resolve
+  `is_trained=False` despite a legacy model and scaler file being
+  present for every key.
   The bot picks this up at its next restart — restart when ready
   (the agent does not restart it).
 - **Salt fail-closed review (S3/S3F)**: confirm the ADR-0016
@@ -390,10 +398,13 @@ changed by the agent.
   when encrypted material exists but the salt is missing — or direct
   a different recovery. Evidence: ADR-0016 addendum (status line
   unchanged), run file S3/S3F rows.
-- **Trial producer entrypoint (S6 BLOCKED)**: decide whether a
-  production entrypoint should instantiate `HyperparameterOptimizer`
-  and record trials. No caller exists today. Evidence: run file S6
-  row (`S6-grep.txt` evidence, no matches).
+- **Trial producer entrypoint (RESOLVED 2026-12-23, remediation S5)**:
+  `scripts/run_trial_study.py` now builds its default objective from
+  the existing `HyperparameterOptimizer` over local stored candles in
+  a temporary artifact root (exit 2, writing nothing, on insufficient
+  data). The only remaining owner decision is whether and when to run
+  it against the real registry and candle store; remediation tests
+  used `tmp_path` only. Evidence: remediation run file S5 section.
 - **OHLCV warm-order residual (S10 BLOCKED)**: decide whether a
   separate proposal should slice cached frames to the requested
   limit and/or serve larger requests from a smaller warm entry.
@@ -420,9 +431,13 @@ changed by the agent.
   venues without a permission endpoint; accept the gap or direct
   venue-endpoint work. Evidence: `docs/open_issues.md` P-01 item.
 - **OD-POL-TEST (implemented)**: hermetic test isolation and the
-  runtime write guard are in effect (standard-decisions P1/P2);
-  keep the guard active in future test runs. Evidence:
-  standard-decisions run file P1/P2 rows.
+  runtime write guard are in effect (standard-decisions P1/P2),
+  extended by remediation S3 (2026-12-23) to also redirect
+  `ModelManager`/model-class/config `model_path` defaults to `tmp_path`
+  and to guard `models/` writes per test; keep the guard active in
+  future test runs. Evidence:
+  standard-decisions run file P1/P2 rows; remediation run file S3
+  section.
 - **OD-RT-STORES (resolved 2026-12-15)**: signature-matched test
   rows removed (indicator_history: 2 rows; profile_history: none).
   Evidence: standard-decisions run file R1.
@@ -434,36 +449,62 @@ changed by the agent.
   is accepted; default output moved to `runs/learning-review-latest.md`.
   The tracked historical document is left as is. Evidence:
   standard-decisions run file R4.
-- **OD-S6**: trial-study CLI implemented with an injectable
-  objective (default empty, exits 2 without writing). Owner
-  decision remains: supply/approve a real objective factory before
-  any operator run. Evidence: standard-decisions run file R5.
+- **OD-S6 (RESOLVED 2026-12-23, remediation S5)**: trial-study CLI now
+  has a real default objective (stored candles only, temporary
+  artifact root, purged walk-forward score; exits 2 without writing
+  on insufficient data) in addition to the injectable factory. Owner
+  decision remains only whether to run it against the real registry.
+  Evidence: remediation run file S5 section; standard-decisions run
+  file R5 (historical, default was empty then).
 - **OD-S10 (resolved 2026-12-15)**: cached/stored OHLCV returns are
   sliced to the requested limit; no caller depended on longer
   frames. Evidence: standard-decisions run file R6.
 - **OD-S13 (resolved 2026-12-15)**: golden manifest signals line
   synced to the current file hash per the declared-change rule; no
   golden JSON changed. Evidence: standard-decisions run file R7.
-- **OD-VAL-WAIVER**: accepted by owner 2026-12-15 with conditions:
-  validate every proposal with `openspec validate --strict` on a
-  host that has the CLI by 2026-12-31; waiver lines remain in
-  tasks.md until then. Evidence: v3 run file C0 governance record;
-  standard-decisions run file R9.
-- **OD-SCHED-C8C9**: decided 2026-12-15 — alerts and weekly report
-  stay unwired and default off; wiring requires a separate owner
-  decision (new scheduled job is owner-only). The evaluator and
-  builder exist behind `source_health_alerts_enabled=false` and
-  `weekly_report_enabled=false`. Evidence: v3 run file C8/C9 rows;
-  standard-decisions run file R9.
-- **OD-INC1-C**: `runs/ohlcv.db` changed in the incident window
-  (mtime 2026-12-14T07:40:12+03:30, integration run v2 INC-1).
-  Owner decides keep or revert the cache rows written during the
-  unintended training run. The agent does not restore or delete
-  runtime files. Evidence: integration v2 run file INC-1 section.
-- **OD-PUSH-REC**: commit `f3a7f9f` (the v2 push-verification
-  record) is local only; `origin/main` is at `97b56b7`. Owner
-  decides whether a record-only push is allowed. The v3 run never
-  pushes. Evidence: integration v2 run file S15 push verification.
+- **OD-VAL-WAIVER (RESOLVED 2026-12-23, remediation S8)**: every
+  active proposal was validated with `openspec validate --strict`
+  (openspec 2.4.2 via the npx cache; no global install) — all 10
+  changes valid — and the waiver lines were removed from the eight
+  telegram `tasks.md` files. The 2026-12-31 deadline is met early.
+  Evidence: remediation run file S8 section.
+- **OD-SCHED-C8C9 (RESOLVED 2026-12-23, remediation S6/S7)**: source
+  health alerts and the weekly report are now wired into the
+  existing scheduled analysis loop (no new scheduler), still default
+  off behind `source_health_alerts_enabled=false` and
+  `weekly_report_enabled=false`, honouring profile overrides, quiet
+  hours, the per-source minimum interval, and once-per-ISO-week
+  persistence under `runs/`. Enabling either is an owner config
+  decision. Evidence: remediation run file S6/S7 sections; earlier
+  decision (stay unwired) in v3 run file C8/C9 rows and
+  standard-decisions run file R9 is superseded by this run's brief.
+- **OD-INC1-C (CLOSED 2026-12-23, remediation S9; evidence:
+  standard-decisions R3)**: `runs/ohlcv.db` changed in the incident
+  window (mtime 2026-12-14T07:40:12+03:30, integration run v2 INC-1).
+  R3 checked the store offline: 10 rows have candle timestamps
+  inside the INC-1 window and 48,177 rows exist in total; nulls,
+  body-range, positivity, volume, duplicate-PK and grid-alignment
+  checks all pass (0 failing in both scopes). Per decision D4 every
+  row is kept; no row was removed and the H0 backup copy is
+  unchanged. The keep-or-revert owner decision is therefore closed:
+  the cache rows stay. Evidence: standard-decisions run file R3
+  section; integration v2 run file INC-1 section.
+- **OD-PUSH-REC (CORRECTED 2026-12-23, remediation S4/S9)**: the
+  earlier statement (`f3a7f9f` local only, `origin/main` at
+  `97b56b7`) is superseded by the reflog. `origin/main` advanced by
+  push to `2612f3d` (2026-12-15 03:52 +0330), then to `0f6cf69`
+  (2026-12-15 09:20) and `2374ccf` (2026-12-15 11:19) during the
+  standard-decisions run window — which recorded that no push was
+  attempted — then to `d48bddc` (2026-12-22 05:58) and `abccb4b`
+  (2026-12-22 06:00). At remediation S0, `HEAD` equalled `origin/main`
+  at `abccb4b`, so no commit from those runs awaits a push. Who or
+  what pushed the 2026-12-15 `0f6cf69`/`2374ccf` updates is
+  **undetermined** from local evidence (no custom hooks, no
+  `core.hooksPath`, no push alias/config; reflog entries carry no
+  actor). Remediation-run commits after `abccb4b` (S0 onward, including
+  the `v4.4.0` release commit and tag) are local only until the owner
+  authorizes a push. Evidence: remediation run file S4 section;
+  integration v2 run file S15 push verification (historical).
 - **OD-F7**: decided 2026-12-15 — keep the aggregate `/portfolio`
   view as is. `/portfolio` shows the open position count with
   equity/cash/exposure (aggregate snapshot, not per-position lines);

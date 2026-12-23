@@ -200,6 +200,17 @@ false. Learning is a separate service gated by `model_learning.enabled`
 per rejection, and a minimum number of new candles. A rejected candidate is
 versioned but never becomes `current.json`.
 
+Quarantine (`runs/quarantine.json`) sits above this flow: a quarantined key
+resolves to no current artifact and no legacy load, training stores new
+versions without promoting or caching them, and promotion raises until an
+operator releases the key with `scripts/release_quarantine.py` (verified
+metadata and hashes, atomic pointer then atomic quarantine update; see
+runbook section 3.2). The scheduled analysis loop in `main.py` also ticks
+the source-health alerts and weekly report beside the daily digest; both
+stay default off, honour profile overrides and quiet hours, advance their
+state only after a successful send, and the weekly tick persists its ISO
+week under `runs/` so it sends at most once per week across restarts.
+
 Decisions: `openspec/changes/add-continuous-model-learning/design.md`.
 
 ## Redis cache client

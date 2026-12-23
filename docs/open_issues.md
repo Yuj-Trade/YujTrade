@@ -6,6 +6,37 @@ A `blocked` entry never guesses missing content; it records the reason and moves
 Resolved items live under Resolved with their evidence; nothing resolved stays
 in the open lists.
 
+## Remediation run 2026-12-22/23 - resolved
+
+Evidence: `docs/remediation/remaining-issues-run.md` (steps S0-S10).
+
+- [x] Quarantine bypass in `ModelManager.get_model`: quarantined keys,
+  unreadable quarantine files, and registry versions without a current
+  pointer no longer fall back to legacy `models/` files; the model returns
+  untrained and cached trained models are evicted once blocked. All 13
+  quarantined keys (every one with legacy model+scaler files present)
+  resolve untrained after the fix (S1). The earlier R2 "40/40 verified"
+  claim covered registry pointers only.
+- [x] Quarantine lifecycle: promotion raises for quarantined keys, training
+  stores versions without promoting or caching them, train script and
+  learner report quarantined/promotion_failed, and
+  `scripts/release_quarantine.py` releases one key only after metadata and
+  hash verification with atomic pointer and quarantine updates (S2).
+- [x] Test isolation covers `models/`: model-path defaults redirect to
+  `tmp_path` and the runtime write guard snapshots `models/` per test (S3).
+- [x] Trial-study CLI has a real default objective from stored candles in a
+  temporary artifact root; insufficient data exits 2 writing nothing (S5).
+- [x] Source-health alerts and the weekly report are wired into the
+  existing scheduled loop, default off, quiet-hours and profile aware,
+  weekly state persisted under `runs/` (S6, S7).
+- [x] OpenSpec: all 10 active changes validate `--strict`; waiver lines
+  removed ahead of the 2026-12-31 deadline (S8).
+
+Still open from this run (owner actions, not code): restart the bot to pick
+up S1-S7, retrain and release quarantined keys, authorize any push (push
+actor for 2026-12-15 is undetermined, S4), live activation, key rotation.
+See `docs/operator_pending.md` section 20 as corrected by S9.
+
 ## Resolved — verified this session
 
 - [x] Container image verified with Podman: `podman build --format docker`

@@ -17,8 +17,8 @@ owner's request (local tag only; push remains an owner action).
 | S5 | APPROVED | `fa8fe59` | fail-before collection error; targeted 11 + 37 passed; default gate 2826 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S5 section below |
 | S6 | APPROVED | `3190288` | fail-before 7 failed; targeted 40 passed; default gate 2833 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S6 section below |
 | S7 | APPROVED | `e2a3ebe` | fail-before 6 failed / 6 passed; targeted 126 passed; default gate 2838 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S7 section below |
-| S8 | APPROVED | this commit | openspec 2.4.2 (npx cache, no global install): all 10 changes valid under --strict before and after edits; doc-style tests pass | yes | S8 section below |
-| S9 | pending | | | | |
+| S8 | APPROVED | `c468fb2` | openspec 2.4.2 (npx cache, no global install): all 10 changes valid under --strict before and after edits; doc-style tests pass | yes | S8 section below |
+| S9 | APPROVED | this commit | docs-only sync; doc-style tests pass; counts from the S7 real gate output (2838 passed) | yes | S9 section below |
 | S10 | pending | | | | |
 
 ## S0 preflight (2026-12-22)
@@ -286,6 +286,30 @@ owner action.
 - Re-validation after the edits: all 10 changes still valid.
 - Docs-only step (no code changed since the S7 full gate): doc-style tests
   pass; golden hashes unchanged.
+
+## S9 docs sync
+
+- `docs/operator_pending.md`: OD-INC1-C closed on the R3 evidence (10 rows
+  in the INC-1 window, 48,177 total, all integrity checks pass, kept per
+  D4); OD-PUSH-REC rewritten with the real reflog refs and the S4
+  undetermined finding; trial-producer and OD-S6 entries resolved by S5;
+  OD-SCHED-C8C9 resolved by S6/S7; OD-VAL-WAIVER resolved by S8;
+  OD-POL-TEST updated for the S3 `models/` guard; OD-INC1-B corrected
+  (registry-only 40/40 verification, legacy bypass until S1, release via
+  script instead of hand-editing `runs/quarantine.json`).
+- `docs/open_issues.md`: new remediation resolved section; owner actions
+  (restart, retrain/release, push authorization, live activation, key
+  rotation) remain listed there and in the operator register.
+- `docs/architecture.md`: quarantine lifecycle and scheduled-loop ticks
+  added to the continuous-learning section.
+- `docs/runbook.md`: already updated in S2 (3.2), S5 (22.2), S6/S7 (26);
+  verified no remaining unwired/BLOCKED wording for these features.
+- `README.md` and `CLAUDE.md`: test counts updated from real gate output
+  to 2838 passed, 5 skipped, 20 deselected, 0 xfailed.
+- `docs/implementation-log.md`: R2 entry corrected in place (registry-only
+  verification, legacy bypass until S1) and S0-S9 run entries appended.
+- Docs-only step (no code changed since the S7 full gate): doc-style
+  tests pass; golden hashes unchanged.
 
 ## Premise verification notes (recorded before editing)
 

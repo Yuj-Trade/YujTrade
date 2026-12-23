@@ -900,7 +900,11 @@ there with gate counts; SHAs are collected in S15.
   `modeling/artifacts.py` honors `runs/quarantine.json` (absent: no
   effect; malformed: fail-closed), 27 pointers restored (12
   rewritten), 13 quarantined, verified 40/40 read-only. No version
-  directory deleted; no bot restart.
+  directory deleted; no bot restart. Correction (2026-12-23,
+  remediation S1/S9): that verification covered `ArtifactRegistry`
+  pointers only; `ModelManager` could still load legacy `models/`
+  files for quarantined keys until S1 blocked the fallback, after
+  which all 13 keys resolve untrained despite legacy files present.
 - 2026-12-15 SD R4 learning-review output path: default output moved
   from the tracked remediation document to
   `runs/learning-review-latest.md`; the tracked document is a
@@ -914,3 +918,24 @@ there with gate counts; SHAs are collected in S15.
   (2777 passed, slow twice, golden unchanged, presentation S7 SHA
   filled from B4); v3 run file completed with SHAs, changed texts,
   BLOCKED list (C8/C9 wiring OD-SCHED-C8C9), and owner list. No push.
+- 2026-12-22 remediation run S0-S2: S0 preflight (HEAD `abccb4b`, backup
+  and hash inventory outside the repo, baseline 2791 passed); S1 legacy
+  quarantine bypass blocked in `ModelManager.get_model` plus public
+  `ArtifactRegistry.is_quarantined` and a meta-label cache guard (2805
+  passed); S2 quarantine lifecycle in registry/manager/learner/train
+  script plus verified atomic `scripts/release_quarantine.py`, runbook
+  3.2, README and ADR-0008 addendum (2817 passed).
+- 2026-12-22 remediation run S3-S5: test isolation extended to
+  `models/` (defaults redirected to `tmp_path`, guard covers `models/`;
+  2820 passed); S4 push audit recorded undetermined (reflog pushes
+  2026-12-15 09:20/11:19 during the previous run window, no local hook or
+  config mechanism); S5 default trial objective from stored candles in a
+  temporary artifact root (2826 passed).
+- 2026-12-23 remediation run S6-S9: source-health alerts and weekly
+  report wired into the existing scheduled loop, default off, quiet-hours
+  and profile aware, weekly ISO-week state persisted under `runs/`
+  (2838 passed); OpenSpec: all 10 changes validate `--strict` via the
+  npx cache, waiver lines removed (S8); docs sync closing OD-INC1-C on
+  R3 evidence, correcting OD-PUSH-REC and the R2 40/40 claim, and
+  updating test counts to 2838 passed (S9). Run file:
+  `docs/remediation/remaining-issues-run.md`. No push.
