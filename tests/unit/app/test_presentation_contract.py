@@ -38,6 +38,10 @@ PLAIN_TEXT_ALLOWLIST = {
         "scheduled source-health alerts are plain-text C2 pushes of "
         "transition notices, sent without Markdown markers"
     ),
+    "app/telegram_bot.py:TelegramBotHandler.maybe_send_weekly_report": (
+        "scheduled weekly report is a plain-text C2 push built from the "
+        "existing performance report, sent without Markdown markers"
+    ),
 }
 
 

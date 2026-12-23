@@ -190,6 +190,10 @@ class MainApp:
                 )
             except Exception as exc:
                 logger.opt(exception=True).error(f"Source health alert tick failed: {exc}")
+            try:
+                await self.bot_handler.maybe_send_weekly_report(datetime.now(UTC), config_manager)
+            except Exception as exc:
+                logger.opt(exception=True).error(f"Weekly report tick failed: {exc}")
 
     async def _event_extraction_loop(self, config_manager):
         if not config_manager.get("event_extraction_enabled", False) or not config_manager.get(

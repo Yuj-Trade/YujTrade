@@ -35,9 +35,11 @@ allow-list) and the escape round-trip tests in the same module. The
 allow-listed plain-text senders besides `TelegramOutcomeNotifier.send`
 (C2) are the static unauthorized refusal in `_is_admin` (no dynamic
 values), the scheduled daily digest in `maybe_send_daily_digest`
-(counts and localized profile text only), and the scheduled
-source-health alerts in `maybe_send_source_health_alerts` (transition
-notices only), each with its reason in the contract test.
+(counts and localized profile text only), the scheduled source-health
+alerts in `maybe_send_source_health_alerts` (transition notices only),
+and the scheduled weekly report in `maybe_send_weekly_report`
+(performance-report text only), each with its reason in the contract
+test.
 
 ## Escaping rules
 

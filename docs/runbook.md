@@ -1230,6 +1230,11 @@ rendered in the profile language (`ui_language`) through
   failed send is retried on the next tick and never breaks the loop.
 - Weekly report (no command): `weekly_report_enabled` (default
   `false`) gates `application/weekly_report.py`, which builds the
-  plain-text (C2) weekly text from the performance report. Sending
-  is BLOCKED as OD-SCHED-C8C9 for the same reason: no weekly loop
-  exists and creating one is owner-only.
+  plain-text (C2) weekly text from the existing performance report.
+  The scheduled analysis loop calls
+  `TelegramBotHandler.maybe_send_weekly_report` on every tick: it
+  respects quiet hours, sends at most once per ISO week, persists the
+  sent week in `weekly_report_state_path` (default
+  `runs/weekly_report_sent.json`, so the once-per-week guarantee
+  survives restarts), and marks the week only after a successful
+  send, so a failed send is retried on the next tick.

@@ -15,8 +15,8 @@ owner's request (local tag only; push remains an owner action).
 | S3 | APPROVED | `7423de1` | fail-before 2 failed / 1 passed; targeted modeling+services 274 passed; default gate 2820 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S3 section below |
 | S4 | APPROVED | `a16fca7` | read-only audit; doc-style tests pass; no code changed since the S3 full gate | yes | S4 section below |
 | S5 | APPROVED | `fa8fe59` | fail-before collection error; targeted 11 + 37 passed; default gate 2826 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S5 section below |
-| S6 | APPROVED | this commit | fail-before 7 failed; targeted 40 passed; default gate 2833 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S6 section below |
-| S7 | pending | | | | |
+| S6 | APPROVED | `3190288` | fail-before 7 failed; targeted 40 passed; default gate 2833 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S6 section below |
+| S7 | APPROVED | this commit | fail-before 6 failed / 6 passed; targeted 126 passed; default gate 2838 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S7 section below |
 | S8 | pending | | | | |
 | S9 | pending | | | | |
 | S10 | pending | | | | |
@@ -236,6 +236,31 @@ owner action.
   sends; quiet hours block without losing the transition; get-only profile
   config honoured; scheduled loop calls the tick.
 - Gates: targeted 40 passed; default gate 2833 passed, 5 skipped,
+  20 deselected; ruff check/format clean; `mypy domain` clean; golden
+  hashes unchanged.
+
+## S7 weekly report wired
+
+- Fail-before: 6 failed / 6 passed (weekly tick missing; scheduled-loop
+  weekly assertion failed).
+- `TelegramBotHandler.maybe_send_weekly_report` is called from the same
+  existing scheduled loop (no new scheduler). `weekly_report_enabled`
+  (default stays `False`) is read from the applied config including profile
+  overrides; quiet hours are respected; the text is built with
+  `build_weekly_report_text` from the existing
+  `TradingService.build_performance_report`. The sent ISO week
+  (`<year>-W<week>`) is persisted atomically in
+  `weekly_report_state_path` (new default `runs/weekly_report_sent.json`)
+  and marked only after a successful send, so at most one report per ISO
+  week is sent, the guarantee survives restarts, and failures retry next
+  tick without breaking the loop. Sends are plain-text C2 via
+  `_send_message_with_retry`; the new send site is allow-listed in the
+  presentation contract and `docs/presentation-style.md`.
+- Tests: disabled sends nothing and writes nothing; enabled sends once per
+  ISO week across handler instances; failure retried and week marked only
+  after success; quiet hours block without marking; get-only profile config
+  honoured; scheduled loop calls the weekly tick.
+- Gates: targeted 126 passed; default gate 2838 passed, 5 skipped,
   20 deselected; ruff check/format clean; `mypy domain` clean; golden
   hashes unchanged.
 

@@ -1,8 +1,10 @@
 import asyncio
 import hmac
 import json
+import os
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -100,6 +102,28 @@ def _number(value: float | None, suffix: str = "") -> str:
 def _notification_config(config_manager: Any) -> Any:
     config = getattr(config_manager, "config", None)
     return config if isinstance(config, dict) else config_manager
+
+
+def _read_weekly_report_state(path: Path) -> str:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        if path.exists():
+            logger.debug(f"Weekly report state unreadable: {exc}")
+        return ""
+    return str(payload.get("week", "")) if isinstance(payload, dict) else ""
+
+
+def _write_weekly_report_state(path: Path, week_key: str) -> bool:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+        temporary.write_text(json.dumps({"week": week_key}, indent=2) + "\n", encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError as exc:
+        logger.warning(f"Weekly report state write failed: {exc}")
+        return False
+    return True
 
 
 def _source_health_transition_pending(previous: dict, current: dict) -> bool:
@@ -1234,6 +1258,36 @@ class TelegramBotHandler:
                 return
         self._source_health_previous = dict(current)
         self._source_health_last_alert_at = dict(updated)
+
+    async def maybe_send_weekly_report(self, now_utc: datetime, config_manager: Any) -> None:
+        from application.weekly_report import build_weekly_report_text
+        from common.quiet_hours import automatic_signals_allowed
+
+        config = _notification_config(config_manager)
+        if not bool(config.get("weekly_report_enabled", False)):
+            return
+        if not automatic_signals_allowed(now_utc, config):
+            return
+        state_path = Path(
+            str(
+                config.get("weekly_report_state_path", "runs/weekly_report_sent.json")
+                or "runs/weekly_report_sent.json"
+            )
+        )
+        iso = now_utc.isocalendar()
+        week_key = f"{iso.year}-W{iso.week:02d}"
+        if _read_weekly_report_state(state_path) == week_key:
+            return
+        report = await self.trading_service.build_performance_report(now_utc)
+        text = build_weekly_report_text(report, enabled=True)
+        if text is None:
+            return
+        if await self._send_message_with_retry(self.admin_chat_id, text):
+            if not _write_weekly_report_state(state_path, week_key):
+                logger.warning(
+                    "Weekly report sent but its week state was not persisted; "
+                    "it may be resent on the next tick."
+                )
 
     async def _send_message_with_retry(self, chat_id: str, text: str, **kwargs) -> bool:
         delay = 1.0
