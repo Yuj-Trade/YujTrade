@@ -1,10 +1,10 @@
 # Tasks
 
-CLI validation: not run (CLI absent on host, 2026-12-15); implementation authorized by owner instruction, run v3
+CLI validation: openspec validate add-telegram-weekly-report --strict passed on 2026-12-23 (openspec 2.4.2 via npx cache; remediation run S8)
 
 ## 1. Implementation
 
-- [ ] Implement per the v3 completion steps for this change.
-- [ ] Add or update tests named in the step.
-- [ ] Run the step gates (tests, lint, types, golden).
-- [ ] Update docs in the same commit.
+- [x] Implement per the v3 completion steps for this change.
+- [x] Add or update tests named in the step.
+- [x] Run the step gates (tests, lint, types, golden).
+- [x] Update docs in the same commit.

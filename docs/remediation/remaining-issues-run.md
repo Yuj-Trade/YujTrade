@@ -16,8 +16,8 @@ owner's request (local tag only; push remains an owner action).
 | S4 | APPROVED | `a16fca7` | read-only audit; doc-style tests pass; no code changed since the S3 full gate | yes | S4 section below |
 | S5 | APPROVED | `fa8fe59` | fail-before collection error; targeted 11 + 37 passed; default gate 2826 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S5 section below |
 | S6 | APPROVED | `3190288` | fail-before 7 failed; targeted 40 passed; default gate 2833 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S6 section below |
-| S7 | APPROVED | this commit | fail-before 6 failed / 6 passed; targeted 126 passed; default gate 2838 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S7 section below |
-| S8 | pending | | | | |
+| S7 | APPROVED | `e2a3ebe` | fail-before 6 failed / 6 passed; targeted 126 passed; default gate 2838 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S7 section below |
+| S8 | APPROVED | this commit | openspec 2.4.2 (npx cache, no global install): all 10 changes valid under --strict before and after edits; doc-style tests pass | yes | S8 section below |
 | S9 | pending | | | | |
 | S10 | pending | | | | |
 
@@ -263,6 +263,29 @@ owner action.
 - Gates: targeted 126 passed; default gate 2838 passed, 5 skipped,
   20 deselected; ruff check/format clean; `mypy domain` clean; golden
   hashes unchanged.
+
+## S8 OpenSpec validation
+
+- The `openspec` CLI is not installed globally on this host. It was run via
+  the npx cache (`npx --yes @fission-ai/openspec`, version 2.4.2) — no
+  global installation. The 2026-12-31 waiver deadline is therefore met
+  early rather than left open.
+- `openspec validate <change> --strict` passes for every active change:
+  `add-telegram-weekly-report`, `add-telegram-source-health-alert`,
+  `add-telegram-event-feed`, `add-telegram-validation-status`,
+  `add-telegram-digest-on-demand`, `add-telegram-signal-outcomes`,
+  `add-telegram-models-status`, `add-telegram-read-only-enablers`,
+  `add-intrabar-outcome-feed`, `add-asset-reference-store`. No validation
+  errors had to be fixed.
+- The eight telegram `tasks.md` waiver lines ("CLI validation: not run...")
+  are replaced with the validation record dated 2026-12-23, and their four
+  implementation tasks are checked off (all eight changes are implemented,
+  the last two by S6/S7 of this run). `add-intrabar-outcome-feed` and
+  `add-asset-reference-store` carry no waiver line and remain unchecked
+  proposals awaiting owner approval; both validate as-is.
+- Re-validation after the edits: all 10 changes still valid.
+- Docs-only step (no code changed since the S7 full gate): doc-style tests
+  pass; golden hashes unchanged.
 
 ## Premise verification notes (recorded before editing)
 
