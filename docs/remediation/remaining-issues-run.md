@@ -14,8 +14,8 @@ owner's request (local tag only; push remains an owner action).
 | S2 | APPROVED | `b68cf76` | fail-before 6 failed + 1 collection error; targeted 54 passed; default gate 2817 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S2 section below |
 | S3 | APPROVED | `7423de1` | fail-before 2 failed / 1 passed; targeted modeling+services 274 passed; default gate 2820 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S3 section below |
 | S4 | APPROVED | `a16fca7` | read-only audit; doc-style tests pass; no code changed since the S3 full gate | yes | S4 section below |
-| S5 | APPROVED | this commit | fail-before collection error; targeted 11 + 37 passed; default gate 2826 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S5 section below |
-| S6 | pending | | | | |
+| S5 | APPROVED | `fa8fe59` | fail-before collection error; targeted 11 + 37 passed; default gate 2826 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S5 section below |
+| S6 | APPROVED | this commit | fail-before 7 failed; targeted 40 passed; default gate 2833 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S6 section below |
 | S7 | pending | | | | |
 | S8 | pending | | | | |
 | S9 | pending | | | | |
@@ -211,6 +211,33 @@ owner action.
 - Gates: targeted 11 passed plus 37 related optimizer/walk-forward tests;
   default gate 2826 passed, 5 skipped, 20 deselected; ruff check/format
   clean; `mypy domain` clean; golden hashes unchanged.
+
+## S6 source-health alerts wired
+
+- Fail-before: `test_scheduled_notifications.py` 7 failed (no handler tick,
+  no loop wiring).
+- `TelegramBotHandler.maybe_send_source_health_alerts` is called from the
+  existing `_scheduled_analysis_loop` in `main.py` (same try/except tick
+  pattern as the daily digest; no new scheduler). It reads
+  `source_health_alerts_enabled` (default stays `False`) and
+  `source_health_alert_min_interval_minutes` from the applied config
+  (profile overrides included), respects quiet hours via
+  `automatic_signals_allowed`, snapshots the existing source-health port,
+  and evaluates transitions with `evaluate_source_health_alerts`. Sends are
+  plain-text C2 via `_send_message_with_retry`. Transition and
+  minimum-interval state advance only after every alert is sent; a failed
+  send leaves state unchanged so the next tick retries, and minimum-interval
+  suppression does not lose the pending transition. A send failure is logged
+  and never breaks the loop.
+- Presentation contract: the new plain-text send site is allow-listed in
+  `test_presentation_contract.py` and `docs/presentation-style.md`.
+- Tests: disabled sends nothing; enabled sends once per transition and once
+  per recovery; failure retried next tick; minimum interval suppresses then
+  sends; quiet hours block without losing the transition; get-only profile
+  config honoured; scheduled loop calls the tick.
+- Gates: targeted 40 passed; default gate 2833 passed, 5 skipped,
+  20 deselected; ruff check/format clean; `mypy domain` clean; golden
+  hashes unchanged.
 
 ## Premise verification notes (recorded before editing)
 

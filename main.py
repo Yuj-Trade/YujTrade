@@ -184,6 +184,12 @@ class MainApp:
                 await self.bot_handler.maybe_send_daily_digest(datetime.now(UTC), config_manager)
             except Exception as exc:
                 logger.opt(exception=True).error(f"Daily digest tick failed: {exc}")
+            try:
+                await self.bot_handler.maybe_send_source_health_alerts(
+                    datetime.now(UTC), config_manager
+                )
+            except Exception as exc:
+                logger.opt(exception=True).error(f"Source health alert tick failed: {exc}")
 
     async def _event_extraction_loop(self, config_manager):
         if not config_manager.get("event_extraction_enabled", False) or not config_manager.get(

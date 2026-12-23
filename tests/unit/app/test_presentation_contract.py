@@ -34,6 +34,10 @@ PLAIN_TEXT_ALLOWLIST = {
         "scheduled daily digest is a plain-text push of counts and localized "
         "profile text, sent without Markdown markers"
     ),
+    "app/telegram_bot.py:TelegramBotHandler.maybe_send_source_health_alerts": (
+        "scheduled source-health alerts are plain-text C2 pushes of "
+        "transition notices, sent without Markdown markers"
+    ),
 }
 
 

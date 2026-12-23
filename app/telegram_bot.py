@@ -97,6 +97,20 @@ def _number(value: float | None, suffix: str = "") -> str:
     return format_optional(value, lambda number: f"{format_ratio(number)}{suffix}")
 
 
+def _notification_config(config_manager: Any) -> Any:
+    config = getattr(config_manager, "config", None)
+    return config if isinstance(config, dict) else config_manager
+
+
+def _source_health_transition_pending(previous: dict, current: dict) -> bool:
+    healthy_pair = ("healthy", "degraded")
+    degraded_pair = ("degraded", "healthy")
+    return any(
+        (previous.get(name), status) in (healthy_pair, degraded_pair)
+        for name, status in current.items()
+    )
+
+
 def _meta_label_lines(metrics: Any) -> str:
     fits = metrics if isinstance(metrics, list) else []
     if not fits:
@@ -183,6 +197,8 @@ class TelegramBotHandler:
         self.source_health_port = source_health_port
         self.admin_chat_id = admin_chat_id.strip() if admin_chat_id else None
         self._digest_sent_for = ""
+        self._source_health_previous: dict[str, str] = {}
+        self._source_health_last_alert_at: dict = {}
 
         if not self.admin_chat_id:
             logger.error("CRITICAL: Admin Chat ID is not configured!")
@@ -1160,6 +1176,64 @@ class TelegramBotHandler:
         text = self._digest_text(open_positions, counts, config_manager)
         if await self._send_message_with_retry(self.admin_chat_id, text):
             self._digest_sent_for = today
+
+    def _current_source_health(self) -> dict[str, str] | None:
+        try:
+            port = getattr(self, "source_health_port", None)
+            if port is not None:
+                snapshot = port.snapshot()
+            else:
+                snapshot = self.trading_service.market_data_provider.source_health.snapshot()
+        except Exception as exc:
+            logger.opt(exception=True).debug(f"Source health snapshot unavailable: {exc}")
+            return None
+        current: dict[str, str] = {}
+        for name, value in dict(snapshot).items():
+            if isinstance(value, dict):
+                current[str(name)] = "healthy" if value.get("ok", True) else "degraded"
+            elif str(value) in ("healthy", "degraded"):
+                current[str(name)] = str(value)
+            elif value:
+                current[str(name)] = "healthy"
+            else:
+                current[str(name)] = "degraded"
+        return current
+
+    async def maybe_send_source_health_alerts(self, now_utc: datetime, config_manager: Any) -> None:
+        from application.source_health_alerts import evaluate_source_health_alerts
+        from common.quiet_hours import automatic_signals_allowed
+
+        config = _notification_config(config_manager)
+        if not bool(config.get("source_health_alerts_enabled", False)):
+            return
+        if not automatic_signals_allowed(now_utc, config):
+            return
+        current = self._current_source_health()
+        if current is None:
+            return
+        previous = getattr(self, "_source_health_previous", None) or {}
+        last_alert_at = getattr(self, "_source_health_last_alert_at", None) or {}
+        alerts, updated = evaluate_source_health_alerts(
+            previous,
+            current,
+            last_alert_at,
+            now_utc,
+            min_interval_minutes=float(
+                config.get("source_health_alert_min_interval_minutes", 30) or 30
+            ),
+            enabled=True,
+        )
+        if not alerts:
+            if not previous or not _source_health_transition_pending(previous, current):
+                self._source_health_previous = dict(current)
+                self._source_health_last_alert_at = dict(updated)
+            return
+        for text in alerts:
+            if not await self._send_message_with_retry(self.admin_chat_id, text):
+                logger.warning(f"Source health alert not delivered; retrying next tick: {text}")
+                return
+        self._source_health_previous = dict(current)
+        self._source_health_last_alert_at = dict(updated)
 
     async def _send_message_with_retry(self, chat_id: str, text: str, **kwargs) -> bool:
         delay = 1.0

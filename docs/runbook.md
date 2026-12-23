@@ -1222,9 +1222,12 @@ rendered in the profile language (`ui_language`) through
   (default `30`) gate a pure transition evaluator
   (`application/source_health_alerts.py`) that emits plain-text
   degradation/recovery alerts with a per-source minimum interval.
-  Wiring into a periodic loop is BLOCKED as OD-SCHED-C8C9: no
-  existing loop snapshots source health periodically, and creating
-  a scheduled job is owner-only.
+  The scheduled analysis loop calls
+  `TelegramBotHandler.maybe_send_source_health_alerts` on every tick:
+  it snapshots the existing source-health monitor, respects quiet
+  hours, sends nothing while disabled, and only advances its
+  transition/minimum-interval state after a successful send, so a
+  failed send is retried on the next tick and never breaks the loop.
 - Weekly report (no command): `weekly_report_enabled` (default
   `false`) gates `application/weekly_report.py`, which builds the
   plain-text (C2) weekly text from the performance report. Sending
