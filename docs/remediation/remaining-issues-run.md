@@ -12,8 +12,8 @@ owner's request (local tag only; push remains an owner action).
 | S0 | APPROVED | `a493f48` | default gate 2791 passed, 5 skipped, 20 deselected; ruff clean; mypy domain clean | yes | preflight below |
 | S1 | APPROVED | `e97a56f` | fail-before 11 failed / 2 passed; targeted 47 passed; default gate 2805 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S1 section below |
 | S2 | APPROVED | `b68cf76` | fail-before 6 failed + 1 collection error; targeted 54 passed; default gate 2817 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S2 section below |
-| S3 | APPROVED | this commit | fail-before 2 failed / 1 passed; targeted modeling+services 274 passed; default gate 2820 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S3 section below |
-| S4 | pending | | | | |
+| S3 | APPROVED | `7423de1` | fail-before 2 failed / 1 passed; targeted modeling+services 274 passed; default gate 2820 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S3 section below |
+| S4 | APPROVED | this commit | read-only audit; doc-style tests pass; no code changed since the S3 full gate | yes | S4 section below |
 | S5 | pending | | | | |
 | S6 | pending | | | | |
 | S7 | pending | | | | |
@@ -153,6 +153,40 @@ owner's request (local tag only; push remains an owner action).
 - Gates: targeted 274 passed (guard, modeling, services); default gate
   2820 passed, 5 skipped, 20 deselected; ruff check/format clean;
   `mypy domain` clean; golden hashes unchanged. No production code changed.
+
+## S4 push audit (read-only)
+
+Question: the previous (standard-decisions) run recorded `origin/main`
+`2612f3d` at its start and `2374ccf` (its own last P1 commit) at its end,
+while recording that no push was attempted. Who or what pushed?
+
+Evidence gathered locally (nothing changed, nothing pushed):
+
+- `git reflog show origin/main --date=iso` records "update by push" entries:
+  `97b56b7` 2026-12-14 12:12, `2612f3d` 2026-12-15 03:52, `0f6cf69`
+  2026-12-15 09:20, `2374ccf` 2026-12-15 11:19, `d48bddc` 2026-12-22 05:58,
+  `abccb4b` 2026-12-22 06:00 (all +0330). Reflog entries carry no actor or
+  credential identity.
+- The standard-decisions run file records at H0 that origin was already
+  `2612f3d`, "an external push advanced origin by two commits (`f3a7f9f`,
+  `2612f3d`) before this run", and at F3 that its push was not attempted
+  because the precondition `origin == 97b56b7` had failed (`origin` is
+  `2374ccf`). Its P1 commits are `0f6cf69`, `9376101`, `2374ccf`.
+- The `0f6cf69` push (2026-12-15 09:20) and the `2374ccf` push
+  (2026-12-15 11:19) therefore happened during that run's own window, after
+  the run's "no push attempted" recording basis was set.
+- Local mechanisms: `.git/hooks/` contains only the 14 stock `*.sample`
+  files; `core.hooksPath` is unset; `git config --list` has no push alias,
+  `pushurl`, or `insteadOf` rewriting (only `remote.origin.url`,
+  `branch.main.remote`, LFS filters, and the global user identity
+  "I am MrKaveh"). Nothing local would push automatically.
+
+**Finding: undetermined.** Local evidence proves pushes to `0f6cf69` and
+`2374ccf` occurred during the previous run's window despite that run
+recording no push was attempted, but it cannot identify who or what pushed
+(an owner manual push or another credentialed session are both consistent
+with the reflog). This run does not push; authorizing pushes remains an
+owner action.
 
 ## Premise verification notes (recorded before editing)
 
