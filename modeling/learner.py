@@ -203,13 +203,40 @@ class ModelLearner:
             )
             return
 
+        quarantined = self._is_quarantined(model_type, symbol, timeframe)
+        if quarantined:
+            self.outcomes[key] = LearningOutcome(
+                key=key,
+                status="quarantined",
+                version=outcome.version,
+                reasons=("quarantined",),
+            )
+            logger.warning(f"Learned {key} version {outcome.version} is quarantined; not promoted.")
+            await self._emit(
+                LearningEvent(
+                    "promotion_failed",
+                    key,
+                    model_type,
+                    symbol,
+                    timeframe,
+                    outcome.version,
+                    ("quarantined",),
+                )
+            )
+            return
+
         try:
             self.model_manager.artifacts.promote_version(
                 model_type, symbol, timeframe, outcome.version
             )
         except (OSError, ValueError) as exc:
+            failed_status = (
+                "quarantined"
+                if self._is_quarantined(model_type, symbol, timeframe)
+                else "promotion_failed"
+            )
             self.outcomes[key] = LearningOutcome(
-                key=key, status="promotion_failed", version=outcome.version
+                key=key, status=failed_status, version=outcome.version, reasons=(str(exc),)
             )
             logger.error(f"Promotion of learned {key} version {outcome.version} failed: {exc}")
             await self._emit(
@@ -243,6 +270,10 @@ class ModelLearner:
                 tuple(decision.reasons),
             )
         )
+
+    def _is_quarantined(self, model_type: str, symbol: str, timeframe: str) -> bool:
+        checker = getattr(self.model_manager.artifacts, "is_quarantined", None)
+        return checker(model_type, symbol, timeframe) is True if callable(checker) else False
 
     def _baseline_metrics(self, model_type: str, symbol: str, timeframe: str) -> dict[str, float]:
         try:

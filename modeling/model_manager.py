@@ -294,34 +294,41 @@ class ModelManager:
                     oos_metrics,
                     source_files=[model_file, scaler_file],
                 )
+                quarantined = self.artifacts.is_quarantined(model_type, symbol, timeframe)
+                effective_promote = bool(promote) and not quarantined
+                if promote and quarantined:
+                    self.logger.warning(
+                        f"Trained {model_type.upper()} model for {symbol}-{timeframe} "
+                        "is quarantined; version stored but not promoted."
+                    )
                 version_dir = self.artifacts.create_version(
                     model_type,
                     symbol,
                     timeframe,
                     [model_file, scaler_file],
                     metadata=metadata,
-                    update_current=promote,
+                    update_current=effective_promote,
                 )
                 self.logger.info(
                     f"Successfully trained {model_type.upper()} model for {symbol}-{timeframe}"
                 )
                 async with self._lock:
                     key = f"{model_type}-{symbol}-{timeframe}"
-                    if promote:
+                    if effective_promote:
                         existing = self._cache.get(key)
                         if existing is not None and existing is not model:
                             existing.cleanup()
                         self._cache[key] = model
                     else:
                         self._cache.pop(key, None)
-                if not promote:
+                if not effective_promote:
                     model.cleanup()
                 return TrainingOutcome(
                     model_type=model_type,
                     symbol=symbol,
                     timeframe=timeframe,
                     version=version_dir.name,
-                    promoted=promote,
+                    promoted=effective_promote,
                     oos_metrics={name: float(value) for name, value in dict(oos_metrics).items()},
                     artifact_path=str(version_dir),
                 )

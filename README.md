@@ -173,6 +173,7 @@ See `docs/runbook.md` for the daily checks and
 |---|---|---|
 | `python main.py` | none | Run the bot + scheduled loop; missing bot credentials exit with code 2 after cleanup |
 | `python scripts/train_models.py` | none | Train all models, all symbols x timeframes (network); retrains legacy pickle-scalers to validated JSON |
+| `python scripts/release_quarantine.py` | `--model-type`, `--symbol`, `--timeframe`, `--version` | Promote one verified artifact version and release only that key from `runs/quarantine.json` quarantine; any verification failure changes nothing |
 | `python scripts/encrypt_keys.py` | none | Encrypt `.env` secrets to `ENCRYPTED_*` |
 | `python scripts/run_holdout.py <csv>` | `--symbol`, `--timeframe`, `--state PATH` (default `runs/holdout_used.json`), `--out PATH`, `--confirm`, `--force-rerun`, `--with-ml` | Strategy-level protected holdout on a local CSV; writes a full metrics report; never fetches |
 | `python scripts/generate_reports.py` | `--output PATH` (default `runs/environment-baseline.json`) | Environment report |
@@ -195,6 +196,15 @@ sending or recording state. `/validation` (administrator-only,
 read-only) shows the latest trial study summary. `/events [severity]`
 (administrator-only, read-only) lists recent LLM events and the veto
 map; it replies disabled while `llm_enabled` is false.
+
+Model quarantine is an operator hold in `runs/quarantine.json`: a listed
+`<model_type>:<symbol>:<timeframe>` key resolves to no current artifact,
+never loads a legacy `models/` file, and cannot be promoted until released.
+Training still stores new versions for a quarantined key but never promotes
+or caches them as active. Release is deliberate and verified:
+`scripts/release_quarantine.py` checks the target version's metadata and
+file hashes, writes the `current.json` pointer atomically, and only then
+removes that one key. See `docs/runbook.md` section 3.2.
 
 `/start` also has a `⚙️ Profile` row for the administrator: exchange API keys,
 data-provider keys, and the personalizable trading settings (risk, stop and

@@ -240,6 +240,44 @@ class TestPromotionGuard:
         assert manager.calls[0]["promote"] is False
 
 
+class TestQuarantinedPromotion:
+    async def test_healthy_candidate_for_quarantined_key_is_not_promoted(self, tmp_path):
+        outcome = TrainingOutcome(
+            model_type="xgboost",
+            symbol="BTC/USDT",
+            timeframe="1h",
+            version="v2",
+            promoted=False,
+            oos_metrics={"rmse": 9.0, "directional_accuracy": 0.62},
+            artifact_path="artifacts/x",
+        )
+        registry = _registry_with_candidate(
+            tmp_path,
+            {"rmse": 10.0, "directional_accuracy": 0.60},
+            {"rmse": 9.0, "directional_accuracy": 0.62},
+            "v2",
+        )
+        quarantine_path = tmp_path / "runs" / "quarantine.json"
+        quarantine_path.parent.mkdir(parents=True, exist_ok=True)
+        quarantine_path.write_text(json.dumps({"keys": ["xgboost:BTC/USDT:1h"]}), encoding="utf-8")
+        pointer = registry.model_dir("xgboost", "BTC/USDT", "1h") / "current.json"
+        before = pointer.read_bytes()
+        module = _load_train_module()
+        manager = _ModelManager(registry, outcome)
+        trainer = module.ModelTrainer(
+            _Config({"drift_alpha": 0.05, "drift_min_window": 100}),
+            _Provider(_fixture("drift_stable_1h.csv")),
+            manager,
+        )
+
+        entry = await trainer.train_and_save_model("BTC/USDT", "1h", "xgboost")
+
+        assert entry["promoted"] is False
+        assert entry["status"] == "quarantined"
+        assert "quarantin" in entry["reason"]
+        assert pointer.read_bytes() == before
+
+
 class TestTrainingReport:
     async def test_entry_reports_version_and_decision(self, tmp_path, allow_tmp_promotion):
         outcome = TrainingOutcome(

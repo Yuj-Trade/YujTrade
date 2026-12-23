@@ -179,6 +179,10 @@ class ModelTrainer:
         metrics = metadata.get("oos_metrics")
         return metrics if isinstance(metrics, dict) else {}
 
+    def _is_quarantined(self, model_type: str, symbol: str, timeframe: str) -> bool:
+        checker = getattr(self.model_manager.artifacts, "is_quarantined", None)
+        return checker(model_type, symbol, timeframe) is True if callable(checker) else False
+
     async def train_and_save_model(
         self, symbol: str, timeframe: str, model_type: str
     ) -> dict[str, Any]:
@@ -247,13 +251,25 @@ class ModelTrainer:
                         f"reasons={','.join(gate['reasons']) if gate['reasons'] else 'none'}"
                     )
                     entry["decision"] = {"validation_gate": gate}
+                if self._is_quarantined(model_type, symbol, timeframe):
+                    entry["status"] = "quarantined"
+                    entry["reason"] = "quarantined"
+                    logger.warning(
+                        f"Quarantined {model_type} for {symbol}-{timeframe}; "
+                        f"version {outcome.version} stored but not promoted."
+                    )
+                    return entry
                 try:
                     self.model_manager.artifacts.promote_version(
                         model_type, symbol, timeframe, outcome.version
                     )
                 except (OSError, ValueError) as e:
-                    entry["status"] = "error"
-                    entry["reason"] = f"promotion_failed: {e}"
+                    if self._is_quarantined(model_type, symbol, timeframe):
+                        entry["status"] = "quarantined"
+                        entry["reason"] = "quarantined"
+                    else:
+                        entry["status"] = "error"
+                        entry["reason"] = f"promotion_failed: {e}"
                     logger.error(
                         f"Promotion of {model_type} version {outcome.version} failed for "
                         f"{symbol}-{timeframe}: {e}"
@@ -279,13 +295,25 @@ class ModelTrainer:
                     None, self.validation_gate_max_pbo, self.validation_gate_min_dsr
                 )
             if decision.promote:
+                if self._is_quarantined(model_type, symbol, timeframe):
+                    entry["status"] = "quarantined"
+                    entry["reason"] = "quarantined"
+                    logger.warning(
+                        f"Quarantined {model_type} for {symbol}-{timeframe}; "
+                        f"version {outcome.version} stored but not promoted."
+                    )
+                    return entry
                 try:
                     self.model_manager.artifacts.promote_version(
                         model_type, symbol, timeframe, outcome.version
                     )
                 except (OSError, ValueError) as e:
-                    entry["status"] = "error"
-                    entry["reason"] = f"promotion_failed: {e}"
+                    if self._is_quarantined(model_type, symbol, timeframe):
+                        entry["status"] = "quarantined"
+                        entry["reason"] = "quarantined"
+                    else:
+                        entry["status"] = "error"
+                        entry["reason"] = f"promotion_failed: {e}"
                     logger.error(
                         f"Promotion of {model_type} version {outcome.version} failed for "
                         f"{symbol}-{timeframe}: {e}"

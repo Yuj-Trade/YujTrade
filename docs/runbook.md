@@ -94,6 +94,37 @@ python scripts/train_models.py --warm-start --only-on-drift
 - `--artifact-root` writes a separate artifact tree (useful for a rehearsal
   that must not touch the live pointer).
 
+#### Model quarantine and release
+
+`runs/quarantine.json` lists quarantined model keys as
+`<model_type>:<symbol>:<timeframe>` entries under `"keys"`. A quarantined key
+resolves to no current artifact: prediction reports `model_unavailable`, no
+legacy `models/` file is loaded for it, training still stores the new version
+but never promotes it or caches it as active, and `promote_version` raises
+`ValueError`. An unreadable quarantine file fails closed the same way for
+every key. Quarantine is an operator hold placed after an incident (for
+example the INC-1 keys); releasing a key means a verified version is promoted
+first and only then is that one key removed from the list.
+
+Release one key only after retraining and verifying the target version:
+
+```bash
+python scripts/release_quarantine.py --model-type xgboost --symbol BTC/USDT \
+  --timeframe 1d --version 20261222T000000000000Z
+```
+
+- The script verifies the version's metadata (all required keys) and every
+  `files_sha256` entry before changing anything. Any failure — unreadable
+  quarantine file, key not quarantined, missing version, missing metadata,
+  or a hash mismatch — exits non-zero and leaves the pointer and the
+  quarantine file byte-identical.
+- On success it writes `current.json` atomically (temporary file in the same
+  directory plus rename), then rewrites `quarantine.json` atomically without
+  the released key. Other quarantined keys are untouched.
+- `--artifact-root` (default `artifacts`) selects the registry root; the
+  quarantine path is derived as `<artifact-root>/../runs/quarantine.json`,
+  matching `ArtifactRegistry`.
+
 #### Legacy regime and meta-label artifact retraining
 
 Operator action; not executed by this run. Use only when a load rejects a

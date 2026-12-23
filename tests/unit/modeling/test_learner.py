@@ -26,10 +26,14 @@ class FakeConfig:
 
 
 class FakeArtifacts:
-    def __init__(self, baseline_metrics=None, promote_error=None):
+    def __init__(self, baseline_metrics=None, promote_error=None, quarantined=False):
         self.baseline_metrics = baseline_metrics or {}
         self.promote_error = promote_error
+        self.quarantined = quarantined
         self.promoted: list[tuple] = []
+
+    def is_quarantined(self, model_type, symbol, timeframe):
+        return self.quarantined
 
     def read_metadata(self, model_type, symbol, timeframe):
         return {"oos_metrics": dict(self.baseline_metrics)} if self.baseline_metrics else {}
@@ -274,6 +278,36 @@ async def test_first_ever_model_is_promoted_without_a_baseline():
     await learner.drain()
 
     assert artifacts.promoted == [("xgboost", "BTC/USDT", "1h", "v2")]
+
+
+async def test_quarantined_candidate_is_never_promoted():
+    artifacts = FakeArtifacts(
+        baseline_metrics={"directional_accuracy": 0.5, "rmse": 1.0}, quarantined=True
+    )
+    manager = FakeModelManager(
+        artifacts, outcome=_outcome({"directional_accuracy": 0.9, "rmse": 0.9})
+    )
+    learner = _learner(artifacts=artifacts, manager=manager)
+    events = []
+
+    class _Sink:
+        async def send(self, event):
+            events.append(event)
+
+    learner.alert_sink = _Sink()
+
+    learner.request("BTC/USDT", "1h")
+    await learner.drain()
+
+    assert artifacts.promoted == []
+    outcome = learner.outcomes["xgboost-BTC/USDT-1h"]
+    assert outcome.status == "quarantined"
+    assert "quarantined" in outcome.reasons
+    kinds = [event.kind for event in events]
+    assert "promotion_failed" in kinds
+    assert "promoted" not in kinds
+    failure = next(event for event in events if event.kind == "promotion_failed")
+    assert "quarantined" in failure.reasons
 
 
 async def test_promotion_failure_is_contained():

@@ -161,9 +161,15 @@ class ArtifactRegistry:
             encoding="utf-8",
         )
         if update_current:
-            (model_root / "current.json").write_text(
-                json.dumps({"version": version_name}, indent=2), encoding="utf-8"
-            )
+            if self._is_quarantined(model_type, symbol, timeframe):
+                logger.warning(
+                    f"Artifact version {version_name} stored for quarantined model "
+                    f"{model_type}:{symbol}:{timeframe}; current pointer unchanged."
+                )
+            else:
+                (model_root / "current.json").write_text(
+                    json.dumps({"version": version_name}, indent=2), encoding="utf-8"
+                )
         return version_dir
 
     def current_dir(self, model_type: str, symbol: str, timeframe: str) -> Path | None:
@@ -223,6 +229,8 @@ class ArtifactRegistry:
         return payload if isinstance(payload, dict) else None
 
     def promote_version(self, model_type: str, symbol: str, timeframe: str, version: str) -> Path:
+        if self._is_quarantined(model_type, symbol, timeframe):
+            raise ValueError(f"Cannot promote quarantined model {model_type}:{symbol}:{timeframe}")
         directory = self.version_dir(model_type, symbol, timeframe, version)
         if not (directory / "metadata.json").exists():
             raise FileNotFoundError(f"Artifact metadata missing: {directory}")

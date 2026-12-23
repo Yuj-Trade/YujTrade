@@ -10,8 +10,8 @@ owner's request (local tag only; push remains an owner action).
 | Step | Status | SHA | Test counts | Golden unchanged | Evidence / blocker |
 |---|---|---|---|---|---|
 | S0 | APPROVED | `a493f48` | default gate 2791 passed, 5 skipped, 20 deselected; ruff clean; mypy domain clean | yes | preflight below |
-| S1 | APPROVED | this commit | fail-before 11 failed / 2 passed; targeted 47 passed; default gate 2805 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S1 section below |
-| S2 | pending | | | | |
+| S1 | APPROVED | `e97a56f` | fail-before 11 failed / 2 passed; targeted 47 passed; default gate 2805 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S1 section below |
+| S2 | APPROVED | this commit | fail-before 6 failed + 1 collection error; targeted 54 passed; default gate 2817 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S2 section below |
 | S3 | pending | | | | |
 | S4 | pending | | | | |
 | S5 | pending | | | | |
@@ -94,6 +94,39 @@ owner's request (local tag only; push remains an owner action).
   isolation, meta-label service, regime); default gate 2805 passed,
   5 skipped, 20 deselected; ruff check/format clean; `mypy domain` clean;
   `git diff --check` clean; golden hashes unchanged.
+
+## S2 quarantine lifecycle
+
+- Fail-before: lifecycle tests 5 failed / 1 passed, train-script quarantine
+  test 1 failed, learner quarantine test 1 failed, release-script tests a
+  collection error (module missing).
+- `ArtifactRegistry.promote_version` raises `ValueError` for a quarantined
+  key (including an unreadable quarantine file) and leaves the pointer
+  unchanged. `create_version(update_current=True)` for a quarantined key
+  stores the version, leaves the pointer unchanged and logs a warning.
+- `ModelManager.train_model(promote=True)` for a quarantined key stores the
+  version, returns `TrainingOutcome(promoted=False)`, and does not cache the
+  model as active (the non-promote cleanup path runs).
+- `scripts/train_models.py` reports entry `status="quarantined"`,
+  `reason="quarantined"`, `promoted=False` on both promotion paths;
+  `ModelLearner` records outcome status `quarantined` and emits a
+  `promotion_failed` learning event with reason `quarantined`, never
+  `promoted`. Both helpers require an actual `True` from `is_quarantined`:
+  the first full-gate run exposed three `test_learner_alerts` failures caused
+  by a `MagicMock` registry returning a truthy mock; fixed and re-verified.
+- New `scripts/release_quarantine.py --model-type --symbol --timeframe
+  --version [--artifact-root]`: verifies required metadata keys and every
+  `files_sha256` entry, writes `current.json` atomically, then removes only
+  that key from `runs/quarantine.json` atomically (with pointer rollback if
+  the second write fails). Unreadable quarantine, unquarantined key, missing
+  version/metadata, or hash mismatch exits 1 and changes nothing (all five
+  cases tested byte-identically). It was not run against real runtime data.
+- Docs: runbook section 3.2 quarantine/release subsection, README commands
+  table row and quarantine paragraph, ADR-0008 addendum dated 2026-12-22.
+- Gates: targeted 54 passed; first full gate 3 failed / 2814 passed (the
+  MagicMock issue above), re-run after the fix 2817 passed, 5 skipped,
+  20 deselected; ruff check/format clean; `mypy domain` clean; golden
+  hashes unchanged.
 
 ## Premise verification notes (recorded before editing)
 

@@ -99,3 +99,20 @@ and never blocks the signal.
 - `ModelManager.train_model` returns a `TrainingOutcome` (version, promotion
   state, fresh OOS metrics) instead of a bare boolean, so callers decide
   promotion on evidence rather than on a truthy value.
+
+## Addendum 2026-12-22: quarantine lifecycle
+
+Quarantine (`runs/quarantine.json`, introduced by the INC-1 recovery) is a
+fail-closed operator hold: a listed key, or an unreadable quarantine file,
+resolves to no current artifact and no legacy load. Promotion is blocked at
+every layer — `ArtifactRegistry.promote_version` raises `ValueError`,
+`create_version(update_current=True)` stores the version but leaves the
+pointer unchanged and logs a warning, `ModelManager.train_model` reports
+`promoted=False` and never caches the model as active, and the training
+script and `ModelLearner` report `quarantined` / `promotion_failed`, never
+`promoted`. Release is a single deliberate operation
+(`scripts/release_quarantine.py`): verify metadata and file hashes, write
+the pointer atomically, then remove only that key atomically; any failure
+changes nothing. This keeps the rollback guarantee intact while an incident
+key is held: retraining can proceed and accumulate verified versions, but
+none of them can become current until an operator releases the key.
