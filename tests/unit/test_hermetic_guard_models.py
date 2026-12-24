@@ -21,6 +21,7 @@ def test_guard_snapshot_detects_a_write_inside_repo_models():
     root = Path(__file__).resolve().parents[2]
     models_root = root / "models"
     probe = models_root / f".guard-probe-{uuid4().hex}.txt"
+    models_root.mkdir(parents=True, exist_ok=True)
     before = snapshot_tree(models_root)
     try:
         probe.write_text("probe", encoding="utf-8")

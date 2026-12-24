@@ -18,8 +18,8 @@ owner's request (local tag only; push remains an owner action).
 | S6 | APPROVED | `3190288` | fail-before 7 failed; targeted 40 passed; default gate 2833 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S6 section below |
 | S7 | APPROVED | `e2a3ebe` | fail-before 6 failed / 6 passed; targeted 126 passed; default gate 2838 passed, 5 skipped, 20 deselected; ruff/mypy clean | yes | S7 section below |
 | S8 | APPROVED | `c468fb2` | openspec 2.4.2 (npx cache, no global install): all 10 changes valid under --strict before and after edits; doc-style tests pass | yes | S8 section below |
-| S9 | APPROVED | this commit | docs-only sync; doc-style tests pass; counts from the S7 real gate output (2838 passed) | yes | S9 section below |
-| S10 | pending | | | | |
+| S9 | APPROVED | `605362a` | docs-only sync; doc-style tests pass; counts from the S7 real gate output (2838 passed) | yes | S9 section below |
+| S10 | APPROVED | this commit | default 2838 passed; coverage 94.28% (domain); slow 20 passed x2; ruff/mypy clean; arch+presentation 21 passed; container gate green | yes | S10 section below |
 
 ## S0 preflight (2026-12-22)
 
@@ -310,6 +310,48 @@ owner action.
   verification, legacy bypass until S1) and S0-S9 run entries appended.
 - Docs-only step (no code changed since the S7 full gate): doc-style
   tests pass; golden hashes unchanged.
+
+## S10 final gates
+
+Host gates (`.venv` interpreter) at HEAD `605362a` plus the S10 test fix
+below:
+
+- Default gate: 2838 passed, 5 skipped, 20 deselected, 0 xfailed.
+- Coverage gate (`--cov=domain --cov-fail-under=90`): 2838 passed,
+  domain coverage 94.28% (2082 statements, 119 missed).
+- Slow determinism suite: 20 passed, twice (identical results).
+- `ruff check .` clean; `ruff format --check .` clean (428 files);
+  `mypy domain` clean (19 files); `git diff --check` clean.
+- Architecture + presentation tests: 21 passed
+  (`test_architecture`, presentation contract/emoji/snapshots).
+- Golden comparison: all three SHA-256 hashes identical to S0
+  (`backtest_baseline` d17e604f..., `signals_baseline` 5fb62233...,
+  `backtest_cost_v2_baseline` a533b2ad...).
+- Runtime inventory versus the S0 backup manifest: `runs/` (455 files),
+  `artifacts/` (596 files) and `models/` (138 files) byte-identical —
+  no added, deleted or modified files. The only dirty tracked file
+  remains the pre-existing `learning-review-2026-10-29.md` timestamp,
+  never staged.
+
+Linux container gate (Podman 5.8.10, `podman build --format docker`):
+
+- Built `localhost/yujtrade:s10` from the repo Dockerfile at current
+  HEAD, plus a derived test layer (git from apt; dev pins
+  pytest 9.1.1, pytest-asyncio 1.4.0, pytest-cov 7.0.0, ruff 0.13.1,
+  mypy 1.18.2) outside the repo. The repo `.git` was bind-mounted
+  read-only with `safe.directory` configured, mirroring the L1 run.
+- First container run exposed one failure: the S3 guard probe test
+  assumed `models/` exists, but `.dockerignore` excludes it from the
+  image. The test now creates the directory first (no-op on the host);
+  host targeted re-run passes (3 passed) and the rebuilt container
+  gate is fully green: default+coverage 2838 passed at 94.28%, slow
+  20 passed, ruff check/format clean, `mypy domain` clean, golden
+  hashes identical, `scripts/docker_healthcheck.py` reports healthy.
+
+Release follows this record: `chore: release v4.4.0` (CHANGELOG entry
+only; `app_version` stays `6.0.5`) with annotated tag `v4.4.0`. No push
+was performed in this run; pushing commits and tag remains an owner
+action (see S4).
 
 ## Premise verification notes (recorded before editing)
 
