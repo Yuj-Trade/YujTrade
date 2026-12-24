@@ -32,6 +32,49 @@ Capability completion pass (2026-12-12), one bullet per step:
 - X1: Portfolio-risk defaults re-verified against runbook section 19 (no change).
 - S1–S16 (third pass): determinism isolation after the configured-history incident, CVaR guard (ADR-0017), outside-universe reason, gated portfolio metrics, compose file, rollout plan, intrabar proposal, ADR checklists.
 
+## [4.4.0] - 2026-12-24
+
+Release label `4.4.0` (annotated tag `v4.4.0`); `app_version` in
+`ConfigManager.DEFAULT_CONFIG` stays `6.0.5`. Remediation run
+2026-12-22/23 (S0-S10, `docs/remediation/remaining-issues-run.md`):
+closes the model-quarantine legacy-load bypass and lifecycle, extends
+hermetic test isolation to `models/`, wires the default trial objective
+and the scheduled source-health/weekly notifications, and validates
+every OpenSpec change under `--strict`.
+
+### Added
+
+- `scripts/release_quarantine.py`: releases one quarantined model key
+  only after verifying metadata and file hashes, writing the
+  `current.json` pointer atomically and then removing only that key
+  atomically; any failure changes nothing.
+- Default trial objective for `scripts/run_trial_study.py`
+  (`--symbol`, `--timeframe`, `--model-type`): local stored candles
+  only, temporary artifact root, optimizer walk-forward score
+  aggregated by `purged_objective_score`; insufficient data exits 2
+  writing nothing.
+- Scheduled source-health transition alerts and the weekly
+  performance report, wired into the existing scheduled analysis loop
+  (both default off, profile and quiet-hours aware; weekly state
+  persisted under `runs/`).
+
+### Fixed
+
+- Quarantine bypass: `ModelManager.get_model` no longer falls back to
+  legacy `models/` files for quarantined keys, unreadable quarantine
+  files, or registry versions without a current pointer; all 13
+  quarantined keys now resolve untrained despite legacy files present.
+- Quarantine lifecycle: promotion raises for quarantined keys,
+  training stores versions without promoting or caching them, and the
+  train script and learner report quarantined/promotion_failed.
+- Test isolation: `models/` write guard and tmp-redirected model-path
+  defaults in the hermetic fixtures.
+
+### Changed
+
+- OpenSpec waiver lines removed after `--strict` validation of all 10
+  active changes (2026-12-23, ahead of the 2026-12-31 deadline).
+
 ## [4.3.0] - 2026-12-22
 
 Release label `4.3.0` (annotated tag `v4.3.0`); `app_version` in
