@@ -84,10 +84,9 @@ async def test_failures_are_reported_once_per_interval():
 
 
 async def test_a_later_failure_reports_the_suppressed_count():
-    import asyncio
-
+    now = [1000.0]
     client = _client(get=AsyncMock(side_effect=redis.ResponseError("limit")))
-    wrapper = ResilientRedis(client, report_interval=0.05)
+    wrapper = ResilientRedis(client, report_interval=300.0, clock=lambda: now[0])
     warnings: list[str] = []
     handler_id = configured_logger.add(
         lambda m: warnings.append(m.record["message"]), format="{message}", level="WARNING"
@@ -95,7 +94,7 @@ async def test_a_later_failure_reports_the_suppressed_count():
     try:
         await wrapper.get("key")
         await wrapper.get("key")
-        await asyncio.sleep(0.06)
+        now[0] += 301.0
         await wrapper.get("key")
     finally:
         configured_logger.remove(handler_id)
