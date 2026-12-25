@@ -42,19 +42,66 @@ def _ledger_rows(ledger_path: Path, since: datetime | None) -> list[dict]:
         connection.close()
 
 
-def _tracker_entries(tracker_path: Path) -> dict:
+def _parse_utc(raw: object) -> datetime | None:
+    if not isinstance(raw, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _entry_time(signal_id: str, entry: dict) -> datetime | None:
+    details = entry.get("details")
+    if not isinstance(details, dict):
+        details = {}
+    resolved = entry.get("outcome") is True or entry.get("outcome") is False
+    if resolved:
+        resolved_at = _parse_utc(details.get("resolved_at"))
+        if resolved_at is not None:
+            return resolved_at
+    created_at = _parse_utc(details.get("created_at"))
+    if created_at is not None:
+        return created_at
+    if details.get("resolution_status") == "no_data":
+        resolved_at = _parse_utc(details.get("resolved_at"))
+        if resolved_at is not None:
+            return resolved_at
+    parts = signal_id.split("|")
+    if len(parts) >= 3:
+        return _parse_utc(parts[2])
+    return None
+
+
+def _tracker_entries(tracker_path: Path, since: datetime | None = None) -> dict:
+    empty = {"total": 0, "resolved": 0, "pending": 0, "no_data": 0}
     if not tracker_path.exists():
-        return {"total": 0, "resolved": 0, "pending": 0, "no_data": 0}
+        return empty
     try:
         history = json.loads(tracker_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return {"total": 0, "resolved": 0, "pending": 0, "no_data": 0}
+        return empty
+    if not isinstance(history, dict):
+        return empty
     resolved = 0
     pending = 0
     no_data = 0
-    for entry in history.values():
+    total = 0
+    for signal_id, entry in history.items():
+        if not isinstance(entry, dict):
+            continue
+        if since is not None:
+            timestamp = _entry_time(str(signal_id), entry)
+            if timestamp is not None and timestamp < since:
+                continue
+        total += 1
         outcome = entry.get("outcome")
-        details = entry.get("details") or {}
+        details = entry.get("details")
+        if not isinstance(details, dict):
+            details = {}
         if outcome is True or outcome is False:
             resolved += 1
         else:
@@ -62,11 +109,22 @@ def _tracker_entries(tracker_path: Path) -> dict:
         if details.get("resolution_status") == "no_data":
             no_data += 1
     return {
-        "total": len(history),
+        "total": total,
         "resolved": resolved,
         "pending": pending,
         "no_data": no_data,
     }
+
+
+def _ledger_row_count(ledger_path: Path) -> int:
+    if not ledger_path.exists():
+        return 0
+    connection = sqlite3.connect(ledger_path)
+    try:
+        row = connection.execute("SELECT COUNT(*) FROM signal_resolutions").fetchone()
+        return int(row[0])
+    finally:
+        connection.close()
 
 
 def _read_snapshot(snapshot_path: Path) -> int | None:
@@ -98,26 +156,30 @@ def main() -> None:
 
     since = _parse_since(args.since)
     rows = _ledger_rows(args.ledger, since)
-    tracker = _tracker_entries(args.tracker)
+    tracker = _tracker_entries(args.tracker, since)
 
     counts: dict[str, int] = {}
     for row in rows:
         counts[row["exit_reason"]] = counts.get(row["exit_reason"], 0) + 1
     no_data_rows = counts.get("no_data", 0)
     priced_rows = len(rows) - no_data_rows
-    total_rows = len(rows)
+    window_rows = len(rows)
+    total_rows = _ledger_row_count(args.ledger)
 
     previous = _read_snapshot(args.snapshot)
-    _write_snapshot(args.snapshot, total_rows)
 
-    no_data_ratio = (no_data_rows / total_rows) if total_rows else 0.0
-    expected_tracker_resolved = priced_rows
+    no_data_ratio = (no_data_rows / window_rows) if window_rows else 0.0
 
     problems: list[str] = []
-    if tracker["resolved"] < expected_tracker_resolved:
+    if tracker["resolved"] != priced_rows:
         problems.append(
             f"the tracker holds {tracker['resolved']} resolved signals but the ledger holds "
-            f"{expected_tracker_resolved} priced resolutions"
+            f"{priced_rows} priced resolutions"
+        )
+    if tracker["no_data"] != no_data_rows:
+        problems.append(
+            f"the tracker holds {tracker['no_data']} no_data signals but the ledger holds "
+            f"{no_data_rows} no_data row{'s' if no_data_rows != 1 else ''}"
         )
     if no_data_ratio > NO_DATA_LIMIT:
         problems.append(
@@ -129,7 +191,7 @@ def main() -> None:
             "append-only and must never be pruned"
         )
 
-    print(f"ledger rows: {total_rows} (priced {priced_rows}, no_data {no_data_rows})")
+    print(f"ledger rows: {window_rows} (priced {priced_rows}, no_data {no_data_rows})")
     for reason in sorted(counts):
         print(f"  {reason}: {counts[reason]}")
     print(
@@ -143,6 +205,7 @@ def main() -> None:
         for problem in problems:
             print(f"FAIL: {problem}")
         raise SystemExit(1)
+    _write_snapshot(args.snapshot, total_rows)
     print(
         "OK: the ledger and the tracker agree, the no_data ratio is within the limit "
         "and the ledger never shrank"

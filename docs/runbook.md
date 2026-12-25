@@ -304,8 +304,13 @@ stays `false` in the committed defaults and is turned on in the local
 3. Compare the ledger and the tracker with
    `python scripts/compare_ledger_and_tracker.py`. The number of new
    tracker resolutions must equal the number of new ledger rows plus the
-   recorded `no_data` rows. The acceptance checklist is
-   `docs/soak-checklist.md`.
+   recorded `no_data` rows: the script requires the tracker's resolved
+   count to equal the ledger's priced rows and the tracker's `no_data`
+   count to equal the ledger's `no_data` rows. Pass `--since <ISO-8601>`
+   to restrict both sides to the soak window; the row-count snapshot in
+   `runs/performance/ledger_row_count.json` always stores the full ledger
+   count and advances only after a passing run. The acceptance checklist
+   is `docs/soak-checklist.md`.
 4. The ledger is append-only: `UPDATE` and `DELETE` on
    `signal_resolutions` raise. Never prune it, and never delete the
    database to "clean up"; a deletion destroys the audit trail.

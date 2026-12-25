@@ -22,7 +22,9 @@ agent prepares the tooling and the checks; the operator runs them.
 
 ## Every day
 
-- [ ] `python scripts/compare_ledger_and_tracker.py` exits 0.
+- [ ] `python scripts/compare_ledger_and_tracker.py` exits 0. Pass
+      `--since <soak-start>` to compare only the soak window; the
+      row-count snapshot still tracks the full ledger.
 - [ ] The reported `no_data` ratio stays below 5 %.
 - [ ] The ledger row count never decreases.
 - [ ] `/performance` shows the expected numbers and a `data_hash` that only
