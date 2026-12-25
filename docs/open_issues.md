@@ -45,16 +45,50 @@ evidence.
 
 ## Operational validation 2026-12-25
 
-- [x] Source-health monitor wiring: `MarketDataProvider` creates
-  `SourceHealthMonitor` and records real fetch outcomes; `/health` and
-  `maybe_send_source_health_alerts` read it. Defaults
-  (`source_health_alerts_enabled=false`, `enable_scheduled_analysis=false`)
-  unchanged; enabling alerts stays an owner decision.
-- [ ] Single-use Phase 4 holdout (BTC/USDT `1d` from stored candles):
-  CSV prepared from `runs/ohlcv.db` (1051 rows, `2024-02-09` to
-  `2026-12-25`), not yet run; awaiting explicit owner authorization
-  or explicit decline before the fourteen-day paper soak can start.
-  Sections 13 and 14 of `docs/operator_pending.md` remain open and
+- [x] Source-health monitor wiring and accuracy: `MarketDataProvider`
+  creates `SourceHealthMonitor` and records real fetch outcomes; `/health`
+  reports `Sources: X/Y healthy (U untested)` where never-probed sources
+  count as untested (not healthy), and `SourceHealthAdapter` passes
+  `healthy`/`degraded`/`untested` to alerts without false recovery or
+  degradation transitions from `untested`. Verified against the real
+  `TradingService` via `create_trading_stack()` with no stubs for
+  `portfolio_snapshot` or `market_data_provider` (`Health OK`, `Equity:
+  10000`, `Open: 0`; earlier `Portfolio: n/a`/tracebacks came from
+  stubbed probes with non-callable `portfolio_snapshot`). Alert defaults
+  (`source_health_alerts_enabled=false`) unchanged; local soak flags
+  `performance_ledger_enabled=true` and `enable_scheduled_analysis=true`
+  are set only at soak start (`model_learning.enabled=false`).
+- [x] Single-use Phase 4 holdout (BTC/USDT `1d` from stored candles) —
+  RUN ONCE on 2026-12-25 with `exit 0`, `--confirm`, no `--with-ml`, no
+  `--force-rerun`, no tuning and no rerun. CSV
+  `C:\ME\holdout-data\BTCUSDT_1d_stored.csv` (1051 real stored rows from
+  `runs/ohlcv.db`, `2024-02-09` to `2026-12-25` UTC, 0 gaps/duplicates/nulls,
+  SHA-256 `d4135223f1fee74ba2236b31c8f68a827ddf56597994049aa2ddd80db414b3fb`).
+  Preflight on first 893 rows only (`nrows=893`, never read last 15% into
+  signals, `HoldoutGuard.consume` not called, state file absent then):
+  data clean, 35 signals, `rejected={"no_signal": 558, "errors": 0}`.
+  Holdout result (`runs/manual/holdout_btc_1d.json`, schema `holdout-v2`,
+  158 rows `2026-07-21` to `2026-12-25` UTC, warmup 300, slice hash
+  `11677f3c985e11c41b69bb90a4daad0e65a0f6246a402c34f72917d74a5a914d` now
+  recorded in `runs/holdout_used.json` with `forced=false`): 19 signals,
+  signal `rejected={"no_signal": 139, "errors": 0}`, simulator rejected
+  `{"size_zero": 10, "no_window": 1, "no_outcome": 0, "unfilled": 0}`,
+  `trades_count=8`, `win_rate=0.25` (25%), `final_equity=1000500.88` vs
+  `equity_start=1000000.0`, top-level `sharpe=-0.6318` (`metrics_v2`
+  profit factor `0.7442`, sortino `-0.9377`, max drawdown depth `0.05556`)
+  and legacy `profit_factor=1.1360`, `sharpe_legacy_pnl=0.1475`,
+  top-level `max_drawdown=0.001746`, `buy_and_hold_return=-0.258768`
+  (`"return"` field equals `buy_and_hold_return` by design),
+  `bootstrap_ci_95=[-15.36, 10.88]`, Monte Carlo mean `-2.73`
+  (95% CI `[-15.22, 10.81]`). **ML models were not evaluated**
+  (`with_ml=false`). Slice is consumed and will not be rerun.
+- [ ] Redis connection to external provider (see `docs/operator_pending.md`
+  section 20 `OD-REDIS-CONN`): plain RESP PING times out and TLS handshake
+  gets EOF on the configured host/port with `REDIS_SSL=false` — external
+  provider/port/TLS or firewall/IP-allowlist issue, not a code defect.
+  Bot runs normally without cache; owner must verify endpoint/TLS and
+  `.env` (`REDIS_SSL=true` for TLS ports) and IP allowlist, then restart.
+- Sections 13 and 14 of `docs/operator_pending.md` remain open and
   deferred to the owner.
 
 ## Resolved — verified this session
@@ -131,8 +165,11 @@ probe/sandbox, lock refresh, model training).
   (`docs/operator_pending.md` section 6).
 - [ ] `bulk_download` for higher timeframes needs user approval and execution;
   `mtf_data_missing` rejections on thin data are expected until then.
-- [ ] Real-data training, real holdout, and the 14-day paper soak are
-  user-side via `docs/runbook.md`. The agent never runs network training.
+- [ ] Real-data network training and the 14-day paper soak acceptance
+  remain gated: `model_learning.enabled` stays `false` and no network
+  training is run. The real-data single-use holdout has been consumed
+  once (see above); soak acceptance is decided only after 14 days of
+  paper evidence (`docs/soak-checklist.md`).
 - [ ] `LONG_TERM_CONFIG` thresholds and indicator formulas stay frozen.
 - [x] Hash-pinned `requirements.lock` — **resolved 2026-12-09**: generated
   in a Linux Podman container (`python:3.13-slim-bookworm`, the repo

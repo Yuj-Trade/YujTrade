@@ -15,8 +15,11 @@ agent prepares the tooling and the checks; the operator runs them.
 - [ ] `python -m pytest -m "not slow and not ml" -q` is green.
 - [ ] `ruff check .` and `ruff format --check .` are green.
 - [ ] `mypy domain` is green.
-- [ ] `python main.py` starts, `/health` answers and the log shows
-      `Reconciled N expired pending signal(s).` at least once.
+- [ ] `python main.py` starts and `/health` answers with
+      `Sources: X/Y healthy (U untested)`. The line `Reconciled N expired
+      pending signal(s).` is logged only when reconciliation actually
+      resolves N > 0 expired signals (with 0 expired or ledger disabled
+      it is legitimately absent).
 - [ ] `performance_ledger_enabled` is `false` in `ConfigManager.DEFAULT_CONFIG`
       and is set to `true` in the local `config.json` **at soak start**
       (owner approval), together with `enable_scheduled_analysis=true`.
@@ -28,7 +31,12 @@ agent prepares the tooling and the checks; the operator runs them.
       `--since <soak-start>` to compare only the soak window; the
       row-count snapshot still tracks the full ledger. Resolved and
       `no_data` signal IDs must match on both sides; an idle window with
-      no resolutions reports `no evidence` and exits non-zero.
+      no resolutions reports `no evidence` and exits non-zero (recorded
+      as idle/no evidence, not a pass and not a crash). The Windows
+      Scheduled Task `YujTradeSoakDailyCompare` runs this comparison
+      daily from the repository directory and appends stdout/stderr and
+      the exit code to `runs/soak/daily.log` (`StartWhenAvailable` is
+      enabled so a missed run catches up after wake/logon).
 - [ ] The reported `no_data` ratio stays below 5 %.
 - [ ] The ledger row count never decreases.
 - [ ] `/performance` shows the expected numbers and a `data_hash` that only
@@ -54,5 +62,6 @@ agent prepares the tooling and the checks; the operator runs them.
       acceptance). The committed default stays `false`.
 - [ ] Record the outcome in `docs/open_issues.md`: the observed `no_data`
       ratio, the reconciliation cadence and the number of tracked signals.
-- [ ] Decide about the holdout Sharpe divergence (open issue 12): propose a
-      separate change or accept the two definitions.
+- [x] Holdout Sharpe naming was resolved in open issue 12 (`holdout-v2`
+      reports `sharpe` and `sharpe_legacy_pnl` side by side); only revisit
+      if the owner explicitly requests a separate definition change.

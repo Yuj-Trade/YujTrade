@@ -291,7 +291,11 @@ Threshold values are frozen: shape data to pass them, never lower them.
 `WalkForwardValidator.split` validates across chronological windows with purge
 (`label_horizon`) and embargo (`max(warmup_bars, sequence_length)`); the final
 15% is guarded by `HoldoutGuard` and runnable only via `scripts/run_holdout.py
---confirm`. Golden baselines live in `tests/golden/`.
+--confirm`. The single-use BTC/USDT `1d` holdout from 1051 stored candles ran
+once on 2026-12-25 (`with_ml=false`, ML not evaluated; see
+`docs/open_issues.md`). Golden baselines live in `tests/golden/`. In `/health`,
+`Sources: X/Y healthy (U untested)` counts never-probed sources as untested,
+not healthy.
 
 ## Metrics and security
 

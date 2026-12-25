@@ -496,8 +496,9 @@ changed by the agent.
   standard-decisions run file R9 is superseded by this run's brief.
   Follow-up (2026-12-25): `MarketDataProvider` now instantiates
   `SourceHealthMonitor` and records real fetch outcomes, so `/health`
-  (`Sources: X/Y healthy`) and `maybe_send_source_health_alerts` read a
-  populated monitor instead of `Sources: n/a`; alert defaults stay off.
+  (`Sources: X/Y healthy (U untested)`) and `maybe_send_source_health_alerts`
+  read a populated monitor instead of `Sources: n/a`; sources never probed
+  report `untested` rather than healthy; alert defaults stay off.
 - **OD-INC1-C (CLOSED 2026-12-23, remediation S9; evidence:
   standard-decisions R3)**: `runs/ohlcv.db` changed in the incident
   window (mtime 2026-12-14T07:40:12+03:30, integration run v2 INC-1).

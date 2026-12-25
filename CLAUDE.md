@@ -191,8 +191,13 @@ no-signal result.
   scalers never load.
 - `PaperLedger` is append-only and uses unique `signal_id` values. Signal
   outcome resolution must be shared by live/paper and backtest paths.
-- Redis is optional. A missing `REDIS_TOKEN` disables caching gracefully; it
-  must not become a reason to add synchronous I/O to an async path.
+- Redis is optional. A missing `REDIS_TOKEN` or unreachable Redis endpoint
+  disables caching gracefully; it must not become a reason to add synchronous
+  I/O to an async path.
+- `MarketDataProvider` owns the `SourceHealthMonitor`; unprobed sources
+  (`success=0, fail=0`) report `untested` in `/health` and source-health
+  alerts (defaults off), never as healthy. The BTC/USDT `1d` holdout slice
+  in `runs/holdout_used.json` is consumed once and must not be rerun or tuned.
 
 ## Test and fixture layout
 

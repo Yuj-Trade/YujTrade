@@ -197,6 +197,17 @@ python scripts/run_holdout.py data.csv --symbol BTC/USDT --timeframe 1h --confir
 ```
 
 - Without `--confirm`: rejected (`PermissionError`).
+- `--timeframe` defaults to `1h` and must be set explicitly (for example
+  `1d`) to match the CSV timeframe.
+- `HoldoutGuard.consume()` records the holdout slice hash in
+  `runs/holdout_used.json` before signals and simulation run, so even a
+  failed run consumes that slice; never tune and rerun (`--force-rerun`
+  is forbidden in validation runs).
+- In the `holdout-v2` report the top-level `"return"` field equals
+  `"buy_and_hold_return"`, while strategy equity performance is
+  `final_equity` against `equity_start` and `metrics_v2` holds the
+  closed-trade statistics. `scripts/run_holdout.py` disables the data
+  freshness check for historical CSVs on import.
 - A second run with the same data hash is rejected unless `--force-rerun` is
   passed. State lives in `runs/holdout_used.json` (`--state` overrides it).
 - The report (`--out`, default `runs/<run_id>/holdout_report.json`) holds
