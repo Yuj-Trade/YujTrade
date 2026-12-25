@@ -607,8 +607,11 @@ class TelegramBotHandler:
         errors = getattr(self.trading_service, "last_errors", 0)
         try:
             sources = self.trading_service.market_data_provider.source_health.snapshot()
-            n_ok = sum(1 for v in sources.values() if v.get("ok"))
-            src_text = f"Sources: {n_ok}/{len(sources)} healthy"
+            n_untested = sum(1 for v in sources.values() if not (v.get("success") or v.get("fail")))
+            n_ok = sum(
+                1 for v in sources.values() if v.get("ok") and (v.get("success") or v.get("fail"))
+            )
+            src_text = f"Sources: {n_ok}/{len(sources)} healthy ({n_untested} untested)"
         except Exception as e:
             logger.opt(exception=True).debug(f"Source health unavailable: {e}")
             src_text = "Sources: n/a"
@@ -1214,8 +1217,11 @@ class TelegramBotHandler:
         current: dict[str, str] = {}
         for name, value in dict(snapshot).items():
             if isinstance(value, dict):
-                current[str(name)] = "healthy" if value.get("ok", True) else "degraded"
-            elif str(value) in ("healthy", "degraded"):
+                if not (value.get("success") or value.get("fail")):
+                    current[str(name)] = "untested"
+                else:
+                    current[str(name)] = "healthy" if value.get("ok", True) else "degraded"
+            elif str(value) in ("healthy", "degraded", "untested"):
                 current[str(name)] = str(value)
             elif value:
                 current[str(name)] = "healthy"

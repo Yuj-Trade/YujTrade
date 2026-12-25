@@ -1235,8 +1235,11 @@ rendered in the profile language (`ui_language`) through
   `MarketDataProvider` creates the `SourceHealthMonitor` in production
   and records real fetch outcomes (OHLCV sources, range fetches, and
   enrichment fetches), registering constructed fetcher source names.
-  `/health` reports `Sources: X/Y healthy` from that monitor and
-  `SourceHealthAdapter` passes its `healthy`/`degraded` map to alerts.
+  `/health` reports `Sources: X/Y healthy (U untested)` from that monitor
+  where sources with zero recorded successes and failures count as
+  untested rather than healthy, and `SourceHealthAdapter` passes its
+  `healthy`/`degraded`/`untested` map to alerts (untested entries emit
+  no degradation/recovery alert on their own).
   The scheduled analysis loop calls
   `TelegramBotHandler.maybe_send_source_health_alerts` on every tick:
   it snapshots the existing source-health monitor, respects quiet

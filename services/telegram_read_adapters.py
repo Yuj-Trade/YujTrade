@@ -92,6 +92,10 @@ class SourceHealthAdapter:
         if self._monitor is None:
             return {}
         return {
-            name: ("healthy" if self._monitor.is_healthy(name) else "degraded")
-            for name in self._monitor.snapshot()
+            name: (
+                "untested"
+                if not (stats.get("success") or stats.get("fail"))
+                else ("healthy" if stats.get("ok", True) else "degraded")
+            )
+            for name, stats in self._monitor.snapshot().items()
         }
