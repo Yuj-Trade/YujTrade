@@ -421,6 +421,8 @@ class TradingService(ModelDataProvider):
             enabled=bool(self.config_manager.get("prediction_trace_enabled", False)),
         )
 
+        self.regime_model = RegimeService(self.config_manager)
+
         self.signal_generator = SignalGenerator(
             data_provider=self.market_data_provider,
             model_manager=self.model_manager,
@@ -473,7 +475,6 @@ class TradingService(ModelDataProvider):
                 "feature_store_path", ConfigManager.DEFAULT_CONFIG["feature_store_path"]
             ),
         )
-        self.regime_model = RegimeService(self.config_manager)
         self.event_veto = EventVetoService(
             self.config_manager,
             [str(symbol) for symbol in self.config_manager.get("symbols", [])],
