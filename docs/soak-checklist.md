@@ -18,13 +18,17 @@ agent prepares the tooling and the checks; the operator runs them.
 - [ ] `python main.py` starts, `/health` answers and the log shows
       `Reconciled N expired pending signal(s).` at least once.
 - [ ] `performance_ledger_enabled` is `false` in `ConfigManager.DEFAULT_CONFIG`
-      and the local `config.json` does not override it yet.
+      and is set to `true` in the local `config.json` **at soak start**
+      (owner approval), together with `enable_scheduled_analysis=true`.
+      `model_learning.enabled` stays `false`.
 
 ## Every day
 
 - [ ] `python scripts/compare_ledger_and_tracker.py` exits 0. Pass
       `--since <soak-start>` to compare only the soak window; the
-      row-count snapshot still tracks the full ledger.
+      row-count snapshot still tracks the full ledger. Resolved and
+      `no_data` signal IDs must match on both sides; an idle window with
+      no resolutions reports `no evidence` and exits non-zero.
 - [ ] The reported `no_data` ratio stays below 5 %.
 - [ ] The ledger row count never decreases.
 - [ ] `/performance` shows the expected numbers and a `data_hash` that only
@@ -45,8 +49,9 @@ agent prepares the tooling and the checks; the operator runs them.
 
 ## After the acceptance
 
-- [ ] Set `performance_ledger_enabled` to `true` in the **local**
-      `config.json` only. The committed default stays `false`.
+- [ ] Confirm `performance_ledger_enabled=true` was active from the
+      first minute of the soak (it is set at soak start, never after
+      acceptance). The committed default stays `false`.
 - [ ] Record the outcome in `docs/open_issues.md`: the observed `no_data`
       ratio, the reconciliation cadence and the number of tracked signals.
 - [ ] Decide about the holdout Sharpe divergence (open issue 12): propose a

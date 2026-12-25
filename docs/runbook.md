@@ -290,8 +290,11 @@ look for an unclosed ledger/scheduler instance first.
 | `initial_cash` | `10000.0` | starting equity of the report |
 
 The keys live in `ConfigManager.DEFAULT_CONFIG`. `performance_ledger_enabled`
-stays `false` in the committed defaults and is turned on in the local
-`config.json` only after the fourteen-day soak.
+stays `false` in the committed defaults and is set to `true` in the local
+`config.json` **at soak start** (owner approval), before the first daily
+check, together with `enable_scheduled_analysis=true` so signals are
+produced on schedule. Turning the ledger on only after the soak leaves
+zero ledger rows for the window.
 
 ### Daily controls
 
@@ -309,8 +312,10 @@ stays `false` in the committed defaults and is turned on in the local
    count to equal the ledger's `no_data` rows. Pass `--since <ISO-8601>`
    to restrict both sides to the soak window; the row-count snapshot in
    `runs/performance/ledger_row_count.json` always stores the full ledger
-   count and advances only after a passing run. The acceptance checklist
-   is `docs/soak-checklist.md`.
+   count and advances only after a passing run. Priced and `no_data`
+   `signal_id` sets must also match between ledger and tracker; if nothing
+   resolved in the window the script prints `no evidence` and exits
+   non-zero. The acceptance checklist is `docs/soak-checklist.md`.
 4. The ledger is append-only: `UPDATE` and `DELETE` on
    `signal_resolutions` raise. Never prune it, and never delete the
    database to "clean up"; a deletion destroys the audit trail.

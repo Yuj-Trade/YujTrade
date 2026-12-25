@@ -149,15 +149,39 @@ def test_the_comparison_detects_a_shrinking_ledger(tmp_path, monkeypatch, capsys
     assert "must never be pruned" in output
 
 
-def test_the_comparison_survives_a_missing_ledger(tmp_path, monkeypatch, capsys):
+def test_the_comparison_reports_no_evidence_for_a_missing_ledger(tmp_path, monkeypatch, capsys):
     tracker = tmp_path / "signal_history.json"
     snapshot = tmp_path / "ledger_row_count.json"
     tracker.write_text(json.dumps({}), encoding="utf-8")
 
-    _run(monkeypatch, tmp_path / "missing.db", tracker, snapshot)
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, tmp_path / "missing.db", tracker, snapshot)
 
     output = capsys.readouterr().out
     assert "ledger rows: 0" in output
+    assert "no evidence" in output
+    assert "OK:" not in output
+
+
+def test_the_comparison_rejects_an_empty_ledger_with_tracker_resolutions(
+    tmp_path, monkeypatch, capsys
+):
+    ledger = tmp_path / "paper_ledger.db"
+    tracker = tmp_path / "signal_history.json"
+    snapshot = tmp_path / "ledger_row_count.json"
+
+    async def _initialize() -> None:
+        await PaperLedger(ledger).initialize()
+
+    asyncio.run(_initialize())
+    _write_tracker(tracker)
+
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ledger, tracker, snapshot)
+
+    output = capsys.readouterr().out
+    assert f"the tracker holds {PRICED_COUNT} resolved signals" in output
+    assert "missing from the ledger" in output
 
 
 def test_the_comparison_reports_a_missing_ledger_with_tracker_resolutions(
@@ -318,6 +342,127 @@ def test_the_comparison_tracks_total_ledger_rows_with_a_window(tmp_path, monkeyp
     output = capsys.readouterr().out
     assert "ledger row count: 2 (previous snapshot 1)" in output
     assert json.loads(snapshot.read_text(encoding="utf-8")) == {"rows": 2}
+
+
+def test_the_comparison_requires_matching_signal_ids(tmp_path, monkeypatch, capsys):
+    ledger = tmp_path / "paper_ledger.db"
+    tracker = tmp_path / "signal_history.json"
+    snapshot = tmp_path / "ledger_row_count.json"
+    asyncio.run(_seed(ledger))
+    history = {f"sig-{index}": {"outcome": True, "details": {}} for index in range(1, PRICED_COUNT)}
+    history["sig-extra"] = {"outcome": True, "details": {}}
+    history["sig-nd"] = {
+        "outcome": None,
+        "details": {"resolution_status": "no_data"},
+    }
+    tracker.write_text(json.dumps(history), encoding="utf-8")
+
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ledger, tracker, snapshot)
+
+    output = capsys.readouterr().out
+    assert "missing from the ledger: sig-extra" in output
+    assert "missing from the tracker: sig-0" in output
+
+
+def test_the_comparison_requires_matching_no_data_signal_ids(tmp_path, monkeypatch, capsys):
+    ledger = tmp_path / "paper_ledger.db"
+    tracker = tmp_path / "signal_history.json"
+    snapshot = tmp_path / "ledger_row_count.json"
+    asyncio.run(_seed(ledger))
+    history = {f"sig-{index}": {"outcome": True, "details": {}} for index in range(PRICED_COUNT)}
+    history["sig-nd-other"] = {
+        "outcome": None,
+        "details": {"resolution_status": "no_data"},
+    }
+    tracker.write_text(json.dumps(history), encoding="utf-8")
+
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ledger, tracker, snapshot)
+
+    output = capsys.readouterr().out
+    assert "missing from the ledger: sig-nd-other" in output
+    assert "missing from the tracker: sig-nd" in output
+
+
+def test_the_comparison_ignores_pre_window_ids_on_both_sides(tmp_path, monkeypatch, capsys):
+    ledger = tmp_path / "paper_ledger.db"
+    tracker = tmp_path / "signal_history.json"
+    snapshot = tmp_path / "ledger_row_count.json"
+    old_created = datetime(2026, 10, 1, 10, tzinfo=UTC)
+    new_created = datetime(2026, 10, 5, 10, tzinfo=UTC)
+
+    async def _seed_window() -> None:
+        paper_ledger = PaperLedger(ledger)
+        await paper_ledger.record_resolution(
+            _record("sig-old-ledger", "target", 120.0, old_created)
+        )
+        await paper_ledger.record_resolution(_record("sig-new", "target", 120.0, new_created))
+
+    asyncio.run(_seed_window())
+    tracker.write_text(
+        json.dumps(
+            {
+                "sig-old-tracker": {
+                    "outcome": True,
+                    "details": {
+                        "created_at": old_created.isoformat(),
+                        "resolved_at": "2026-10-01T15:00:00+00:00",
+                    },
+                },
+                "sig-new": {
+                    "outcome": True,
+                    "details": {
+                        "created_at": new_created.isoformat(),
+                        "resolved_at": "2026-10-05T15:00:00+00:00",
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    _run(monkeypatch, ledger, tracker, snapshot, since="2026-10-05T00:00:00+00:00")
+
+    output = capsys.readouterr().out
+    assert "ledger rows: 1 (priced 1, no_data 0)" in output
+    assert "tracker entries: 1 (resolved 1, pending 0, no_data 0)" in output
+    assert "OK: the ledger and the tracker agree" in output
+
+
+def test_the_comparison_reports_no_evidence_for_an_idle_window(tmp_path, monkeypatch, capsys):
+    ledger = tmp_path / "paper_ledger.db"
+    tracker = tmp_path / "signal_history.json"
+    snapshot = tmp_path / "ledger_row_count.json"
+    old_created = datetime(2026, 10, 1, 10, tzinfo=UTC)
+
+    async def _seed_old() -> None:
+        await PaperLedger(ledger).record_resolution(
+            _record("sig-old", "target", 120.0, old_created)
+        )
+
+    asyncio.run(_seed_old())
+    tracker.write_text(
+        json.dumps(
+            {
+                "sig-old": {
+                    "outcome": True,
+                    "details": {
+                        "created_at": old_created.isoformat(),
+                        "resolved_at": "2026-10-01T15:00:00+00:00",
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ledger, tracker, snapshot, since="2026-10-05T00:00:00+00:00")
+
+    output = capsys.readouterr().out
+    assert "no evidence" in output
+    assert "OK:" not in output
 
 
 def test_the_comparison_does_not_advance_snapshot_on_failure(tmp_path, monkeypatch):

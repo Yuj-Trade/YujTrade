@@ -1,7 +1,7 @@
 ﻿# Open Issues Register
 
-Status as of 2026-10-20 (Phases 0-2 of IMPROVEMENT_REPORT.md delivered,
-Phase 3 model lifecycle in progress, verified locally).
+Status as of 2026-12-25 (remediation S0-S10 delivered in v4.4.1; operational
+validation in progress; fourteen-day paper soak not yet accepted).
 A `blocked` entry never guesses missing content; it records the reason and moves on.
 Resolved items live under Resolved with their evidence; nothing resolved stays
 in the open lists.
@@ -285,7 +285,9 @@ probe/sandbox, lock refresh, model training).
 - [ ] Physical reshuffle into `infrastructure/` (future work).
 - [ ] Organization secret manager adoption (future work).
 - [ ] Live execution enablement (future work, requires `execution_dry_run` review).
-- [ ] `docker-compose.yml` stays absent; compose-based deployment is user-side.
+- [x] `docker-compose.yml` is present at the repository root (added in S11,
+  commit `117f077`, `podman compose config` exit 0); the earlier "stays
+  absent" note is superseded.
 
 ## app.log remediation 2026-10-22 - resolved
 

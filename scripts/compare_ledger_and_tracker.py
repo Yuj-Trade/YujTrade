@@ -77,7 +77,14 @@ def _entry_time(signal_id: str, entry: dict) -> datetime | None:
 
 
 def _tracker_entries(tracker_path: Path, since: datetime | None = None) -> dict:
-    empty = {"total": 0, "resolved": 0, "pending": 0, "no_data": 0}
+    empty = {
+        "total": 0,
+        "resolved": 0,
+        "pending": 0,
+        "no_data": 0,
+        "resolved_ids": set(),
+        "no_data_ids": set(),
+    }
     if not tracker_path.exists():
         return empty
     try:
@@ -90,6 +97,8 @@ def _tracker_entries(tracker_path: Path, since: datetime | None = None) -> dict:
     pending = 0
     no_data = 0
     total = 0
+    resolved_ids: set[str] = set()
+    no_data_ids: set[str] = set()
     for signal_id, entry in history.items():
         if not isinstance(entry, dict):
             continue
@@ -104,15 +113,19 @@ def _tracker_entries(tracker_path: Path, since: datetime | None = None) -> dict:
             details = {}
         if outcome is True or outcome is False:
             resolved += 1
+            resolved_ids.add(str(signal_id))
         else:
             pending += 1
         if details.get("resolution_status") == "no_data":
             no_data += 1
+            no_data_ids.add(str(signal_id))
     return {
         "total": total,
         "resolved": resolved,
         "pending": pending,
         "no_data": no_data,
+        "resolved_ids": resolved_ids,
+        "no_data_ids": no_data_ids,
     }
 
 
@@ -170,7 +183,12 @@ def main() -> None:
 
     no_data_ratio = (no_data_rows / window_rows) if window_rows else 0.0
 
+    ledger_priced_ids = {str(row["signal_id"]) for row in rows if row["exit_reason"] != "no_data"}
+    ledger_no_data_ids = {str(row["signal_id"]) for row in rows if row["exit_reason"] == "no_data"}
+
     problems: list[str] = []
+    if window_rows == 0 and tracker["resolved"] == 0 and tracker["no_data"] == 0:
+        problems.append("no evidence: no signals resolved in the comparison window")
     if tracker["resolved"] != priced_rows:
         problems.append(
             f"the tracker holds {tracker['resolved']} resolved signals but the ledger holds "
@@ -181,6 +199,18 @@ def main() -> None:
             f"the tracker holds {tracker['no_data']} no_data signals but the ledger holds "
             f"{no_data_rows} no_data row{'s' if no_data_rows != 1 else ''}"
         )
+    missing_ledger_priced = sorted(tracker["resolved_ids"] - ledger_priced_ids)
+    if missing_ledger_priced:
+        problems.append(f"missing from the ledger: {', '.join(missing_ledger_priced)}")
+    missing_tracker_priced = sorted(ledger_priced_ids - tracker["resolved_ids"])
+    if missing_tracker_priced:
+        problems.append(f"missing from the tracker: {', '.join(missing_tracker_priced)}")
+    missing_ledger_no_data = sorted(tracker["no_data_ids"] - ledger_no_data_ids)
+    if missing_ledger_no_data:
+        problems.append(f"missing from the ledger: {', '.join(missing_ledger_no_data)}")
+    missing_tracker_no_data = sorted(ledger_no_data_ids - tracker["no_data_ids"])
+    if missing_tracker_no_data:
+        problems.append(f"missing from the tracker: {', '.join(missing_tracker_no_data)}")
     if no_data_ratio > NO_DATA_LIMIT:
         problems.append(
             f"the no_data ratio is {no_data_ratio:.2%}, above the {NO_DATA_LIMIT:.0%} limit"
