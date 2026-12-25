@@ -1,7 +1,9 @@
 import asyncio
+import os
 import signal
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from telegram.error import NetworkError, RetryAfter, TimedOut
@@ -29,6 +31,48 @@ class MainApp:
         self.bot_handler: TelegramBotHandler | None = None
         self.background_tasks_manager = None
         self.scheduler_store = None
+        self._instance_lock = None
+        self._instance_lock_path: Path | None = None
+
+    def _acquire_instance_lock(self):
+        lock_path = Path("runs") / "bot_instance.lock"
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        handle = lock_path.open("a+", encoding="utf-8")
+        try:
+            handle.seek(0)
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            handle.close()
+            return None
+        handle.truncate()
+        handle.write(str(os.getpid()))
+        handle.flush()
+        self._instance_lock = handle
+        self._instance_lock_path = lock_path
+        return handle
+
+    def _release_instance_lock(self) -> None:
+        handle = getattr(self, "_instance_lock", None)
+        if handle is None:
+            return
+        self._instance_lock = None
+        try:
+            handle.close()
+        except OSError:
+            pass
+        lock_path = getattr(self, "_instance_lock_path", None)
+        if lock_path is not None:
+            try:
+                lock_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def _handle_shutdown(self, sig, frame):
         if not self.shutdown_event.is_set():
@@ -375,6 +419,14 @@ class MainApp:
         signal.signal(signal.SIGINT, self._handle_shutdown)
         signal.signal(signal.SIGTERM, self._handle_shutdown)
 
+        if self._acquire_instance_lock() is None:
+            logger.error(
+                "Another YujTrade instance is already running "
+                "(runs/bot_instance.lock is held); refusing to start a second "
+                "Telegram polling instance."
+            )
+            raise SystemExit(2)
+
         try:
             logger.info("Initializing application components...")
             self._check_salt_refusal()
@@ -573,6 +625,7 @@ class MainApp:
                     logger.error(f"Error cleaning up resource manager: {e}")
 
             logger.info("Application has been shut down gracefully.")
+            self._release_instance_lock()
 
 
 if __name__ == "__main__":

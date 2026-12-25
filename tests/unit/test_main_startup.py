@@ -31,7 +31,8 @@ def _stack(monkeypatch):
     ("token", "admin"),
     [("", ""), ("token", ""), ("", "123")],
 )
-def test_missing_bot_credentials_exit_code_2_after_cleanup(monkeypatch, token, admin):
+def test_missing_bot_credentials_exit_code_2_after_cleanup(tmp_path, monkeypatch, token, admin):
+    monkeypatch.chdir(tmp_path)
     service = _stack(monkeypatch)
     monkeypatch.setattr(SecretsManager, "TELEGRAM_BOT_TOKEN", token)
     monkeypatch.setattr(SecretsManager, "ADMIN_CHAT_ID", admin)
@@ -82,7 +83,8 @@ def test_startup_exits_2_when_salt_refused(monkeypatch):
     assert any("secret.salt" in event for event in events)
 
 
-def test_salt_refusal_exits_before_stack_factory(monkeypatch):
+def test_salt_refusal_exits_before_stack_factory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(SecretsManager, "ENCRYPTOR_SALT_REFUSED", True)
     calls = []
 
@@ -270,7 +272,8 @@ def test_regime_without_any_artifact_warns_once():
     assert len(matched) == 1
 
 
-def test_run_refuses_meta_without_feature_store_after_cleanup(monkeypatch):
+def test_run_refuses_meta_without_feature_store_after_cleanup(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     service = _stack(monkeypatch)
     monkeypatch.setattr(SecretsManager, "TELEGRAM_BOT_TOKEN", "")
     monkeypatch.setattr(SecretsManager, "ADMIN_CHAT_ID", "")
@@ -296,7 +299,8 @@ def test_run_refuses_meta_without_feature_store_after_cleanup(monkeypatch):
     service.cleanup.assert_awaited_once()
 
 
-def test_present_bot_credentials_start_without_exit_code(monkeypatch):
+def test_present_bot_credentials_start_without_exit_code(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     _stack(monkeypatch)
     monkeypatch.setattr(SecretsManager, "TELEGRAM_BOT_TOKEN", "token")
     monkeypatch.setattr(SecretsManager, "ADMIN_CHAT_ID", "123")

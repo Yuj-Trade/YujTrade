@@ -64,7 +64,8 @@ async def _run_app(app: MainApp) -> None:
     await asyncio.wait_for(task, timeout=30)
 
 
-def _prepare(monkeypatch, config: dict | None = None):
+def _prepare(tmp_path, monkeypatch, config: dict | None = None):
+    monkeypatch.chdir(tmp_path)
     _FakeBackgroundManager.created = []
     monkeypatch.setattr("utils.background_manager.BackgroundTaskManager", _FakeBackgroundManager)
     service, config_manager = _stack(monkeypatch, config)
@@ -75,19 +76,9 @@ def _prepare(monkeypatch, config: dict | None = None):
     return service, config_manager, handler
 
 
-def test_the_off_mode_creates_no_outcome_watch_task(monkeypatch):
-    service, _config_manager, handler = _prepare(monkeypatch, {"outcome_notifications_mode": "off"})
-    app = MainApp()
-
-    asyncio.run(_run_app(app))
-
-    assert "OutcomeWatch" not in _FakeBackgroundManager.created
-    assert app.bot_handler is handler
-
-
-def test_an_invalid_configuration_disables_the_feature_without_stopping_the_bot(monkeypatch):
+def test_the_off_mode_creates_no_outcome_watch_task(tmp_path, monkeypatch):
     service, _config_manager, handler = _prepare(
-        monkeypatch, {"outcome_notifications_mode": "loud", "outcome_notifications_since": ""}
+        tmp_path, monkeypatch, {"outcome_notifications_mode": "off"}
     )
     app = MainApp()
 
@@ -97,8 +88,25 @@ def test_an_invalid_configuration_disables_the_feature_without_stopping_the_bot(
     assert app.bot_handler is handler
 
 
-def test_the_shadow_mode_creates_the_outcome_watch_task(monkeypatch):
+def test_an_invalid_configuration_disables_the_feature_without_stopping_the_bot(
+    tmp_path, monkeypatch
+):
     service, _config_manager, handler = _prepare(
+        tmp_path,
+        monkeypatch,
+        {"outcome_notifications_mode": "loud", "outcome_notifications_since": ""},
+    )
+    app = MainApp()
+
+    asyncio.run(_run_app(app))
+
+    assert "OutcomeWatch" not in _FakeBackgroundManager.created
+    assert app.bot_handler is handler
+
+
+def test_the_shadow_mode_creates_the_outcome_watch_task(tmp_path, monkeypatch):
+    service, _config_manager, handler = _prepare(
+        tmp_path,
         monkeypatch,
         {
             "outcome_notifications_mode": "shadow",
