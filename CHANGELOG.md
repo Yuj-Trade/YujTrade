@@ -32,6 +32,32 @@ Capability completion pass (2026-12-12), one bullet per step:
 - X1: Portfolio-risk defaults re-verified against runbook section 19 (no change).
 - S1–S16 (third pass): determinism isolation after the configured-history incident, CVaR guard (ADR-0017), outside-universe reason, gated portfolio metrics, compose file, rollout plan, intrabar proposal, ADR checklists.
 
+## [4.4.1] - 2026-12-25
+
+Release label `4.4.1` (annotated tag `v4.4.1`); `app_version` in
+`ConfigManager.DEFAULT_CONFIG` stays `6.0.5`. Post-4.4.0 startup fixes
+from the first live run: the bot now starts cleanly and a second
+instance is refused instead of fighting over Telegram polling.
+
+### Fixed
+
+- Startup crash: `TradingService` used `self.regime_model` before
+  assigning it, so `create_trading_stack()` raised `AttributeError`
+  on every real startup (unit tests mocked the stack and missed it).
+  A direct construction regression test covers the wiring.
+- Telegram polling `Conflict` errors when a second instance was
+  started: `main.py` now holds `runs/bot_instance.lock` and refuses
+  to start a duplicate polling instance with exit code 2 and a clear
+  log line. Startup tests run in `tmp_path` so the real lock cannot
+  interfere.
+- Flaky Redis suppression-report test: `ResilientRedis` accepts an
+  injectable clock and the test advances a fake clock instead of
+  sleeping.
+
+Verified live after the fixes: single-instance start via
+`python main.py`, quick analysis through the real handler path
+(completed, `last_errors=0`), full default gate 2841 passed.
+
 ## [4.4.0] - 2026-12-24
 
 Release label `4.4.0` (annotated tag `v4.4.0`); `app_version` in
