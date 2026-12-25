@@ -1,4 +1,5 @@
 import asyncio
+import time
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 from typing import Any
@@ -28,6 +29,7 @@ from config.logger import logger
 from config.settings import ConfigManager, SecretsManager
 from data.data_validator import DataQualityChecker
 from data.ohlcv_store import OhlcvStore
+from data.source_health import SourceHealthMonitor
 from data.sources.alphavantage_fetcher import AlphaVantageFetcher
 from data.sources.alternativeme_fetcher import AlternativeMeFetcher
 from data.sources.base_fetcher import report_fetch_failure
@@ -71,6 +73,7 @@ class MarketDataProvider:
 
         self.data_quality_checker = DataQualityChecker()
         self.ohlcv_store: OhlcvStore | None = None
+        self.source_health = SourceHealthMonitor()
 
     async def initialize(self):
         if self.session is not None and not self.session.closed:
@@ -140,6 +143,7 @@ class MarketDataProvider:
             if f is not None
         ]
 
+        self._register_source_names()
         logger.info("MarketDataProvider initialization completed.")
 
     def _build_keyed_fetchers(self, common_args: dict[str, Any]) -> None:
@@ -201,6 +205,35 @@ class MarketDataProvider:
             return stored
         return getattr(SecretsManager, name, "") or None
 
+    def _source_health_monitor(self) -> SourceHealthMonitor:
+        monitor = getattr(self, "source_health", None)
+        if monitor is None:
+            monitor = SourceHealthMonitor()
+            self.source_health = monitor
+        return monitor
+
+    @staticmethod
+    def _source_label(fetcher: Any, default: str) -> str:
+        try:
+            name = getattr(fetcher, "source_name", None)
+        except Exception:
+            return default
+        return name if isinstance(name, str) and name else default
+
+    def _record_source_outcome(
+        self, source_name: str, start: float, error: str | None = None
+    ) -> None:
+        monitor = self._source_health_monitor()
+        if error is None:
+            monitor.record_success(source_name, (time.monotonic() - start) * 1000.0)
+        else:
+            monitor.record_failure(source_name, error)
+
+    def _register_source_names(self) -> None:
+        monitor = self._source_health_monitor()
+        for fetcher in self.fetchers:
+            monitor.register(self._source_label(fetcher, type(fetcher).__name__.lower()))
+
     def rebuild_keyed_fetchers(self) -> None:
         if self.session is None or self.session.closed:
             logger.warning("Provider session is not ready; keyed fetchers were not rebuilt.")
@@ -230,6 +263,7 @@ class MarketDataProvider:
             ]
             if f is not None
         ]
+        self._register_source_names()
         logger.info("Keyed data fetchers rebuilt from the profile store.")
 
     async def close(self):
@@ -414,7 +448,20 @@ class MarketDataProvider:
 
         fetch_sources = [s for s in fetch_sources if s is not None]
 
-        tasks = [fetch_func(symbol, timeframe, limit) for fetch_func, _ in fetch_sources]
+        async def _fetch_timed(source_name: str, fetch_func: Any) -> pd.DataFrame | None:
+            start = time.monotonic()
+            try:
+                frame = await fetch_func(symbol, timeframe, limit)
+            except Exception as exc:
+                self._record_source_outcome(source_name, start, str(exc))
+                raise
+            if frame is None or frame.empty:
+                self._record_source_outcome(source_name, start, "empty OHLCV result")
+            else:
+                self._record_source_outcome(source_name, start)
+            return frame
+
+        tasks = [_fetch_timed(source_name, fetch_func) for fetch_func, source_name in fetch_sources]
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
         best_df = None
@@ -486,13 +533,20 @@ class MarketDataProvider:
         cursor = start_utc
         frames: list[pd.DataFrame] = []
         while cursor <= end_utc:
-            rows = await self.binance_fetcher.get_kline_data(
-                symbol,
-                timeframe,
-                start_time=int(cursor.timestamp() * 1000),
-                end_time=int(end_utc.timestamp() * 1000),
-                limit=page_size,
-            )
+            range_start = time.monotonic()
+            source_label = self._source_label(self.binance_fetcher, "binance")
+            try:
+                rows = await self.binance_fetcher.get_kline_data(
+                    symbol,
+                    timeframe,
+                    start_time=int(cursor.timestamp() * 1000),
+                    end_time=int(end_utc.timestamp() * 1000),
+                    limit=page_size,
+                )
+            except Exception as exc:
+                self._record_source_outcome(source_label, range_start, str(exc))
+                raise
+            self._record_source_outcome(source_label, range_start)
             if not rows:
                 break
             frames.append(klines_to_frame(rows))
@@ -536,6 +590,8 @@ class MarketDataProvider:
         if not self.binance_fetcher:
             return None
         bf = self.binance_fetcher
+        start = time.monotonic()
+        source = self._source_label(bf, "binance")
         try:
             tasks = {
                 "open_interest": bf.get_open_interest(symbol),
@@ -560,63 +616,94 @@ class MarketDataProvider:
                 mark_price=mp if not isinstance(mp, Exception) else None,
             )
 
-            return DerivativesAnalysis(
+            result = DerivativesAnalysis(
                 open_interest=oi if not isinstance(oi, Exception) else None,
                 funding_rate=fr if not isinstance(fr, Exception) else None,
                 taker_long_short_ratio=lsr if not isinstance(lsr, Exception) else None,
                 binance_futures_data=binance_data,
             )
+            self._record_source_outcome(source, start)
+            return result
         except Exception as e:
+            self._record_source_outcome(source, start, str(e))
             report_fetch_failure(f"Error fetching derivatives data for {symbol}", e)
             return None
 
     async def get_fundamental_data(self, symbol: str) -> FundamentalAnalysis | None:
         if self.coingecko_fetcher:
+            start = time.monotonic()
+            source = self._source_label(self.coingecko_fetcher, "coingecko")
             try:
-                return await self.coingecko_fetcher.get_fundamental_data(symbol)
+                result = await self.coingecko_fetcher.get_fundamental_data(symbol)
             except Exception as e:
+                self._record_source_outcome(source, start, str(e))
                 report_fetch_failure(f"Error fetching fundamental data for {symbol}", e)
+            else:
+                self._record_source_outcome(source, start)
+                return result
         return None
 
     async def get_onchain_data(self, symbol: str) -> OnChainAnalysis | None:
         if self.messari_fetcher:
+            start = time.monotonic()
+            source = self._source_label(self.messari_fetcher, "messari")
             try:
-                return await self.messari_fetcher.get_on_chain_data(symbol)
+                result = await self.messari_fetcher.get_on_chain_data(symbol)
             except Exception as e:
+                self._record_source_outcome(source, start, str(e))
                 report_fetch_failure(f"Error fetching on-chain data for {symbol}", e)
+            else:
+                self._record_source_outcome(source, start)
+                return result
         return None
 
     async def get_order_book(self, symbol: str) -> OrderBook | None:
         if self.binance_fetcher:
+            start = time.monotonic()
+            source = self._source_label(self.binance_fetcher, "binance")
             try:
-                return await self.binance_fetcher.get_order_book_depth(symbol)
+                result = await self.binance_fetcher.get_order_book_depth(symbol)
             except Exception as e:
+                self._record_source_outcome(source, start, str(e))
                 report_fetch_failure(f"Error fetching order book for {symbol}", e)
+            else:
+                self._record_source_outcome(source, start)
+                return result
         return None
 
     async def get_macro_data(self) -> MacroEconomicData | None:
         if self.alphavantage_fetcher:
+            start = time.monotonic()
+            source = self._source_label(self.alphavantage_fetcher, "alphavantage")
             try:
                 data = await self.alphavantage_fetcher.get_macro_economic_data()
                 if data:
-                    return MacroEconomicData(
+                    result = MacroEconomicData(
                         cpi=data.get("CPI"),
                         fed_rate=data.get("FED_RATE"),
                         treasury_yield_10y=data.get("TREASURY_YIELD"),
                         gdp=data.get("GDP"),
                         unemployment=data.get("UNEMPLOYMENT"),
                     )
+                    self._record_source_outcome(source, start)
+                    return result
             except Exception as e:
+                self._record_source_outcome(source, start, str(e))
                 report_fetch_failure("Error fetching macro data", e)
         return None
 
     async def get_trending_data(self) -> TrendingData | None:
         if self.coingecko_fetcher:
+            start = time.monotonic()
+            source = self._source_label(self.coingecko_fetcher, "coingecko")
             try:
                 trending = await self.coingecko_fetcher.get_trending_searches()
                 if trending:
-                    return TrendingData(coingecko_trending=trending)
+                    result = TrendingData(coingecko_trending=trending)
+                    self._record_source_outcome(source, start)
+                    return result
             except Exception as e:
+                self._record_source_outcome(source, start, str(e))
                 report_fetch_failure("Error fetching trending data", e)
         return None
 
@@ -626,24 +713,42 @@ class MarketDataProvider:
         if currencies is None:
             currencies = ["BTC", "ETH"]
         if self.news_fetcher:
+            start = time.monotonic()
+            source = self._source_label(self.news_fetcher, "news_aggregator")
             try:
-                return await self.news_fetcher.fetch_sentiment_analysis(currencies)
+                result = await self.news_fetcher.fetch_sentiment_analysis(currencies)
             except Exception as e:
+                self._record_source_outcome(source, start, str(e))
                 report_fetch_failure("Error fetching news sentiment", e)
+            else:
+                self._record_source_outcome(source, start)
+                return result
         return None
 
     async def get_market_indices(self) -> dict[str, Any] | None:
         if self.market_indices_fetcher:
+            start = time.monotonic()
+            source = self._source_label(self.market_indices_fetcher, "market_indices_aggregator")
             try:
-                return await self.market_indices_fetcher.get_crypto_indices()
+                result = await self.market_indices_fetcher.get_crypto_indices()
             except Exception as e:
+                self._record_source_outcome(source, start, str(e))
                 report_fetch_failure("Error fetching market indices", e)
+            else:
+                self._record_source_outcome(source, start)
+                return result
         return None
 
     async def get_all_indices(self) -> dict[str, Any] | None:
         if self.market_indices_fetcher:
+            start = time.monotonic()
+            source = self._source_label(self.market_indices_fetcher, "market_indices_aggregator")
             try:
-                return await self.market_indices_fetcher.get_all_indices()
+                result = await self.market_indices_fetcher.get_all_indices()
             except Exception as e:
+                self._record_source_outcome(source, start, str(e))
                 report_fetch_failure("Error fetching all indices", e)
+            else:
+                self._record_source_outcome(source, start)
+                return result
         return None

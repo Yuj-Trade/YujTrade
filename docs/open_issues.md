@@ -32,10 +32,30 @@ Evidence: `docs/remediation/remaining-issues-run.md` (steps S0-S10).
 - [x] OpenSpec: all 10 active changes validate `--strict`; waiver lines
   removed ahead of the 2026-12-31 deadline (S8).
 
-Still open from this run (owner actions, not code): restart the bot to pick
-up S1-S7, retrain and release quarantined keys, authorize any push (push
-actor for 2026-12-15 is undetermined, S4), live activation, key rotation.
-See `docs/operator_pending.md` section 20 as corrected by S9.
+Still open from this run (owner actions, not code): authorize any push
+(push actor for 2026-12-15 is undetermined, S4), live activation, key
+rotation. Quarantined-key state as of 2026-12-25: 12 of the original 13
+keys were released after verification (Phase 3); the bot has been
+restarted and loads them trained. `xgboost:BTC/USDT:1d` stays
+quarantined (`rmse_degraded`, candidate `20261225T013216383809Z` RMSE
+`2775.08` to `3595.33` vs max ratio `1.25`) per owner decision on
+2026-12-25 (keep quarantined, no training). See
+`docs/operator_pending.md` section 20 (`OD-INC1-B`) for versions and
+evidence.
+
+## Operational validation 2026-12-25
+
+- [x] Source-health monitor wiring: `MarketDataProvider` creates
+  `SourceHealthMonitor` and records real fetch outcomes; `/health` and
+  `maybe_send_source_health_alerts` read it. Defaults
+  (`source_health_alerts_enabled=false`, `enable_scheduled_analysis=false`)
+  unchanged; enabling alerts stays an owner decision.
+- [ ] Single-use Phase 4 holdout (BTC/USDT `1d` from stored candles):
+  CSV prepared from `runs/ohlcv.db` (1051 rows, `2024-02-09` to
+  `2026-12-25`), not yet run; awaiting explicit owner authorization
+  or explicit decline before the fourteen-day paper soak can start.
+  Sections 13 and 14 of `docs/operator_pending.md` remain open and
+  deferred to the owner.
 
 ## Resolved — verified this session
 

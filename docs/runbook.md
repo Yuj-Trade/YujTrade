@@ -1232,6 +1232,11 @@ rendered in the profile language (`ui_language`) through
   (default `30`) gate a pure transition evaluator
   (`application/source_health_alerts.py`) that emits plain-text
   degradation/recovery alerts with a per-source minimum interval.
+  `MarketDataProvider` creates the `SourceHealthMonitor` in production
+  and records real fetch outcomes (OHLCV sources, range fetches, and
+  enrichment fetches), registering constructed fetcher source names.
+  `/health` reports `Sources: X/Y healthy` from that monitor and
+  `SourceHealthAdapter` passes its `healthy`/`degraded` map to alerts.
   The scheduled analysis loop calls
   `TelegramBotHandler.maybe_send_source_health_alerts` on every tick:
   it snapshots the existing source-health monitor, respects quiet

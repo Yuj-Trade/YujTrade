@@ -393,6 +393,22 @@ changed by the agent.
   present for every key.
   The bot picks this up at its next restart — restart when ready
   (the agent does not restart it).
+  Update (2026-12-25, operational validation Phase 3): 12 of the 13
+  quarantined keys were released one by one via
+  `scripts/release_quarantine.py` after metadata, `files_sha256`, and
+  promotion-guard checks (plus an isolated rehearsal) and bot load
+  verification: `xgboost:ASTR/USDT:1w`, `xgboost:BNB/USDT:1w`,
+  `xgboost:DOT/USDT:1w`, `xgboost:ETH/USDT:1d`, `xgboost:ETH/USDT:1w`,
+  `xgboost:LINK/USDT:1d`, `xgboost:LINK/USDT:1w`, `xgboost:LTC/USDT:1d`,
+  `xgboost:LTC/USDT:1w`, `xgboost:SOL/USDT:1w`, `xgboost:SUI/USDT:1d`,
+  `xgboost:XRP/USDT:1w`. Only `xgboost:BTC/USDT:1d` remains in
+  `runs/quarantine.json` (sha256
+  `b17213a77d79ea7694dc582db18ae0cb3666e0179920ba7bd8224ca42248ef57`):
+  candidate `20261225T013216383809Z` failed the promotion guard with
+  `rmse_degraded` (RMSE `2775.08` to `3595.33`, +29.5% against the
+  `1.25` max ratio). Owner decision on 2026-12-25: keep
+  `xgboost:BTC/USDT:1d` quarantined, no training. It resolves
+  `is_trained=False` and legacy `models/` files were not deleted.
 - **Salt fail-closed review (S3/S3F)**: confirm the ADR-0016
   addendum choice — refuse startup (exit 2, before stack creation)
   when encrypted material exists but the salt is missing — or direct
@@ -478,6 +494,10 @@ changed by the agent.
   decision. Evidence: remediation run file S6/S7 sections; earlier
   decision (stay unwired) in v3 run file C8/C9 rows and
   standard-decisions run file R9 is superseded by this run's brief.
+  Follow-up (2026-12-25): `MarketDataProvider` now instantiates
+  `SourceHealthMonitor` and records real fetch outcomes, so `/health`
+  (`Sources: X/Y healthy`) and `maybe_send_source_health_alerts` read a
+  populated monitor instead of `Sources: n/a`; alert defaults stay off.
 - **OD-INC1-C (CLOSED 2026-12-23, remediation S9; evidence:
   standard-decisions R3)**: `runs/ohlcv.db` changed in the incident
   window (mtime 2026-12-14T07:40:12+03:30, integration run v2 INC-1).
