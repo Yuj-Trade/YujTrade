@@ -530,3 +530,28 @@ changed by the agent.
   equity/cash/exposure (aggregate snapshot, not per-position lines);
   no new command is created. Evidence: run file v3 C10 note;
   standard-decisions run file R9.
+- **OD-REDIS-CONN (OPEN 2026-12-25 — configuration/provider, owner action)**:
+  diagnosis of repeated `Connection closed by server` and Redis
+  initialization timeouts. Client code (`utils/resource_manager.py`)
+  is sound: `build_redis_url()` selects `rediss` only when `REDIS_SSL`
+  is true (or `REDIS_URL` already uses `rediss://`), `get_redis_client()`
+  sets `ssl_cert_reqs=None` for `rediss://`, and failure falls back to
+  running without cache. Current `.env` (not edited by agent) has
+  `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`, `REDIS_SSL` and
+  `REDIS_TOKEN` with `REDIS_SSL=False` and plain `redis://` scheme
+  (`REDIS_URL` override empty). Read-only probes without AUTH or writes:
+  plain TCP connect succeeds but RESP `PING` times out with no reply,
+  an HTTP GET is closed with zero bytes, and TLS ClientHello fails with
+  `UNEXPECTED_EOF_WHILE_READING` / handshake timeout. This points to
+  external configuration/provider reachability (wrong TCP/TLS port or
+  mode, paused/disabled provider instance, or provider firewall/IP
+  allowlist dropping the host), not a code defect.
+  Owner action: (1) confirm in the provider console that the instance
+  is running and which port is plain Redis TCP vs TLS Redis TCP; (2)
+  allowlist this machine's current public egress IP in the provider
+  access list if restricted; (3) update `.env` yourself — `REDIS_SSL=true`
+  if the port requires TLS (or `REDIS_URL` starting with `rediss://`),
+  otherwise correct plain TCP `REDIS_HOST`/`REDIS_PORT` with
+  `REDIS_SSL=false`; (4) restart the bot and confirm `Connected to Redis
+  successfully` in logs (never paste URLs, hostnames or credentials into
+  reports). Bot keeps working without cache until then.
