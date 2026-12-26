@@ -3,6 +3,22 @@
 Long-term crypto trading-signal engine with Telegram delivery. Paper trading
 is the default; live execution stays behind an explicit dry-run flag.
 
+## Documentation
+
+Start at the [documentation index](docs/index.md). It maps every
+document to its type (tutorial, how-to, reference, explanation) and
+to the project area it covers.
+
+- First run, step by step: [Getting started](docs/getting-started.md)
+- Package-by-package reference, scripts, tests, configuration keys:
+  [Reference](docs/reference.md)
+- Behavioral contracts and data flows: [Architecture](docs/architecture.md)
+- Daily operation and troubleshooting: [Operations runbook](docs/runbook.md)
+- Decisions: `docs/adr/` (ADR-0001 to ADR-0021)
+- Writing rules for documents in this repository: the Documentation
+  conventions section of [Presentation style](docs/presentation-style.md)
+  and the writing rules in the [documentation index](docs/index.md)
+
 ## Architecture
 
 ```
@@ -15,10 +31,10 @@ Layer map:
 | Path | Role |
 |---|---|
 | `domain/` | Pure decision logic, stdlib only (`outcome`, `sizing`, `levels`, `gates`, `types`, `signal_id`, `portfolio_risk`). No I/O, no dependencies on other layers. Import contract enforced by `tests/unit/test_architecture.py`. |
-| `application/` | Orchestration over `domain` only (`decide.py`, `snapshot.py`). |
-| `data/` | `MarketDataProvider`, `DataValidator`; `data/sources/` fetchers (binance, coingecko, yfinance, alphavantage, cryptopanic, coindesk, defillama, messari, news, marketindices, alternativeme) on `base_fetcher.py`. |
-| `features/` | `feature_engineering.py`; `features/indicators/` (trend, momentum, volatility, volume, cycle, custom). |
-| `modeling/` | `ModelManager`, model definitions (`models.py`), artifact registry (`artifacts.py`), optuna optimization (`optimization.py`). |
+| `application/` | Orchestration over `domain` only (`decide.py`, `gate_config.py`, `snapshot.py`, `outcome_policy.py`, `outcome_message.py`, `outcome_ports.py`, `performance_report.py`, `exchange_policy.py`, `exchange_ports.py`, `learning_alerts.py`, `source_health_alerts.py`, `weekly_report.py`, `telegram_read_ports.py`). |
+| `data/` | `MarketDataProvider`, `DataValidator`; `data/sources/` fetchers (binance, coingecko, yfinance, alphavantage, cryptopanic, coindesk, defillama, messari, news, marketindices, alternativeme) on `base_fetcher.py`. Plus `ohlcv_store.py`, `warehouse.py`, `source_health.py`, `intrabar_feed.py`. |
+| `features/` | `feature_engineering.py`, `feature_store.py`; `features/indicators/` (factory, base, trend, momentum, volatility, volume, cycle, custom, all_indicators). |
+| `modeling/` | `ModelManager`, model definitions (`models.py`), artifact registry (`artifacts.py`), validated JSON scalers (`scaler_io.py`), drift (`drift.py`), guarded promotion (`promotion.py`), continuous learner (`learner.py`), meta-label model (`meta_model.py`), optuna optimization (`optimization.py`). |
 | `backtesting/` | Deterministic event-loop simulator (`simulator.py`, entry at next open, stop-first, gap-aware exits), `WalkForwardValidator` + `HoldoutGuard` (`walk_forward.py`), Monte Carlo (`montecarlo.py`), causal `historical_signals.py`. |
 | `trading/` | Paper execution (`paper_trading.py`, `execution.py`, `orders.py`), risk (`risk_manager.py`, `margin.py`), correlation-aware portfolio risk (`portfolio_risk_service.py`), append-only paper ledger (`ledger.py`, unique `signal_id`). |
 | `strategy/` | `signal_generator`, `multi_timeframe`, `signal_ranking` (`select_diversified`), `signal_tracker` (ML calibration lives here). |
@@ -172,13 +188,25 @@ See `docs/runbook.md` for the daily checks and
 | Command | Flags | Notes |
 |---|---|---|
 | `python main.py` | none | Run the bot + scheduled loop; missing bot credentials exit with code 2 after cleanup |
-| `python scripts/train_models.py` | none | Train all models, all symbols x timeframes (network); retrains legacy pickle-scalers to validated JSON |
-| `python scripts/release_quarantine.py` | `--model-type`, `--symbol`, `--timeframe`, `--version` | Promote one verified artifact version and release only that key from `runs/quarantine.json` quarantine; any verification failure changes nothing |
+| `python scripts/train_models.py` | `--dry-run`, `--warm-start`, `--data PATH`, `--symbol`, `--timeframe`, `--only-on-drift`, `--no-rollback-guard`, `--report PATH`, `--artifact-root PATH` | Train all models, all symbols x timeframes (network), or one symbol/timeframe from a local CSV; retrains legacy pickle-scalers to validated JSON |
+| `python scripts/release_quarantine.py` | `--model-type`, `--symbol`, `--timeframe`, `--version` (all required), `--artifact-root` | Promote one verified artifact version and release only that key from `runs/quarantine.json` quarantine; any verification failure changes nothing |
 | `python scripts/encrypt_keys.py` | none | Encrypt `.env` secrets to `ENCRYPTED_*` |
 | `python scripts/run_holdout.py <csv>` | `--symbol`, `--timeframe`, `--state PATH` (default `runs/holdout_used.json`), `--out PATH`, `--confirm`, `--force-rerun`, `--with-ml` | Strategy-level protected holdout on a local CSV; writes a full metrics report; never fetches |
+| `python scripts/run_walk_forward.py <csv>` | `--symbol`, `--timeframe`, `--folds`, `--min-train-fraction`, `--step` | Walk-forward validation report on a local CSV |
+| `python scripts/run_trial_study.py` | `--study` (required), `--trials`, `--registry`, `--symbol`, `--timeframe`, `--model-type` | Run a named trial study; records trials in the trial registry |
+| `python scripts/validate_study.py` | `--study` (required), `--registry`, `--pbo-splits` | Read-only validation statistics (DSR, PBO) for one study |
 | `python scripts/generate_reports.py` | `--output PATH` (default `runs/environment-baseline.json`) | Environment report |
+| `python scripts/generate_performance_report.py` | `--as-of`, `--output PATH` (default `runs/performance/performance-report.json`), `--ledger PATH` (default `runs/paper_ledger.db`) | Paper performance report JSON from the ledger |
 | `python scripts/record_backtest.py` | none | Re-record the legacy backtest golden baseline (unchanged) |
 | `python scripts/review_learning_artifacts.py` | `[artifact-root] [out]` | Read-only learning artifact review; exit `0` only when every current artifact verifies |
+| `python scripts/compare_ledger_and_tracker.py` | `--ledger`, `--tracker`, `--snapshot`, `--since` | Compare ledger rows against tracker state over a window |
+| `python scripts/exchange_shadow_report.py` | none | Shadow-soak report from live-ledger shadow rows |
+| `python scripts/probe_exchanges.py` | none | Read-only public probe of every registry venue; places nothing |
+| `python scripts/seed_exchange_env_names.py` | none | Add missing exchange secret names as empty entries in `.env` |
+| `python scripts/extract_events.py` | `--currencies`, `--kind`, `--store` (default `runs/llm_events.db`) | Fetch news once and extract structured market events |
+| `python scripts/train_meta_label.py` | `--symbol`, `--timeframe`, `--version` | Train meta-label artifacts from labelled feature-store rows |
+| `python scripts/train_regime.py` | `--symbol`, `--timeframe`, `--bars`, `--version` | Train HMM regime artifacts |
+| `python scripts/create_fixtures.py` | `--from-warehouse PATH` | Regenerate synthetic test fixtures (seeded) |
 | `python tests/golden/record_signals.py` | none | Re-record signals golden baseline |
 | `python -m pytest -m "not slow and not ml" -q` | — | Default gate (2864 passed, 5 skipped, 20 deselected, 0 xfailed) |
 | `python -m pytest -m slow -q` | — | Determinism proof (byte-identical goldens) |

@@ -32,15 +32,18 @@ git status --porcelain   # must be empty
   created as before.
 - Denylist (never commit): `.env`, `secret.salt`, `*.db`, `*.pkl`, `*.keras`,
   `calibration.json`, `signal_history.json`, `runs/`, `artifacts/`, `models/`.
-- Provider behavior keys added by the 2026-10-22 app.log remediation. All three
-  live in `ConfigManager.DEFAULT_CONFIG` and are overridden in the untracked
-  `config.json`:
+- Provider behavior keys added by the 2026-10-22 app.log remediation. The keys
+  below live in `ConfigManager.DEFAULT_CONFIG` and are overridden in the
+  untracked `config.json`:
   - `coingecko_api_tier` (default `"demo"`): `demo` uses the public host
     `api.coingecko.com` with the key sent as the `x_cg_demo_api_key` query
     parameter; `pro` uses `pro-api.coingecko.com` with the `x-cg-pro-api-key`
     header. Any other value raises `ConfigurationError` at construction.
-  - `messari_asset_slugs` (default absent): ticker-to-Messari-slug map. Not
-    populated because no slug could be verified (see open issues).
+  - `messari_asset_slugs` is not a live key. It is absent from
+    `DEFAULT_CONFIG` and no code reads it (checked against
+    `data/sources/messari_fetcher.py`); setting it has no effect. The
+    fetcher enables and disables on `messari_enabled` only. See
+    `docs/open_issues.md`.
   - `coindesk_news_enabled` (default `False`): CoinDesk news is skipped entirely
     unless this is `true`. `api.coindesk.com` does not resolve.
 

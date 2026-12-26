@@ -34,8 +34,10 @@ data raises `InsufficientDataError` (analysis failure), never `None`.
 
 ## Composition root (rule 18)
 
-`main.py` holds the single composition root: one place builds the config,
-resources, data provider and trading service. No parallel wiring graphs.
+`services/trading_service.py:create_trading_stack()` is the only
+composition root: one place builds the config, resources, data
+provider and trading service. `main.py` calls it, owns the returned
+resources, and cleans them up on shutdown. No parallel wiring graphs.
 
 ## Telegram MarkdownV2 contract
 
