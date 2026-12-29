@@ -1,8 +1,8 @@
 # State
 
 Baseline: branch `main`, commit `8a0fdf0`.
-Next unit: U03.
-Last commit: c0ff664.
+Next unit: U04.
+Last commit: c226d65.
 
 ## Known defects at baseline
 - Short positions reserve no collateral, so equity and cash are inflated.
@@ -70,3 +70,12 @@ Decisions and reasons: recorded in `docs/decisions/U04.md`. Verdict FAIL; U03 re
 Reference commit: c0ff664
 Remaining work and blockers: U03 must fix equity snapshots and sizing fail-closed behavior; U04 re-review is blocked until U03 is DONE again. Out-of-scope findings: none new beyond the two U03 defects.
 Next step: U03 Effective loss limits (fix the two review failures), then re-run U04 Independent review of U01-U03.
+
+### Unit: U03 Effective loss limits (fix)
+Status: DONE
+Work done: Fixed both U04 failures. `PaperLedger.snapshot_equity` now values each open position exactly like `PortfolioManager.equity`: long `quantity * price`, short `quantity * (2 * entry_price - price)`, and a missing mark contributes `quantity * entry_price`, stays flagged stale, and is logged with a warning, so no position is dropped from equity. Existing `equity_snapshots` rows are not rewritten; they are documented as too low and unreliable in the runbook, reference, architecture, README, and `docs/decisions/U03.md`. `TradingService.size_signal` returns `(0.0, "portfolio_state_unavailable")` while `_paper_positions_error` is set and sizes again after a later successful `rehydrate_paper_positions`. The decision file lists every sizing and position-opening caller checked. CLI tests: corrected `test_snapshots_are_written_after_fill_and_resolution` and `test_stored_equity_snapshot_raises_the_peak_after_restart` to assert real snapshot values through `_snapshot_equity` after fill and resolution; added long/short fill parity, parametrized long/short/mixed/several parity above and below entry, partial-close-set parity, missing-mark-at-entry with a log assertion, the five-long U04 scenario (marks 200, one closed at target, restart at 100, `size_signal` rejects on drawdown), rehydration-failure fail-closed sizing with recovery, and the real `/exchange_execute` handler refusing until rehydration succeeds. Updated ledger units for the new formulas and raised README/CLAUDE counts to 2914. No dependency was waived or edited.
+Evidence (tests and results): U02 targeted rerun `tests/unit/services/test_portfolio_state.py tests/unit/trading/test_paper_order_rollback.py tests/unit/services/test_paper_execution.py` -> exit 0, `30 passed`. Test-first on the pre-fix code: `tests/unit/services/test_risk_limits.py tests/unit/trading/test_ledger.py tests/unit/trading/test_ledger_parity.py` -> exit 1, `18 failed, 18 passed`; after the fix the focused set plus size/portfolio/short files -> exit 0, `107 passed`. Gate 1 `python -m pytest -m "not slow and not ml" -q` -> exit 0, `2914 passed, 5 skipped, 20 deselected` (895.86s, fresh basetemp). Gate 2 with `--cov=domain --cov-report=term-missing` -> exit 0, `2914 passed`, domain `TOTAL 2082 119 94%` (903.47s). Gate 3 `-m slow` run twice (risk code changed) -> exit 0 both times, `20 passed, 2919 deselected` (281.40s and 399.27s). `ruff check .` exit 0; `ruff format --check .` exit 0 (436 files); `mypy domain` exit 0 (19 files); docs tests `11 passed`. Golden hashes unchanged (slow determinism suite passed twice).
+Decisions and reasons: recorded in `docs/decisions/U03.md`. Snapshot equity must match `PortfolioManager.equity` because cash is already reduced by collateral; sizing fails closed on a failed rehydration because `/exchange_execute` sizes directly; pre-fix snapshot rows stay untouched and are treated as unreliable records that can only understate the peak.
+Reference commit: c226d65
+Remaining work and blockers: none for U03. U04 stays BLOCKED until its re-review. Untracked `.workbuddy-ai/memory/2026-12-29.md` was left untouched.
+Next step: U04 Independent review of U01-U03 (re-review).
