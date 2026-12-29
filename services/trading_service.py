@@ -1327,6 +1327,8 @@ class TradingService(ModelDataProvider):
             logger.warning(f"Equity snapshot failed: {exc}")
 
     async def size_signal(self, signal: TradingSignal) -> tuple[float, str]:
+        if getattr(self, "_paper_positions_error", None) is not None:
+            return 0.0, "portfolio_state_unavailable"
         meta_label = getattr(self, "meta_label_service", None)
         if meta_label is not None and getattr(meta_label, "mode", "off") != "off":
             await meta_label.prime([signal])

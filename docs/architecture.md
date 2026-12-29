@@ -451,8 +451,11 @@ open book is opened minus closed, and `TradingService.initialize()`
 rehydrates it from the ledger. Cash is reconstructed as `initial_cash +
 sum(closed pnl - opened fee) - sum(open quantity * entry_price + fee)` and
 realized PnL as `sum(closed pnl - opened fee) - sum(open fee)`. A ledger read
-error leaves the state unavailable and `execute_signal` refuses entries with
-`portfolio_state_unavailable`. New closing rows store the exit fee in `fee`
+error leaves the state unavailable and `execute_signal` and `size_signal`
+refuse with `portfolio_state_unavailable`. Equity snapshots value open
+positions like `PortfolioManager.equity` (long `quantity * price`, short
+`quantity * (2 * entry_price - price)`), and a missing mark is valued at entry
+price and logged. New closing rows store the exit fee in `fee`
 and funding in `funding`, with `pnl` unchanged. The path never imports
 `trading/exchanges/`, `ExchangeAdapter` or `ExecutionEngine`;
 `tests/unit/trading/test_paper_execution_guard.py` enforces it. The kill

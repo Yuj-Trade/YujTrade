@@ -59,15 +59,28 @@ async def test_equity_uses_mark_price_not_entry(tmp_path):
         {"id": 1, "symbol": "BTC/USDT", "side": "buy", "quantity": 1.0, "entry_price": 100.0}
     ]
     equity = await ledger.snapshot_equity(9000.0, positions, {"BTC/USDT": 110.0})
-    assert equity == 9010.0
+    assert equity == 9110.0
     stored = await _fetch_one(
         tmp_path / "paper_ledger.db", "SELECT equity, mark_prices FROM equity_snapshots"
     )
-    assert stored[0] == 9010.0
+    assert stored[0] == 9110.0
     assert json.loads(stored[1]) == {"BTC/USDT": 110.0}
 
 
-async def test_missing_mark_price_excludes_position_and_marks_stale(tmp_path):
+async def test_short_position_equity_uses_entry_collateral(tmp_path):
+    ledger = _ledger(tmp_path)
+    await ledger.initialize()
+    await _insert_position(tmp_path / "paper_ledger.db", "BTC/USDT", "sell", 2.0, 100.0)
+    positions = [
+        {"id": 1, "symbol": "BTC/USDT", "side": "sell", "quantity": 2.0, "entry_price": 100.0}
+    ]
+    above = await ledger.snapshot_equity(9000.0, positions, {"BTC/USDT": 120.0})
+    below = await ledger.snapshot_equity(9000.0, positions, {"BTC/USDT": 80.0})
+    assert above == 9160.0
+    assert below == 9240.0
+
+
+async def test_missing_mark_price_values_position_at_entry_and_marks_stale(tmp_path):
     ledger = _ledger(tmp_path)
     await ledger.initialize()
     await _insert_position(tmp_path / "paper_ledger.db", "ETH/USDT", "buy", 5.0, 200.0)
@@ -75,7 +88,7 @@ async def test_missing_mark_price_excludes_position_and_marks_stale(tmp_path):
         {"id": 1, "symbol": "ETH/USDT", "side": "buy", "quantity": 5.0, "entry_price": 200.0}
     ]
     equity = await ledger.snapshot_equity(9000.0, positions, {})
-    assert equity == 9000.0
+    assert equity == 10000.0
     stale = await _fetch_one(
         tmp_path / "paper_ledger.db", "SELECT stale FROM positions WHERE id = 1"
     )

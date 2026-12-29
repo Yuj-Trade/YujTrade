@@ -45,7 +45,7 @@ Layer map:
 | `app/` | `telegram_bot.py` (TelegramBotHandler). |
 | `utils/` | `background_manager`, `circuit_breaker`, `resource_manager`, `security` (`KeyEncryptor`), `scheduler_store`. |
 | `scripts/` | Operator entry points (see Commands). |
-| `tests/` | 2901 passed, 5 skipped, 20 deselected, 0 xfailed in the default gate, plus slow golden/holdout tests (`tests/golden/`). |
+| `tests/` | 2914 passed, 5 skipped, 20 deselected, 0 xfailed in the default gate, plus slow golden/holdout tests (`tests/golden/`). |
 
 ## Installation
 
@@ -208,7 +208,7 @@ See `docs/runbook.md` for the daily checks and
 | `python scripts/train_regime.py` | `--symbol`, `--timeframe`, `--bars`, `--version` | Train HMM regime artifacts |
 | `python scripts/create_fixtures.py` | `--from-warehouse PATH` | Regenerate synthetic test fixtures (seeded) |
 | `python tests/golden/record_signals.py` | none | Re-record signals golden baseline |
-| `python -m pytest -m "not slow and not ml" -q` | — | Default gate (2901 passed, 5 skipped, 20 deselected, 0 xfailed) |
+| `python -m pytest -m "not slow and not ml" -q` | — | Default gate (2914 passed, 5 skipped, 20 deselected, 0 xfailed) |
 | `python -m pytest -m slow -q` | — | Determinism proof (byte-identical goldens) |
 | `ruff check .` / `ruff format --check .` | — | Lint + format gates (must be zero) |
 | `mypy domain` | — | Strict types on the pure core |
@@ -378,5 +378,5 @@ already does both.
 | No signals | `last_errors` via `/health`; thin data yields `mtf_data_missing` rejections by design |
 | Redis missing | Caching disables automatically; bot keeps running |
 | ML missing/untrained | Pipeline continues without ML scores; predict returns `model_unavailable`, never trains implicitly |
-| Stale paper positions | `snapshot_equity` marks positions `stale` when the caller supplies no mark price; equity excludes them |
+| Stale paper positions | `snapshot_equity` marks positions `stale` when the caller supplies no mark price; equity values them at entry price and logs a warning. Snapshots written before the equity-formula fix are too low and unreliable |
 | Golden mismatch | Fixtures are synthetic (`scripts/create_fixtures.py`, seed 42); re-record only with real warehouse data (see `docs/open_issues.md`) |

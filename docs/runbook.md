@@ -830,9 +830,20 @@ boundary by `initial_cash + sum(net_pnl of closes before that boundary)`.
 equity peak is the maximum of `initial_cash`, realized equity after each
 close, stored `equity_snapshots` and current marked equity. A missing ledger,
 a read error or a non-positive start equity refuses sizing with
-`risk_state_unavailable`. `resolve_open_paper_positions` records an equity
-snapshot after each appended close, and `execute_signal` records one after
-each persisted fill, so the peak survives a restart.
+`risk_state_unavailable`. `size_signal` also refuses with
+`portfolio_state_unavailable` while `_paper_positions_error` is set after a
+failed rehydration, and works again after a later successful rehydration.
+`resolve_open_paper_positions` records an equity snapshot after each appended
+close, and `execute_signal` records one after each persisted fill, so the peak
+survives a restart.
+
+A stored snapshot values each open position like `PortfolioManager.equity`:
+`quantity * price` for a long and `quantity * (2 * entry_price - price)` for a
+short, with cash already reduced by the position cost. A position without a
+mark price contributes `quantity * entry_price`, is marked stale and logged.
+Rows written before this fix used a directional-PnL-only formula and are too
+low; they are not rewritten and cannot raise the peak wrongly, but they are
+unreliable as equity records.
 
 `initial_cash` never resets the paper ledger. The open positions stay open
 across the restart. Startup reconstructs cash as `initial_cash + sum(closed

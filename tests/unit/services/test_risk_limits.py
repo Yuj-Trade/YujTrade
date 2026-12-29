@@ -9,27 +9,38 @@ import services.trading_service as trading_service_module
 from app.profile_service import APPLIED_NOTE, ProfileService
 from app.telegram_bot import TelegramBotHandler
 from common.core import SignalType, TradingSignal
+from config.logger import logger
 from config.settings import ConfigManager
 from services.trading_service import TradingService
+from strategy.signal_tracker import make_signal_id
 from trading.ledger import PaperLedger
 
 _CLOCK = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
 _SIGNAL_TS = _CLOCK - timedelta(hours=2)
 
 
-def _signal(symbol="BTC/USDT", confidence=90.0, timestamp=_SIGNAL_TS):
+def _signal(
+    symbol="BTC/USDT",
+    confidence=90.0,
+    timestamp=_SIGNAL_TS,
+    side=SignalType.BUY,
+    stop_loss=80.0,
+    exit_price=140.0,
+):
+    risk = abs(100.0 - stop_loss)
+    reward = abs(exit_price - 100.0)
     return TradingSignal(
         symbol=symbol,
-        signal_type=SignalType.BUY,
+        signal_type=side,
         entry_price=100.0,
-        exit_price=140.0,
-        stop_loss=80.0,
+        exit_price=exit_price,
+        stop_loss=stop_loss,
         timestamp=timestamp,
         timeframe="1h",
         confidence_score=confidence,
         reasons=["trend"],
-        risk_reward_ratio=3.0,
-        predicted_profit=40.0,
+        risk_reward_ratio=reward / risk if risk > 0 else 3.0,
+        predicted_profit=reward,
         volume_analysis={"volume_ratio": 2.0},
         market_context={"trend_strength": "STRONG"},
         dynamic_levels={},
@@ -101,7 +112,15 @@ def _config(root, initial_cash=10000.0, **overrides):
     return config
 
 
-async def _make_service(tmp_path, monkeypatch, clock, provider, initial_cash=10000.0, **overrides):
+async def _make_service(
+    tmp_path,
+    monkeypatch,
+    clock,
+    provider,
+    initial_cash=10000.0,
+    initialize=True,
+    **overrides,
+):
     root = tmp_path / "svc"
     root.mkdir(parents=True, exist_ok=True)
     config = _config(root, initial_cash=initial_cash, **overrides)
@@ -118,7 +137,8 @@ async def _make_service(tmp_path, monkeypatch, clock, provider, initial_cash=100
         ),
         clock=clock,
     )
-    await service.initialize()
+    if initialize:
+        await service.initialize()
     return service, config
 
 
@@ -263,19 +283,24 @@ async def test_drawdown_20_percent_rejects_and_survives_restart(tmp_path, monkey
 
 
 async def test_stored_equity_snapshot_raises_the_peak_after_restart(tmp_path, monkeypatch):
-    ledger = _ledger_for(tmp_path)
-    await ledger.snapshot_equity(15000.0, [], {})
-    await _add_close(ledger, "win", _CLOCK - timedelta(hours=1), 2000.0)
     provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
     service, _ = await _make_service(tmp_path, monkeypatch, lambda: _CLOCK, provider)
+    result = await service.execute_signal(_signal(timestamp=_CLOCK - timedelta(hours=2)))
+    assert result["ok"] is True
+    await service._snapshot_equity({"BTC/USDT": 700.0})
+    snapshots = await service.performance_ledger.load_equity_snapshots()
+    stored_peak = snapshots[-1]
+    expected_peak = 10000.0 - 5.0 * 100.05 - 5.0 * 100.05 * 0.001 + 5.0 * 700.0
+    assert stored_peak == pytest.approx(expected_peak, abs=1e-6)
+
     amount, reason = await service.size_signal(_signal())
     assert (amount, reason) == (0.0, "limit:drawdown")
-    assert service.risk_manager.equity_peak == pytest.approx(15000.0)
+    assert service.risk_manager.equity_peak == pytest.approx(expected_peak, abs=1e-6)
 
     restarted, _ = await _make_service(tmp_path, monkeypatch, lambda: _CLOCK, provider)
     restarted_amount, restarted_reason = await restarted.size_signal(_signal())
     assert (restarted_amount, restarted_reason) == (0.0, "limit:drawdown")
-    assert restarted.risk_manager.equity_peak == pytest.approx(15000.0)
+    assert restarted.risk_manager.equity_peak == pytest.approx(expected_peak, abs=1e-6)
 
 
 async def test_three_consecutive_losses_halve_size_and_one_win_restores_it(tmp_path, monkeypatch):
@@ -412,8 +437,13 @@ async def test_snapshots_are_written_after_fill_and_resolution(tmp_path, monkeyp
     service, _ = await _make_service(tmp_path, monkeypatch, lambda: clock, provider)
     result = await service.execute_signal(_signal(timestamp=clock - timedelta(hours=2)))
     assert result["ok"] is True
+    expected_after_fill = 10000.0 - 5.0 * 100.05 - 5.0 * 100.05 * 0.001 + 5.0 * 100.0
+    assert service.portfolio.equity({"BTC/USDT": 100.0}) == pytest.approx(
+        expected_after_fill, abs=1e-6
+    )
     after_fill = await service.performance_ledger.load_equity_snapshots()
     assert len(after_fill) == 1
+    assert after_fill[0] == pytest.approx(expected_after_fill, abs=1e-6)
 
     opened = service.portfolio.positions[result["position_id"]].opened_at
     provider.range_frame = _target_frame(opened)
@@ -421,7 +451,9 @@ async def test_snapshots_are_written_after_fill_and_resolution(tmp_path, monkeyp
     assert closed == 1
     after_resolution = await service.performance_ledger.load_equity_snapshots()
     assert len(after_resolution) == 2
-    assert after_resolution[-1] > after_fill[0]
+    expected_after_resolution = service.portfolio.equity({"BTC/USDT": 100.0})
+    assert expected_after_resolution > expected_after_fill
+    assert after_resolution[-1] == pytest.approx(expected_after_resolution, abs=1e-6)
 
 
 async def test_risk_state_unavailable_for_missing_ledger_and_read_error(tmp_path, monkeypatch):
@@ -456,3 +488,231 @@ async def test_non_positive_start_equity_is_unavailable(tmp_path, monkeypatch):
         initial_cash=100.0,
     )
     assert await service.size_signal(_signal()) == (0.0, "risk_state_unavailable")
+
+
+async def test_snapshot_equity_matches_portfolio_after_long_and_short_fills(tmp_path, monkeypatch):
+    long_provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
+    long_service, _ = await _make_service(
+        tmp_path / "long", monkeypatch, lambda: _CLOCK, long_provider
+    )
+    long_result = await long_service.execute_signal(_signal(timestamp=_CLOCK - timedelta(hours=2)))
+    assert long_result["ok"] is True
+    await long_service._snapshot_equity({"BTC/USDT": 120.0})
+    long_snapshots = await long_service.performance_ledger.load_equity_snapshots()
+    expected_long = 10000.0 - 5.0 * 100.05 - 5.0 * 100.05 * 0.001 + 5.0 * 120.0
+    assert long_snapshots[-1] == pytest.approx(expected_long, abs=1e-6)
+    assert long_snapshots[-1] == pytest.approx(
+        long_service.portfolio.equity({"BTC/USDT": 120.0}), abs=1e-6
+    )
+
+    short_provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
+    short_service, _ = await _make_service(
+        tmp_path / "short", monkeypatch, lambda: _CLOCK, short_provider
+    )
+    short_signal = _signal(
+        timestamp=_CLOCK - timedelta(hours=2),
+        side=SignalType.SELL,
+        stop_loss=110.0,
+        exit_price=70.0,
+    )
+    short_result = await short_service.execute_signal(short_signal)
+    assert short_result["ok"] is True
+    await short_service._snapshot_equity({"BTC/USDT": 80.0})
+    short_snapshots = await short_service.performance_ledger.load_equity_snapshots()
+    expected_short = 10000.0 - 10.0 * 99.95 - 10.0 * 99.95 * 0.001 + 10.0 * (2.0 * 99.95 - 80.0)
+    assert short_snapshots[-1] == pytest.approx(expected_short, abs=1e-6)
+    assert short_snapshots[-1] == pytest.approx(
+        short_service.portfolio.equity({"BTC/USDT": 80.0}), abs=1e-6
+    )
+
+
+@pytest.mark.parametrize(
+    ("case", "specs", "marks"),
+    [
+        ("long_above_entry", [(SignalType.BUY, 90.0, 130.0)], {"BTC/USDT": 120.0}),
+        ("long_below_entry", [(SignalType.BUY, 90.0, 130.0)], {"BTC/USDT": 80.0}),
+        ("short_below_entry", [(SignalType.SELL, 110.0, 70.0)], {"BTC/USDT": 80.0}),
+        ("short_above_entry", [(SignalType.SELL, 110.0, 70.0)], {"BTC/USDT": 120.0}),
+        (
+            "mixed",
+            [(SignalType.BUY, 90.0, 130.0), (SignalType.SELL, 110.0, 70.0)],
+            {"BTC/USDT": 115.0},
+        ),
+        (
+            "several",
+            [
+                (SignalType.BUY, 90.0, 130.0),
+                (SignalType.BUY, 90.0, 1000.0),
+                (SignalType.SELL, 110.0, 70.0),
+            ],
+            {"BTC/USDT": 90.0},
+        ),
+    ],
+)
+async def test_snapshot_equity_matches_portfolio_equity(tmp_path, monkeypatch, case, specs, marks):
+    provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
+    service, _ = await _make_service(tmp_path / case, monkeypatch, lambda: _CLOCK, provider)
+    for index, (side, stop_loss, exit_price) in enumerate(specs):
+        result = await service.execute_signal(
+            _signal(
+                timestamp=_CLOCK - timedelta(hours=2 + index),
+                side=side,
+                stop_loss=stop_loss,
+                exit_price=exit_price,
+            )
+        )
+        assert result["ok"] is True
+    await service._snapshot_equity(marks)
+    snapshots = await service.performance_ledger.load_equity_snapshots()
+    assert snapshots[-1] == pytest.approx(service.portfolio.equity(marks), abs=1e-6)
+
+
+async def test_snapshot_equity_after_a_partial_close_set(tmp_path, monkeypatch):
+    provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
+    service, _ = await _make_service(tmp_path, monkeypatch, lambda: _CLOCK, provider)
+    position_ids = []
+    for index, exit_price in enumerate((130.0, 1000.0, 1000.0)):
+        result = await service.execute_signal(
+            _signal(
+                timestamp=_CLOCK - timedelta(hours=2 + index),
+                stop_loss=90.0,
+                exit_price=exit_price,
+            )
+        )
+        assert result["ok"] is True
+        position_ids.append(result["position_id"])
+    first_opened = service.portfolio.positions[position_ids[0]].opened_at
+    provider.frames["BTC/USDT"] = _frame(_CLOCK, close=150.0)
+    provider.range_frame = _target_frame(first_opened)
+    closed = await service.resolve_open_paper_positions(first_opened + timedelta(hours=11))
+    assert closed == 1
+    marks = {"BTC/USDT": 150.0}
+    snapshots = await service.performance_ledger.load_equity_snapshots()
+    assert snapshots[-1] == pytest.approx(service.portfolio.equity(marks), abs=1e-6)
+
+
+async def test_snapshot_equity_values_missing_mark_at_entry_and_logs(tmp_path, monkeypatch):
+    provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
+    service, _ = await _make_service(tmp_path, monkeypatch, lambda: _CLOCK, provider)
+    result = await service.execute_signal(_signal(timestamp=_CLOCK - timedelta(hours=2)))
+    assert result["ok"] is True
+    position = service.portfolio.positions[result["position_id"]]
+    provider.frames["BTC/USDT"] = pd.DataFrame()
+    events = []
+    handler_id = logger.add(lambda message: events.append(str(message)), level="WARNING")
+    try:
+        await service._snapshot_equity({})
+    finally:
+        logger.remove(handler_id)
+    expected = service.portfolio.cash + position.quantity * position.entry_price
+    snapshots = await service.performance_ledger.load_equity_snapshots()
+    assert snapshots[-1] == pytest.approx(expected, abs=1e-6)
+    assert snapshots[-1] == pytest.approx(service.portfolio.equity({}), abs=1e-6)
+    assert any("Missing mark price" in event and "BTC/USDT" in event for event in events)
+
+
+async def test_five_long_marks_at_200_close_one_then_restart_rejects_drawdown(
+    tmp_path, monkeypatch
+):
+    provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
+    service, _ = await _make_service(tmp_path, monkeypatch, lambda: _CLOCK, provider)
+    position_ids = []
+    for index in range(5):
+        result = await service.execute_signal(
+            _signal(
+                timestamp=_CLOCK - timedelta(hours=2 + index),
+                stop_loss=90.0,
+                exit_price=130.0 if index == 0 else 1000.0,
+            )
+        )
+        assert result["ok"] is True
+        position_ids.append(result["position_id"])
+    assert len(service.portfolio.positions) == 5
+    first_opened = service.portfolio.positions[position_ids[0]].opened_at
+    provider.frames["BTC/USDT"] = _frame(_CLOCK, close=200.0)
+    provider.range_frame = _target_frame(first_opened)
+    closed = await service.resolve_open_paper_positions(first_opened + timedelta(hours=11))
+    assert closed == 1
+    expected_peak = service.portfolio.equity({"BTC/USDT": 200.0})
+    assert expected_peak > 14000.0
+    snapshots = await service.performance_ledger.load_equity_snapshots()
+    assert snapshots[-1] == pytest.approx(expected_peak, abs=1e-6)
+
+    restart_provider = _Provider({"BTC/USDT": _frame(_CLOCK, close=100.0)})
+    restarted, _ = await _make_service(tmp_path, monkeypatch, lambda: _CLOCK, restart_provider)
+    assert len(restarted.portfolio.positions) == 4
+    amount, reason = await restarted.size_signal(_signal(timestamp=_CLOCK - timedelta(hours=10)))
+    assert (amount, reason) == (0.0, "limit:drawdown")
+    assert restarted.risk_manager.equity_peak == pytest.approx(expected_peak, abs=1e-6)
+
+
+async def test_size_signal_fails_closed_after_rehydration_error_and_recovers(tmp_path, monkeypatch):
+    provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
+    service, _ = await _make_service(
+        tmp_path, monkeypatch, lambda: _CLOCK, provider, initialize=False
+    )
+    ledger = service.performance_ledger
+    ledger.load_open_positions = AsyncMock(side_effect=RuntimeError("disk failure"))
+    await service.initialize()
+    assert service._paper_positions_error == "disk failure"
+    assert await service.size_signal(_signal()) == (0.0, "portfolio_state_unavailable")
+    assert await service.execute_signal(_signal()) == {
+        "ok": False,
+        "reason": "portfolio_state_unavailable",
+    }
+    del ledger.load_open_positions
+    assert await service.rehydrate_paper_positions() == 0
+    assert service._paper_positions_error is None
+    amount, reason = await service.size_signal(_signal())
+    assert reason == "ok"
+    assert amount > 0.0
+
+
+async def test_exchange_execute_refuses_until_portfolio_state_is_rehydrated(tmp_path, monkeypatch):
+    provider = _Provider({"BTC/USDT": _frame(_CLOCK)})
+    service, config = await _make_service(
+        tmp_path, monkeypatch, lambda: _CLOCK, provider, initialize=False
+    )
+    ledger = service.performance_ledger
+    ledger.load_open_positions = AsyncMock(side_effect=RuntimeError("disk failure"))
+    await service.initialize()
+    signal = _signal(timestamp=_CLOCK - timedelta(hours=2))
+    service.run_quick_analysis = AsyncMock(return_value=[signal])
+    exchange = SimpleNamespace(
+        preview_gate=AsyncMock(return_value=("sandbox", "ok")),
+        submit_signal=AsyncMock(
+            return_value=SimpleNamespace(ok=True, mode="sandbox", status="submitted", reason="ok")
+        ),
+    )
+    service.exchange_service = exchange
+    handler = TelegramBotHandler.__new__(TelegramBotHandler)
+    handler.trading_service = service
+    handler.config_manager = config
+    context = MagicMock(name="Context")
+    context.args = [
+        "binance",
+        make_signal_id(signal.symbol, signal.timeframe, signal.timestamp, signal.signal_type.value),
+    ]
+    refused_update = MagicMock(name="Update")
+    refused_update.message.reply_text = AsyncMock()
+    with patch.object(TelegramBotHandler, "_is_admin", AsyncMock(return_value=True)):
+        await handler.exchange_execute_command(refused_update, context)
+    refused_replies = [
+        call.args[0].replace("\\", "") for call in refused_update.message.reply_text.await_args_list
+    ]
+    assert any(
+        "Exchange execution refused: portfolio_state_unavailable" in reply
+        for reply in refused_replies
+    )
+    exchange.preview_gate.assert_not_awaited()
+    exchange.submit_signal.assert_not_awaited()
+
+    del ledger.load_open_positions
+    assert await service.rehydrate_paper_positions() == 0
+    accepted_update = MagicMock(name="Update")
+    accepted_update.message.reply_text = AsyncMock()
+    with patch.object(TelegramBotHandler, "_is_admin", AsyncMock(return_value=True)):
+        await handler.exchange_execute_command(accepted_update, context)
+    exchange.preview_gate.assert_awaited_once_with("binance")
+    exchange.submit_signal.assert_awaited_once()
+    assert exchange.submit_signal.await_args.kwargs["amount"] > 0.0

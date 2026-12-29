@@ -229,21 +229,22 @@ class PaperLedger:
         connection = await self._connect()
         try:
             for position in positions:
+                quantity = float(position["quantity"])
+                entry_price = float(position["entry_price"])
                 price = marks.get(position["symbol"])
                 if price is None:
                     await self._mark_position_stale(position, connection)
                     logger.warning(
                         f"Missing mark price for paper position {position['symbol']}; "
-                        "equity excludes the stale position."
+                        "equity values the stale position at its entry price."
                     )
+                    equity += quantity * entry_price
                     continue
                 await self._mark_position_fresh(position, connection)
-                sign = 1.0 if position.get("side", "buy").lower() in {"buy", "long"} else -1.0
-                equity += (
-                    sign
-                    * float(position["quantity"])
-                    * (float(price) - float(position["entry_price"]))
-                )
+                if position.get("side", "buy").lower() in {"buy", "long"}:
+                    equity += quantity * float(price)
+                else:
+                    equity += quantity * (2.0 * entry_price - float(price))
             await connection.execute(
                 "INSERT INTO equity_snapshots(equity, mark_prices, captured_at) VALUES (?, ?, ?)",
                 (equity, json.dumps(marks, sort_keys=True), datetime.now(UTC).isoformat()),

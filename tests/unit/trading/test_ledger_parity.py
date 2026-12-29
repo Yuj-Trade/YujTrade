@@ -178,11 +178,11 @@ async def test_equity_uses_mark_price_and_flags_stale(tmp_path):
         }
     ]
     equity = await ledger.snapshot_equity(9000.0, positions, {"BTC/USDT": 110.0})
-    assert equity == 9010.0
+    assert equity == 9110.0
     assert (await _fetch_stale(tmp_path / "paper_ledger.db"))[0] == 0
 
     equity_missing = await ledger.snapshot_equity(9000.0, positions, {})
-    assert equity_missing == 9000.0
+    assert equity_missing == 9100.0
     assert (await _fetch_stale(tmp_path / "paper_ledger.db"))[0] == 1
 
 
