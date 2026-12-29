@@ -52,6 +52,8 @@ The skills/ directory at the project root is the authoritative project-level ski
   `README.md` and the relevant file under `docs/` before changing behavior.
 - `openspec/AGENTS.md` is an additional mandatory guide for requests involving
   proposals, planned capabilities, breaking changes, or architecture work.
+- Redis: use the system Redis installed on the machine and run it locally for
+  the project (local Redis endpoint, not a remote managed instance).
 - Do not modify files under `skills/`, `Main/`, generated runtime directories,
   or secret/config files unless the request explicitly includes them.
 
@@ -94,6 +96,17 @@ The skills/ directory at the project root is the authoritative project-level ski
    tests.
 6. Before committing, check `git diff --check`, `git status --short`, and
    confirm that only requested files are staged.
+
+### Documentation writing
+
+- For all documentation prose (`README.md`, `docs/`, guides, design notes,
+  changelog entries), read the user-level `lahne-man` skill at
+  `C:\Users\iammr\.claude\skills\0127-lahne-man\SKILL.md` completely before
+  writing or editing and follow its workflow, including the `eval.md` check.
+- This is a global user skill, not a project skill: do not copy it into
+  `skills/` and do not skip it because it lives outside the project's `skills/`
+  directory. Apply it to documentation only; production code keeps the
+  no-comments/no-docstrings rule.
 
 ### Safety and repository hygiene
 
