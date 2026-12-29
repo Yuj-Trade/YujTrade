@@ -172,7 +172,7 @@ Paper execution, risk, exchange execution, and ledgers.
 | File | Public entrypoints | Contract |
 |---|---|---|
 | `paper_trading.py` | `PaperTradingEngine` | Paper fills under the cost model. The path never imports `trading/exchanges/`; `tests/unit/trading/test_paper_execution_guard.py` enforces it. |
-| `ledger.py` | `PaperLedger` | Append-only paper ledger. Unique `signal_id`. Tables include `signal_resolutions`, `paper_positions_opened`, `paper_positions_closed`. One aiosqlite connection per method call (WAL, 30 s busy timeout, schema-once per instance). |
+| `ledger.py` | `PaperLedger` | Append-only paper ledger. Unique `signal_id`. Tables include `signal_resolutions`, `paper_positions_opened`, `paper_positions_closed`; `load_closed_positions` returns the joined opened fee as `entry_fee`. One aiosqlite connection per method call (WAL, 30 s busy timeout, schema-once per instance). |
 | `live_ledger.py` | `LiveLedger` | Durable exchange order rows (aiosqlite, WAL). Terminal statuses are never rewritten. |
 | `risk_manager.py` | `RiskManager`, `RiskConfig`, `build_risk_config` | Per-trade risk: daily/weekly/drawdown halts, exposure limits. Unchanged by portfolio risk; portfolio checks run after `evaluate` in the adapter. |
 | `margin.py` | `MarginManager`, `MarginState` | Margin state and checks. |

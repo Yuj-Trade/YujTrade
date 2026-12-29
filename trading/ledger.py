@@ -467,8 +467,8 @@ class PaperLedger:
             cursor = await connection.execute(
                 "SELECT closed.position_id, closed.exit_price, closed.exit_reason, "
                 "closed.exit_at_utc, closed.fee, closed.funding, closed.pnl, "
-                "opened.entry_price, opened.quantity FROM paper_positions_closed AS closed "
-                "JOIN paper_positions_opened AS opened "
+                "opened.entry_price, opened.quantity, opened.fee FROM paper_positions_closed "
+                "AS closed JOIN paper_positions_opened AS opened "
                 "ON opened.position_id = closed.position_id "
                 "ORDER BY closed.exit_at_utc, closed.position_id"
             )
@@ -489,6 +489,7 @@ class PaperLedger:
                     "fee": float(row[4]),
                     "funding": float(row[5]),
                     "pnl": pnl,
+                    "entry_fee": float(row[9]),
                     "return_fraction": fraction,
                 }
             )

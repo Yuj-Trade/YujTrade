@@ -262,6 +262,18 @@ async def test_portfolio_snapshot_reports_the_paper_book(tmp_path):
     assert snap["open_positions"] == 1
 
 
+async def test_a_failed_order_append_rolls_back_the_fill(tmp_path):
+    service = _service(tmp_path)
+    service.performance_ledger.append_order = AsyncMock(return_value=None)
+
+    result = await service.execute_signal(_signal())
+
+    assert result == {"ok": False, "reason": "duplicate_signal"}
+    assert service.portfolio.cash == pytest.approx(100000.0)
+    assert service.portfolio.realized_pnl == pytest.approx(0.0)
+    assert service.portfolio.positions == {}
+
+
 async def test_a_short_fill_reserves_collateral_through_trading_service(tmp_path):
     config = ConfigManager(
         config_path=str(tmp_path / "config.json"),

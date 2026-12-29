@@ -664,14 +664,19 @@ reaches the exchange layer.
   `{"ok": false, "reason": "paper_execution_disabled"}`.
 - **Persistence**: `paper_positions_opened` and `paper_positions_closed` in
   `runs/paper_ledger.db` are append-only. The open book is the opened rows
-  minus the closed rows; it is rehydrated in `TradingService.initialize()`.
+  minus the closed rows; `TradingService.initialize()` rehydrates it and
+  reconstructs cash and realized PnL from the ledger. New closing rows store
+  the exit fee in `fee` and funding in `funding`; `pnl` stays the net value
+  returned by the close, and old rows keep their recorded values. A ledger
+  read error blocks new entries with `portfolio_state_unavailable` instead of
+  falling back to `initial_cash`.
 - **Resolution**: `main.py:_paper_resolution_loop` runs every
   `outcome_watch_interval_minutes` and closes the open positions through the
   domain resolver on `fetch_ohlcv_range`. A `no_data` window keeps a
   position open.
 - **Rejection reasons** in the log / command reply: `unsupported_mode`,
-  `paper_execution_disabled`, `duplicate_signal`, `no_mark_price`,
-  `risk_rejected`, `unfilled`.
+  `paper_execution_disabled`, `portfolio_state_unavailable`,
+  `duplicate_signal`, `no_mark_price`, `risk_rejected`, `unfilled`.
 - **Backup before upgrade**: the first run of the new code adds the
   `entry_quote_volume` column to `signal_resolutions`. Copy
   `runs/paper_ledger.db` to `runs/backup/paper_ledger-<UTC timestamp>.db`
@@ -814,7 +819,10 @@ scheduler interval, `require_higher_tf_confirmation`,
 `applies after restart`.
 
 `initial_cash` never resets the paper ledger. The open positions stay open
-across the restart.
+across the restart. Startup reconstructs cash as `initial_cash + sum(closed
+net PnL) - sum(open quantity * entry price + fee)` and realized PnL from the
+ledger, so changing `initial_cash` shifts reconstructed cash and equity
+history by the difference while realized PnL stays the same.
 
 ### Key rotation through Telegram, then a restart
 

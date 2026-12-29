@@ -325,6 +325,7 @@ class PaperTradingEngine:
             "pnl": pnl,
             "reason": resolution.exit_reason,
             "exit_liquidity": liquidity,
+            "exit_fee": exit_fee,
             "fill_fraction": 1.0,
             "funding": funding,
             "resolution": resolution,
@@ -332,8 +333,34 @@ class PaperTradingEngine:
 
     def cancel_order(self, order_id: str) -> bool:
         order = self.orders.get(order_id)
-        if order is None or order.status not in (OrderStatus.OPEN, OrderStatus.PENDING):
+        if order is None:
             return False
-        order.status = OrderStatus.CANCELLED
-        order.updated_at = datetime.now(UTC)
-        return True
+        if order.status in (OrderStatus.OPEN, OrderStatus.PENDING):
+            order.status = OrderStatus.CANCELLED
+            order.updated_at = datetime.now(UTC)
+            return True
+        if order.status in (OrderStatus.FILLED, OrderStatus.PARTIAL):
+            entry = next(
+                (item for item in self.trade_history if item.get("order_id") == order_id),
+                None,
+            )
+            if entry is None:
+                return False
+            position = self.portfolio.positions.pop(entry["position_id"], None)
+            if position is None:
+                return False
+            self.portfolio.cash += position.quantity * position.entry_price + position.fees_paid
+            self.portfolio.realized_pnl += position.fees_paid
+            self.trade_history = [
+                item for item in self.trade_history if item.get("order_id") != order_id
+            ]
+            self.fill_estimates = [
+                item for item in self.fill_estimates if item.get("order_id") != order_id
+            ]
+            order.filled_quantity = 0.0
+            order.average_fill_price = 0.0
+            order.fee_paid = 0.0
+            order.status = OrderStatus.CANCELLED
+            order.updated_at = datetime.now(UTC)
+            return True
+        return False

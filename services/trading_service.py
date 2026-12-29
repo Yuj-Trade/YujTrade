@@ -377,6 +377,7 @@ async def create_trading_stack(
 class TradingService(ModelDataProvider):
     performance_ledger: PaperLedger | None = None
     _performance_ledger_enabled: bool = False
+    _paper_positions_error: str | None = None
 
     def __init__(
         self,
@@ -489,6 +490,7 @@ class TradingService(ModelDataProvider):
         self._run_id = ""
         self._paper_barriers: dict[str, tuple[float, float]] = {}
         self._paper_positions_ready = False
+        self._paper_positions_error = None
 
     def _log(self):
         return self._cycle_log
@@ -1342,6 +1344,8 @@ class TradingService(ModelDataProvider):
             return {"ok": False, "reason": "unsupported_mode"}
         if not self.paper_execution_enabled():
             return {"ok": False, "reason": "paper_execution_disabled"}
+        if getattr(self, "_paper_positions_error", None) is not None:
+            return {"ok": False, "reason": "portfolio_state_unavailable"}
         ledger = self.performance_ledger
         if ledger is None:
             return {"ok": False, "reason": "ledger_unavailable"}
@@ -1363,6 +1367,7 @@ class TradingService(ModelDataProvider):
         order = self.paper_engine.submit_sized(signal, amount)
         if order is None:
             return {"ok": False, "reason": "risk_rejected", "detail": reason}
+        order.signal_id = signal_id
         position = self.paper_engine.fill_order(
             order.order_id,
             market_price,
@@ -1437,7 +1442,22 @@ class TradingService(ModelDataProvider):
         ledger = self.performance_ledger
         if ledger is None or self._paper_positions_ready:
             return 0
-        rows = await ledger.load_open_positions()
+        try:
+            rows = await ledger.load_open_positions()
+            closed_rows = await ledger.load_closed_positions()
+        except Exception as exc:
+            self._paper_positions_error = str(exc)
+            logger.error(f"Paper portfolio state unavailable: {exc}")
+            return 0
+        net_closed = sum(
+            float(row["pnl"]) - float(row.get("entry_fee", 0.0)) for row in closed_rows
+        )
+        open_cost = sum(
+            float(row["quantity"]) * float(row["entry_price"]) + float(row["fee"]) for row in rows
+        )
+        open_fees = sum(float(row["fee"]) for row in rows)
+        self.portfolio.cash = self.portfolio.initial_cash + net_closed - open_cost
+        self.portfolio.realized_pnl = net_closed - open_fees
         for row in rows:
             position = Position(
                 position_id=row["position_id"],
@@ -1450,12 +1470,16 @@ class TradingService(ModelDataProvider):
                 opened_at=row["opened_at_utc"],
                 signal_id=row["signal_id"],
                 timeframe=row["timeframe"],
+                risk_amount=abs(row["entry_price"] - row["stop"]) * row["quantity"]
+                if row["stop"]
+                else 0.0,
                 fees_paid=row["fee"],
             )
             self.portfolio.positions.setdefault(position.position_id, position)
             self._paper_barriers.setdefault(
                 position.position_id, (position.stop_loss, position.take_profit)
             )
+        self._paper_positions_error = None
         self._paper_positions_ready = True
         if rows:
             logger.info(f"Rehydrated {len(rows)} open paper position(s).")
@@ -1482,17 +1506,18 @@ class TradingService(ModelDataProvider):
             if result is None or result.get("reason") == "no_data":
                 continue
             exit_at = result["resolution"].exit_at
-            await ledger.append_position_closed(
+            appended = await ledger.append_position_closed(
                 position.position_id,
                 float(result["exit"]),
                 str(result["reason"]),
                 exit_at,
-                float(result.get("funding", 0.0)) + 0.0,
+                float(result.get("exit_fee", 0.0)),
                 float(result.get("funding", 0.0)),
                 float(result["pnl"]),
                 now,
             )
-            closed_count += 1
+            if appended:
+                closed_count += 1
         return closed_count
 
     async def portfolio_snapshot(self) -> dict[str, Any]:
