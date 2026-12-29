@@ -1,8 +1,8 @@
 # State
 
 Baseline: branch `main`, commit `8a0fdf0`.
-Next unit: U00.
-Last commit: 8a0fdf0.
+Next unit: U01.
+Last commit: 65a114f.
 
 ## Known defects at baseline
 - Short positions reserve no collateral, so equity and cash are inflated.
@@ -25,3 +25,12 @@ Decisions and reasons:
 Reference commit:
 Remaining work and blockers:
 Next step:
+
+### Unit: U00 Prepare and stop safely
+Status: DONE
+Work done: Saved `docs/agent/INSTRUCTIONS.md`, `docs/plan.md` and `docs/state.md` unchanged; created `docs/decisions/` with `docs/decisions/U00.md`; referenced `docs/agent/INSTRUCTIONS.md` from `CLAUDE.md`. Baseline recorded: branch `main`, HEAD `8a0fdf0`, clean tree, no bot process (`C:\ME\yujtrade-venv-313` absent; manifest PIDs 18868 and 27212 not running), soak start `2026-12-25T18:51:43.189498+00:00` (commit `81a0341`), `runs/soak/daily.log` had 4 runs (2026-12-25..27 exit 1 no evidence, 2026-12-28 exit 3 path not found). Disabled scheduled task `YujTradeSoakDailyCompare` (state Disabled). Copied `runs/`, `artifacts/`, `models/`, `config.json` to `C:\ME\YujTrade-backups\consolidation-20261228T234403Z\`; `manifest.sha256` covers 1279 files and `sha256sum -c manifest.sha256 --quiet` exits 0. Marked the 2026-12-25 soak window void in `docs/open_issues.md`.
+Evidence (tests and results): `.venv/Scripts/python.exe -m pytest -m "not slow and not ml" -q` -> exit 0, `2864 passed, 5 skipped, 20 deselected` (925.73s); coverage `--cov=domain --cov-report=term-missing` -> exit 0, domain `TOTAL 2082 119 94%`, `2864 passed, 5 skipped, 20 deselected`; `.venv/Scripts/python.exe -m pytest -m slow -q --basetemp=/tmp/yuj_slow_basetemp_1` -> exit 0, `20 passed, 2869 deselected` (691.67s; plain `-m slow -q` without basetemp exited 1 after all 20 dots because the sandbox bulk-delete guard blocked pytest's session-end removal of the 3359-file temp basetemp); `ruff check .` exit 0 (`All checks passed!`); `ruff format --check .` exit 0 (`432 files already formatted`); `mypy domain` exit 0 (`Success: no issues found in 19 source files`); docs tests `tests/unit/scripts/test_doc_style.py tests/unit/docs` -> 11 passed; golden SHA-256 unchanged (`backtest_baseline` `d17e604f...`, `backtest_cost_v2_baseline` `a533b2ad...`, `signals_baseline` `5fb62233...`). No pre-existing failure.
+Decisions and reasons: 2026-12-25 soak window is void (bot not running, comparison no evidence then exit 3, task disabled); backup is kept outside the repo with a verified manifest; `docs/decisions/U00.md` holds the record.
+Reference commit: 65a114f
+Remaining work and blockers: none for U00. Out-of-scope findings: `C:\ME\yujtrade-venv-313` (used by `runs/soak/daily_compare.cmd`) does not exist, so the old daily comparison cannot run; `Main/Scripts/python.exe` fails (missing base `C:\Program Files\Python313\python.exe`), `.venv` works (Python 3.13.17, pytest 9.1.1); `logs/app.log` ends 2026-12-26 with `KeyEncryptor` salt/password errors; `AGENTS.md` was modified in the working tree during the session by something outside this unit and was left unstaged.
+Next step: U01 Short position accounting.
