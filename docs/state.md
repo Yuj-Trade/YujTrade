@@ -1,8 +1,8 @@
 # State
 
 Baseline: branch `main`, commit `8a0fdf0`.
-Next unit: U03.
-Last commit: 5a8383e.
+Next unit: U04.
+Last commit: 1f85365.
 
 ## Known defects at baseline
 - Short positions reserve no collateral, so equity and cash are inflated.
@@ -52,3 +52,12 @@ Decisions and reasons: recorded in `docs/decisions/U02.md`. The ledger is the so
 Reference commit: 5a8383e
 Remaining work and blockers: none for U02. Out-of-scope findings: none new.
 Next step: U03 Effective loss limits.
+
+### Unit: U03 Effective loss limits
+Status: DONE
+Work done: `TradingService.size_signal` now calls `_refresh_risk_state` before every sizing. It reads `PaperLedger.load_closed_positions` and the new `PaperLedger.load_equity_snapshots`, uses `net_pnl = pnl - entry_fee`, 00:00 UTC daily and Monday 00:00 UTC weekly boundaries, `start_equity(t) = initial_cash + sum(net_pnl of closes with exit_at < t)`, percentage daily/weekly PnL, trailing losses ordered by `(exit_at, position_id)` with any `net_pnl >= 0` resetting, and `equity_peak = max(initial_cash, realized equity points, stored equity snapshots, current marked equity)`. Missing ledger, close or snapshot read errors, and non-positive day/week start equity reject with `risk_state_unavailable`. `TradingService` accepts an optional `clock`; `_utc_now` falls back to `datetime.now(UTC)` and `_last_closed_candle` uses it. `_snapshot_equity` calls `PaperLedger.snapshot_equity` after each persisted fill in `execute_signal` and after each appended close in `resolve_open_paper_positions`, marking other open positions through `_mark_price`; snapshot write failures are logged. Profile reload still updates `RiskManager.config` in place without touching state. Added `tests/unit/services/test_risk_limits.py` (12 end-to-end tests with injected clock and temporary ledger: daily 3.9% allows, 4.0% rejects, next UTC day allows; weekly 10% rejects, next ISO week allows; drawdown 20% rejects before and after restart; stored snapshot peak after restart; 3 consecutive losses halve size and one win restores it; weekly loss 5% halves size; lowered profile limit applies without restart and keeps state; second `/paper` candidate sees a close recorded between candidates; snapshots written after fill and resolution; missing ledger, close/snapshot read errors, non-positive start equity). Updated `tests/unit/services/test_size_signal.py` and `tests/unit/services/test_size_signal_async.py` to provide ledger reads. Updated README/CLAUDE test counts to 2901 and documented the risk state in `docs/runbook.md`, `docs/reference.md` and `docs/architecture.md`.
+Evidence (tests and results): Test-first `tests/unit/services/test_risk_limits.py` before the fix -> exit 1, `12 failed` (`TypeError: TradingService.__init__() got an unexpected keyword argument 'clock'`); after the fix -> exit 0, `12 passed`. Dependency U02 targeted rerun `tests/unit/services/test_portfolio_state.py tests/unit/trading/test_paper_order_rollback.py tests/unit/services/test_paper_execution.py` -> exit 0, `30 passed`. Gate 1 `.venv/Scripts/python.exe -m pytest -m "not slow and not ml" -q --basetemp=/tmp/yuj_u03_default_2` -> exit 0, `2901 passed, 5 skipped, 20 deselected` (1031.07s). Gate 2 `.venv/Scripts/python.exe -m pytest -m "not slow and not ml" --cov=domain --cov-report=term-missing --basetemp=/tmp/yuj_u03_cov_2 -q` -> exit 0, `2901 passed, 5 skipped, 20 deselected`, domain `TOTAL 2082 119 94%` (1553.57s). Gate 3 `.venv/Scripts/python.exe -m pytest -m slow -q --basetemp=/tmp/yuj_u03_slow_1` and `/tmp/yuj_u03_slow_2` -> exit 0, `20 passed, 2906 deselected` (367.21s and 367.88s). `ruff check .` exit 0 (`All checks passed!`); `ruff format --check .` exit 0 (`436 files already formatted`); `mypy domain` exit 0 (`Success: no issues found in 19 source files`); docs tests `tests/unit/scripts/test_doc_style.py tests/unit/docs` -> `11 passed`. Golden SHA-256 unchanged (`backtest_baseline` `d17e604f...`, `backtest_cost_v2_baseline` `a533b2ad...`, `signals_baseline` `5fb62233...`).
+Decisions and reasons: recorded in `docs/decisions/U03.md`. Risk state is rebuilt from the ledger on every sizing so a close recorded between two candidates is seen without restart; the peak keeps the stored snapshot maximum and never decreases; missing state fails closed with `risk_state_unavailable`; snapshot writes are best-effort and do not roll back a persisted fill or close.
+Reference commit: 1f85365
+Remaining work and blockers: none for U03. Out-of-scope findings: none new.
+Next step: U04 Independent review of U01-U03.
