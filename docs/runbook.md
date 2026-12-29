@@ -699,6 +699,10 @@ are trusted. `docs/performance-worked-example-v2.md` shows the arithmetic.
 - Both tables are append-only. A vector is keyed by
   `(symbol, timeframe, candle_time, feature_set_hash)`, so the same candle is
   never written twice and a changed feature list starts a new series.
+- When the store is enabled, `TradingService.reconcile_pending_signals` labels
+  pending vectors for each pending symbol and timeframe from closed candles.
+  A failure is logged and the cycle continues; a repeated call writes no new
+  label.
 - Training from the store is opt-in: `model_learning.training_source =
   "feature_store"`. The learner falls back to the OHLCV frame and logs why
   when the store is unavailable, the row count is below the minimum, or the

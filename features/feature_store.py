@@ -136,6 +136,21 @@ class FeatureStore:
         finally:
             await connection.close()
 
+    async def pending_pairs(self) -> list[tuple[str, str]]:
+        connection = await aiosqlite.connect(self.path)
+        try:
+            await connection.executescript(_SCHEMA)
+            cursor = await connection.execute(
+                "SELECT DISTINCT vectors.symbol, vectors.timeframe FROM feature_vectors AS vectors "
+                "LEFT JOIN feature_labels AS labels ON labels.feature_vector_id = vectors.id "
+                "WHERE labels.feature_vector_id IS NULL "
+                "ORDER BY vectors.symbol, vectors.timeframe"
+            )
+            rows = await cursor.fetchall()
+        finally:
+            await connection.close()
+        return [(str(row[0]), str(row[1])) for row in rows]
+
     async def label_pending(
         self,
         symbol: str,

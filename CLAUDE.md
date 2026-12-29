@@ -29,7 +29,7 @@ openspec validate <change-id> --strict
 openspec archive <change-id> --yes
 ```
 
-The default suite currently reports 2914 passed, 5 skipped, 20 deselected, 0 xfailed. Slow is 20 tests (the determinism isolation guard included).
+The default suite currently reports 2920 passed, 5 skipped, 20 deselected, 0 xfailed. Slow is 20 tests (the determinism isolation guard included).
 Verify changes with the gates below, never by eyeballing entrypoints alone:
 
 ```bash

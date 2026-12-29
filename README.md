@@ -45,7 +45,7 @@ Layer map:
 | `app/` | `telegram_bot.py` (TelegramBotHandler). |
 | `utils/` | `background_manager`, `circuit_breaker`, `resource_manager`, `security` (`KeyEncryptor`), `scheduler_store`. |
 | `scripts/` | Operator entry points (see Commands). |
-| `tests/` | 2914 passed, 5 skipped, 20 deselected, 0 xfailed in the default gate, plus slow golden/holdout tests (`tests/golden/`). |
+| `tests/` | 2920 passed, 5 skipped, 20 deselected, 0 xfailed in the default gate, plus slow golden/holdout tests (`tests/golden/`). |
 
 ## Installation
 
@@ -208,7 +208,7 @@ See `docs/runbook.md` for the daily checks and
 | `python scripts/train_regime.py` | `--symbol`, `--timeframe`, `--bars`, `--version` | Train HMM regime artifacts |
 | `python scripts/create_fixtures.py` | `--from-warehouse PATH` | Regenerate synthetic test fixtures (seeded) |
 | `python tests/golden/record_signals.py` | none | Re-record signals golden baseline |
-| `python -m pytest -m "not slow and not ml" -q` | — | Default gate (2914 passed, 5 skipped, 20 deselected, 0 xfailed) |
+| `python -m pytest -m "not slow and not ml" -q` | — | Default gate (2920 passed, 5 skipped, 20 deselected, 0 xfailed) |
 | `python -m pytest -m slow -q` | — | Determinism proof (byte-identical goldens) |
 | `ruff check .` / `ruff format --check .` | — | Lint + format gates (must be zero) |
 | `mypy domain` | — | Strict types on the pure core |
@@ -291,7 +291,9 @@ Operator guide: `docs/runbook.md` section 19. Decisions:
 
 `feature_store_enabled` (default `false`) records the exact model input
 vector at prediction time and labels it with the next closed candle. The
-learner can train from the store (`model_learning.training_source =
+reconciliation cycle labels pending vectors for each pending symbol and
+timeframe from closed candles; a failure is logged and does not stop the
+cycle. The learner can train from the store (`model_learning.training_source =
 "feature_store"`) once the store holds `feature_store_min_rows` labelled rows
 with the current artifact's feature list; otherwise it trains from the OHLCV
 frame. Learning outcomes and feature-drift notices go to the administrator

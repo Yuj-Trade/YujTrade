@@ -900,23 +900,55 @@ class TradingService(ModelDataProvider):
 
     async def reconcile_pending_signals(self) -> int:
         expired = await self.signal_tracker.get_pending_expired()
-        if not expired:
-            return 0
-
-        now = datetime.now(UTC)
         resolved_count = 0
-        for item in expired:
-            try:
-                if await self._settle_expired(item, now):
-                    resolved_count += 1
-            except ValueError as e:
-                logger.error(f"Signal reconciliation failed: {e}")
-            except Exception as e:
-                logger.debug(f"Signal reconciliation skipped: {e}")
+        if expired:
+            now = datetime.now(UTC)
+            for item in expired:
+                try:
+                    if await self._settle_expired(item, now):
+                        resolved_count += 1
+                except ValueError as e:
+                    logger.error(f"Signal reconciliation failed: {e}")
+                except Exception as e:
+                    logger.debug(f"Signal reconciliation skipped: {e}")
 
-        if resolved_count:
-            logger.info(f"Reconciled {resolved_count} expired pending signal(s).")
+            if resolved_count:
+                logger.info(f"Reconciled {resolved_count} expired pending signal(s).")
+        await self._label_pending_features()
         return resolved_count
+
+    async def _closed_candles(self, symbol: str, timeframe: str) -> pd.DataFrame | None:
+        now = self._utc_now()
+        duration = candle_duration(timeframe)
+        limit_map = self.config_manager.get("model_data_limits", {})
+        lookback = max(int(limit_map.get(timeframe, 500)), 10)
+        frame = await self.market_data_provider.fetch_ohlcv_data(symbol, timeframe, limit=lookback)
+        if frame is None or frame.empty:
+            return frame
+        keep: list[bool] = []
+        for index in frame.index:
+            moment = _utc_moment(index)
+            keep.append(moment is not None and moment + duration <= now)
+        return frame.loc[keep]
+
+    async def _label_pending_features(self) -> None:
+        config = getattr(self, "config_manager", None)
+        if config is None or not bool(config.get("feature_store_enabled", False)):
+            return
+        store = getattr(getattr(self, "signal_generator", None), "feature_store", None)
+        if store is None:
+            return
+        try:
+            pairs = await store.pending_pairs()
+        except Exception as exc:
+            logger.warning(f"Feature labeling skipped: {exc}")
+            return
+        for symbol, timeframe in pairs:
+            try:
+                candles = await self._closed_candles(symbol, timeframe)
+                await store.label_pending(symbol, timeframe, candles)
+            except Exception as exc:
+                logger.warning(f"Feature labeling failed for {symbol}-{timeframe}: {exc}")
 
     async def _settle_expired(self, item: dict[str, Any], now: datetime | None = None) -> bool:
         signal_id = item["signal_id"]

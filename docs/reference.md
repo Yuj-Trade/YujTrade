@@ -111,7 +111,7 @@ lists the full set.
 | File | Public entrypoints | Contract |
 |---|---|---|
 | `feature_engineering.py` | `FeatureEngineer` | Builds the model input frame from candles and indicator history. |
-| `feature_store.py` | `FeatureStore`, `canonical_feature_set_hash`, `vector_from_row` | Append-only store (`feature_vectors`, `feature_labels`) of prediction-time vectors, labelled by the next closed candle. Built only when `feature_store_enabled` is true. `training_frame` never returns a label after its cutoff and excludes rows whose feature-set hash differs from the artifact. |
+| `feature_store.py` | `FeatureStore`, `canonical_feature_set_hash`, `vector_from_row` | Append-only store (`feature_vectors`, `feature_labels`) of prediction-time vectors, labelled by the next closed candle. Built only when `feature_store_enabled` is true. `TradingService.reconcile_pending_signals` labels pending vectors for each pending symbol and timeframe from closed candles when the flag is true. `training_frame` never returns a label after its cutoff and excludes rows whose feature-set hash differs from the artifact. |
 | `indicators/base.py` | `TechnicalIndicator`, `IndicatorInterface`, `last_finite_value`, `finite_column` | Base class and finite-value helpers. |
 | `indicators/trend.py`, `momentum.py`, `volatility.py`, `volume.py`, `cycle.py`, `custom.py` | Indicator classes per group (moving averages, MACD, RSI family, Bollinger/ATR family, OBV/VWAP family, cycle and custom price-action indicators) | Each indicator computes one named column group from an OHLCV frame. |
 

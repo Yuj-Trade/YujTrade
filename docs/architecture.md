@@ -472,13 +472,20 @@ features/feature_store.py
 ModelManager.predict_with_confidence -> feature_vector + candle_time
   -> strategy/signal_generator.py:get_ml_predictions
        -> FeatureStore.record_vector   (only when feature_store_enabled)
+TradingService.reconcile_pending_signals
+  -> FeatureStore.pending_pairs
+       -> closed candles only (open candle excluded)
+       -> FeatureStore.label_pending   (only when feature_store_enabled)
 ModelLearner._run_job
   -> FeatureStore.count_labeled / training_frame(label_before=now)
        -> ModelManager.train_model(feature_frame=...)
 ```
 
 The store is built only in `create_trading_stack()` and only when
-`feature_store_enabled`; the default is `false`. `training_frame` never
+`feature_store_enabled`; the default is `false`. Each reconciliation cycle
+labels pending vectors for every pending symbol and timeframe from closed
+candles; a failed pair is logged and the loop continues, and a repeated call
+writes no new label. `training_frame` never
 returns a label candle after `label_before`, and a row whose feature-set hash
 differs from the artifact's feature list is excluded, so the store cannot
 leak. Prediction and training windows still differ (F11); the store removes
