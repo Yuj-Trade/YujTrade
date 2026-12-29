@@ -5,7 +5,7 @@ Run one unit per new agent session, in this order.
 | Unit | Title | Depends on | Acceptance | Status |
 |---|---|---|---|---|
 | U00 | Prepare and stop safely | - | Bot stopped, backup verified, agent files committed | DONE |
-| U01 | Short position accounting | U00 | Numeric accounting tests pass | TODO |
+| U01 | Short position accounting | U00 | Numeric accounting tests pass | DONE |
 | U02 | Portfolio state from ledger | U01 | Restored state equals pre-restart state | TODO |
 | U03 | Effective loss limits | U02 | Each limit rejects or resizes through real closes | TODO |
 | U04 | Independent review of U01-U03 | U03 | Reviewer verdict PASS | TODO |

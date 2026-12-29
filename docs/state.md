@@ -1,8 +1,8 @@
 # State
 
 Baseline: branch `main`, commit `8a0fdf0`.
-Next unit: U01.
-Last commit: 65a114f.
+Next unit: U02.
+Last commit: 58193b8.
 
 ## Known defects at baseline
 - Short positions reserve no collateral, so equity and cash are inflated.
@@ -34,3 +34,12 @@ Decisions and reasons: 2026-12-25 soak window is void (bot not running, comparis
 Reference commit: 65a114f
 Remaining work and blockers: none for U00. Out-of-scope findings: `C:\ME\yujtrade-venv-313` (used by `runs/soak/daily_compare.cmd`) does not exist, so the old daily comparison cannot run; `Main/Scripts/python.exe` fails (missing base `C:\Program Files\Python313\python.exe`), `.venv` works (Python 3.13.17, pytest 9.1.1); `logs/app.log` ends 2026-12-26 with `KeyEncryptor` salt/password errors; `AGENTS.md` was modified in the working tree during the session by something outside this unit and was left unstaged.
 Next step: U01 Short position accounting.
+
+### Unit: U01 Short position accounting
+Status: DONE
+Work done: `trading/paper_trading.py:fill_order` now reserves `filled_qty * fill_price` as collateral for both long and short fills instead of `0.0` for shorts; `PortfolioManager.equity` and `close_position` already use `quantity * (2 * entry - price)` and needed no change. Checked all `open_position` callers: `fill_order` is the only production caller; rehydration still inserts positions directly without reducing cash (U02 scope). Added `tests/unit/trading/test_short_accounting.py` (long open, short open at 50000/45000, short flat close, short close at 45000/55000), `exposure_pct` tests for short and mixed books in `tests/unit/trading/test_portfolio.py`, and one short fill through a real `TradingService` with a fake provider in `tests/unit/services/test_paper_execution.py`. Updated README/CLAUDE test counts to 2872. No existing test encoded the old behavior, so none was changed.
+Evidence (tests and results): Test-first: targeted files before the fix -> exit 1, `5 failed, 29 passed` (short open, flat close, close at 45000, close at 55000, TradingService short fill); after the fix -> exit 0, `34 passed`. Gate 1 `.venv/Scripts/python.exe -m pytest -m "not slow and not ml" -q --basetemp=/tmp/yuj_u01_default_1` -> exit 0, `2872 passed, 5 skipped, 20 deselected` (1003.96s); plain run without basetemp completed all dots then hit the sandbox bulk-delete guard on pytest's temp cleanup, so the fresh-basetemp run is the gate result. Gate 2 `.venv/Scripts/python.exe -m pytest -m "not slow and not ml" --cov=domain --cov-report=term-missing --basetemp=/tmp/yuj_u01_cov_1 -q` -> exit 0, `2872 passed, 5 skipped, 20 deselected`, domain `TOTAL 2082 119 94%` (1374.02s). Gate 3 `.venv/Scripts/python.exe -m pytest -m slow -q --basetemp=/tmp/yuj_u01_slow_1` -> exit 0, `20 passed, 2877 deselected` (603.61s; run once because paper trading is outside the risk/signal/data/backtest/modeling list). `ruff check .` exit 0 (`All checks passed!`); `ruff format --check .` exit 0 (`433 files already formatted`); `mypy domain` exit 0 (`Success: no issues found in 19 source files`); docs tests `tests/unit/scripts/test_doc_style.py tests/unit/docs` -> `11 passed`. Golden SHA-256 unchanged (`backtest_baseline` `d17e604f...`, `backtest_cost_v2_baseline` `a533b2ad...`, `signals_baseline` `5fb62233...`).
+Decisions and reasons: recorded in `docs/decisions/U01.md`. Short fills reserve notional collateral like longs; the existing short equity and close formulas already equal collateral plus directional PnL. Rehydration stays untouched for U02.
+Reference commit: 58193b8
+Remaining work and blockers: none for U01. Out-of-scope findings: none new.
+Next step: U02 Portfolio state from ledger.
