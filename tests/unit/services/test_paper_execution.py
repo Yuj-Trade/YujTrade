@@ -15,6 +15,7 @@ from trading.ledger import PaperLedger
 from trading.paper_trading import PaperTradingEngine
 from trading.portfolio import PortfolioManager
 from trading.risk_manager import RiskConfig, RiskManager
+from utils.resource_manager import ResourceManager
 
 PROFILE = CostProfile(
     version="cost-model-v2",
@@ -259,3 +260,37 @@ async def test_portfolio_snapshot_reports_the_paper_book(tmp_path):
         "realized_pnl",
     }
     assert snap["open_positions"] == 1
+
+
+async def test_a_short_fill_reserves_collateral_through_trading_service(tmp_path):
+    config = ConfigManager(
+        config_path=str(tmp_path / "config.json"),
+        weights_path=str(tmp_path / "weights.json"),
+    )
+    provider = SimpleNamespace(
+        fetch_ohlcv_data=AsyncMock(return_value=_frame([(50100.0, 49900.0, 50000.0, 1e9)])),
+        fetch_ohlcv_range=AsyncMock(return_value=pd.DataFrame()),
+    )
+    service = TradingService(
+        market_data_provider=provider,
+        config_manager=config,
+        resource_manager=ResourceManager(),
+    )
+
+    result = await service.execute_signal(
+        _signal(
+            signal_type=SignalType.SELL,
+            entry_price=50000.0,
+            exit_price=35000.0,
+            stop_loss=55000.0,
+            risk_reward_ratio=3.0,
+        )
+    )
+
+    assert result["ok"] is True
+    position = service.portfolio.positions[result["position_id"]]
+    cost = position.quantity * position.entry_price
+    assert service.portfolio.cash == pytest.approx(10000.0 - cost - result["fee"])
+    assert service.portfolio.equity({position.symbol: position.entry_price}) == pytest.approx(
+        10000.0 - result["fee"]
+    )

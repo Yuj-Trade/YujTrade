@@ -69,6 +69,27 @@ def test_exposure_pct(portfolio):
     assert result == pytest.approx(1.0)
 
 
+def test_exposure_pct_short(portfolio):
+    portfolio.open_position(
+        make_position(side=PositionSide.SHORT, quantity=1.0, entry=100.0), cost=100.0
+    )
+    result = portfolio.exposure_pct({"BTC/USDT": 100.0})
+    assert result == pytest.approx(1.0)
+
+
+def test_exposure_pct_mixed_long_and_short(portfolio):
+    portfolio.open_position(
+        make_position(symbol="BTC/USDT", side=PositionSide.LONG, quantity=1.0, entry=100.0),
+        cost=100.0,
+    )
+    portfolio.open_position(
+        make_position(symbol="ETH/USDT", side=PositionSide.SHORT, quantity=1.0, entry=100.0),
+        cost=100.0,
+    )
+    result = portfolio.exposure_pct({"BTC/USDT": 100.0, "ETH/USDT": 100.0})
+    assert result == pytest.approx(2.0)
+
+
 def test_exposure_pct_zero_when_broke(portfolio):
     assert portfolio.exposure_pct({"BTC/USDT": 100.0}) == pytest.approx(0.0)
 

@@ -155,7 +155,7 @@ class PaperTradingEngine:
             risk_amount=abs(fill_price - stop_loss) * filled_qty if stop_loss else 0.0,
             fees_paid=fee,
         )
-        cost = filled_qty * fill_price if side == PositionSide.LONG else 0.0
+        cost = filled_qty * fill_price
         self.portfolio.open_position(position, cost, fee)
         self.trade_history.append(
             {
