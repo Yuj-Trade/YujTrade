@@ -45,6 +45,14 @@ evidence.
 
 ## Operational validation 2026-12-25
 
+- [ ] Earlier paper soak window started 2026-12-25T18:51:43Z is VOID
+  (session U00, 2026-12-28): the bot was not running at consolidation
+  (manifest PIDs 18868 and 27212 absent), the daily comparison recorded
+  no evidence on 2026-12-25..27 and exited 3 (missing
+  `C:\ME\yujtrade-venv-313` path) on 2026-12-28, the scheduled task
+  `YujTradeSoakDailyCompare` is disabled, and runtime data was backed up
+  with a verified SHA-256 manifest. This window counts for nothing; a
+  fresh 14-day soak starts in U12.
 - [x] Source-health monitor wiring and accuracy: `MarketDataProvider`
   creates `SourceHealthMonitor` and records real fetch outcomes; `/health`
   reports `Sources: X/Y healthy (U untested)` where never-probed sources

@@ -2,6 +2,11 @@
 
 Guidance for AI assistants working in this repository.
 
+## Agent workflow
+
+Permanent session rules, the unit plan and the handoff state live in
+`docs/agent/INSTRUCTIONS.md`, `docs/plan.md` and `docs/state.md`.
+
 ## Project Overview
 
 YujTrade — an asynchronous Python crypto trading-signal bot. Fetches market data from multiple sources, computes technical indicators, runs LSTM + XGBoost models per symbol/timeframe, and delivers ranked trading signals to an admin via a Telegram bot. App version is tracked in `ConfigManager.DEFAULT_CONFIG["app_version"]` (currently `6.0.5`); git tags are release labels (for example `v4.0.7`, `v4.1.0`) and move independently of `app_version`.
@@ -232,6 +237,12 @@ gitignored.
 - Put architectural rationale in `docs/architecture.md` or an ADR under
   `docs/adr/`; put known limitations in `docs/open_issues.md` and operational
   procedures in `docs/runbook.md`.
+- Documentation prose (`README.md`, `docs/`, guides, design notes, changelog
+  entries) follows the user-level `lahne-man` skill at
+  `C:\Users\iammr\.claude\skills\0127-lahne-man\SKILL.md`: read the complete
+  `SKILL.md` before writing or editing and follow its workflow, including the
+  `eval.md` check. It is a global user skill, not a project skill — do not copy
+  it into `skills/`.
 - Requests for new capabilities, breaking changes, architecture work, or
   proposals must follow `openspec/AGENTS.md` before implementation. Bug fixes,
   typo fixes, configuration changes, and non-breaking dependency updates do
