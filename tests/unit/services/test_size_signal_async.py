@@ -50,12 +50,21 @@ def _frame():
     )
 
 
+class _EmptyLedger:
+    async def load_closed_positions(self):
+        return []
+
+    async def load_equity_snapshots(self):
+        return []
+
+
 def _service(mode="enforce"):
     service = TradingService.__new__(TradingService)
     service.portfolio = PortfolioManager(1_000_000.0)
     from config.settings import ConfigManager
 
     service.risk_manager = RiskManager(build_risk_config(ConfigManager()))
+    service.performance_ledger = _EmptyLedger()
     risk = PortfolioRiskService.__new__(PortfolioRiskService)
     risk.symbols = ["BTC/USDT", "ETH/USDT"]
     risk.provider = object()

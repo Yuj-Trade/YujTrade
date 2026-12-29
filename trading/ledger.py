@@ -253,6 +253,15 @@ class PaperLedger:
             await connection.close()
         return equity
 
+    async def load_equity_snapshots(self) -> list[float]:
+        connection = await self._connect()
+        try:
+            cursor = await connection.execute("SELECT equity FROM equity_snapshots ORDER BY id")
+            rows = await cursor.fetchall()
+        finally:
+            await connection.close()
+        return [float(row[0]) for row in rows]
+
     async def record_resolution(
         self,
         resolution: ResolutionRecord,

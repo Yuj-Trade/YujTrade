@@ -432,16 +432,18 @@ app/telegram_bot.py:/paper
        1. mode whitelist                 unsupported_mode
        2. paper_execution_enabled        paper_execution_disabled
        3. PaperLedger.has_order          duplicate_signal
-       4. TradingService.size_signal     no_mark_price / risk_rejected (+ detail)
+       4. TradingService.size_signal     no_mark_price / risk_state_unavailable /
+                                         risk_rejected (+ detail)
           (the same async sizing path as /exchange_execute: last closed
-          candle valuation, marks for open positions, volatility sizing)
+          candle valuation, marks for open positions, volatility sizing,
+          risk state refreshed from ledger closes and equity snapshots)
        5. PaperTradingEngine.submit_sized(signal, amount)
        6. PaperTradingEngine.fill_order  unfilled
-       7. PaperLedger.append_order + append_position_opened
+       7. PaperLedger.append_order + append_position_opened + snapshot_equity
   -> main.py:_paper_resolution_loop (paper_execution_enabled, interval = outcome_watch_interval_minutes)
        -> TradingService.resolve_open_paper_positions(now)
             -> fetch_ohlcv_range / domain.outcome / PaperTradingEngine
-            -> append_position_closed
+            -> append_position_closed + snapshot_equity
 ```
 
 `paper_positions_opened` and `paper_positions_closed` are append-only; the

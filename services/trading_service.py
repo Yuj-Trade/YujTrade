@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -388,6 +389,7 @@ class TradingService(ModelDataProvider):
         feature_store: Any | None = None,
         portfolio_risk: Any | None = None,
         orderbook_recorder: Any | None = None,
+        clock: Callable[[], datetime] | None = None,
     ):
         self.market_data_provider = market_data_provider
         self.config_manager = config_manager
@@ -395,6 +397,7 @@ class TradingService(ModelDataProvider):
         self.exchange_service = exchange_service
         self.invalid_symbols: set[str] = set()
         self._initialized = False
+        self._clock = clock
 
         self.last_errors: int = 0
 
@@ -1227,6 +1230,102 @@ class TradingService(ModelDataProvider):
             prices[position.symbol] = mark
         return prices
 
+    def _utc_now(self) -> datetime:
+        clock = getattr(self, "_clock", None)
+        moment = clock() if clock is not None else datetime.now(UTC)
+        if moment.tzinfo is None:
+            return moment.replace(tzinfo=UTC)
+        return moment.astimezone(UTC)
+
+    async def _refresh_risk_state(self, prices: dict[str, float]) -> str | None:
+        ledger = self.performance_ledger
+        if ledger is None:
+            return "risk_state_unavailable"
+        try:
+            closed_rows = await ledger.load_closed_positions()
+            snapshots = await ledger.load_equity_snapshots()
+        except Exception as exc:
+            logger.warning(f"Risk state unavailable: {exc}")
+            return "risk_state_unavailable"
+        try:
+            initial_cash = float(self.portfolio.initial_cash)
+            current_equity = float(self.portfolio.equity(prices))
+        except Exception as exc:
+            logger.warning(f"Portfolio sizing inputs unavailable: {exc}")
+            return "portfolio_unavailable"
+        now = self._utc_now()
+        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        week_start = day_start - timedelta(days=day_start.weekday())
+        closes = sorted(
+            (
+                (
+                    row["exit_at_utc"],
+                    str(row["position_id"]),
+                    float(row["pnl"]) - float(row.get("entry_fee", 0.0)),
+                )
+                for row in closed_rows
+            ),
+            key=lambda item: (item[0], item[1]),
+        )
+        day_start_equity = initial_cash + sum(
+            net for exit_at, _, net in closes if exit_at < day_start
+        )
+        week_start_equity = initial_cash + sum(
+            net for exit_at, _, net in closes if exit_at < week_start
+        )
+        if day_start_equity <= 0.0 or week_start_equity <= 0.0:
+            return "risk_state_unavailable"
+        daily_pnl = (
+            100.0
+            * sum(net for exit_at, _, net in closes if exit_at >= day_start)
+            / day_start_equity
+        )
+        weekly_pnl = (
+            100.0
+            * sum(net for exit_at, _, net in closes if exit_at >= week_start)
+            / week_start_equity
+        )
+        consecutive_losses = 0
+        realized = initial_cash
+        peak = initial_cash
+        for _, _, net in closes:
+            consecutive_losses = consecutive_losses + 1 if net < 0.0 else 0
+            realized += net
+            if realized > peak:
+                peak = realized
+        for snapshot in snapshots:
+            if snapshot > peak:
+                peak = snapshot
+        if current_equity > peak:
+            peak = current_equity
+        self.risk_manager.update_state(peak, daily_pnl, weekly_pnl, consecutive_losses)
+        return None
+
+    async def _snapshot_equity(self, marks: dict[str, float]) -> None:
+        ledger = self.performance_ledger
+        if ledger is None:
+            return
+        resolved = dict(marks)
+        for position in self.portfolio.positions.values():
+            if position.symbol in resolved:
+                continue
+            mark = await self._mark_price(position.symbol, position.timeframe)
+            if mark is not None:
+                resolved[position.symbol] = mark
+        rows = [
+            {
+                "symbol": position.symbol,
+                "side": position.side.value,
+                "quantity": position.quantity,
+                "entry_price": position.entry_price,
+            }
+            for position in self.portfolio.positions.values()
+        ]
+        try:
+            await ledger.snapshot_equity(self.portfolio.cash, rows, resolved)
+        except Exception as exc:
+            logger.warning(f"Equity snapshot failed: {exc}")
+
     async def size_signal(self, signal: TradingSignal) -> tuple[float, str]:
         meta_label = getattr(self, "meta_label_service", None)
         if meta_label is not None and getattr(meta_label, "mode", "off") != "off":
@@ -1236,6 +1335,9 @@ class TradingService(ModelDataProvider):
         prices = await self.sizing_prices(signal)
         if prices is None:
             return 0.0, "no_mark_price"
+        unavailable = await self._refresh_risk_state(prices)
+        if unavailable is not None:
+            return 0.0, unavailable
         return size_signal_for(
             signal,
             self.portfolio,
@@ -1401,6 +1503,7 @@ class TradingService(ModelDataProvider):
             order.fee_paid,
             position.opened_at,
         )
+        await self._snapshot_equity({position.symbol: market_price})
         return {
             "ok": True,
             "order_id": order_id,
@@ -1412,7 +1515,7 @@ class TradingService(ModelDataProvider):
         }
 
     async def _last_closed_candle(self, symbol: str, timeframe: str) -> dict[str, Any] | None:
-        now = datetime.now(UTC)
+        now = self._utc_now()
         duration = candle_duration(timeframe)
         limit_map = self.config_manager.get("model_data_limits", {})
         lookback = max(int(limit_map.get(timeframe, 500)), 10)
@@ -1518,6 +1621,7 @@ class TradingService(ModelDataProvider):
             )
             if appended:
                 closed_count += 1
+                await self._snapshot_equity({})
         return closed_count
 
     async def portfolio_snapshot(self) -> dict[str, Any]:

@@ -97,9 +97,17 @@ def test_size_signal_handles_portfolio_failure():
 async def test_trading_service_size_signal_delegates():
     from services.trading_service import TradingService
 
+    class _EmptyLedger:
+        async def load_closed_positions(self):
+            return []
+
+        async def load_equity_snapshots(self):
+            return []
+
     service = TradingService.__new__(TradingService)
     service.portfolio = PortfolioManager(1_000_000.0)
     service.risk_manager = _risk_manager()
+    service.performance_ledger = _EmptyLedger()
     service.portfolio_risk = None
     service.meta_label_service = None
     service.regime_model = None

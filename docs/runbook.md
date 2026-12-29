@@ -812,11 +812,27 @@ value stays.
 Where the code already reads a value at call time, the change is applied
 immediately and the reply says `applied`. Risk limits update the running
 `RiskManager.config` in place, because the paper engine holds a reference to
-the same object. Cost-model values rebuild the paper engine's cost profile.
+the same object. Saving a risk limit changes only the limits; the current
+equity peak, daily and weekly PnL, and loss streak stay in place. Cost-model
+values rebuild the paper engine's cost profile.
 The values cached at startup — provider settings, the notification policy, the
 scheduler interval, `require_higher_tf_confirmation`,
 `initial_cash` — are written and take effect after a restart; the reply says
 `applies after restart`.
+
+`TradingService.size_signal` refreshes the risk state before every sizing.
+Closes come from `paper_positions_closed` joined with the opened fee
+(`net_pnl = pnl - entry_fee`). The daily boundary is 00:00 UTC and the weekly
+boundary is Monday 00:00 UTC; each loss percentage divides the closes from its
+boundary by `initial_cash + sum(net_pnl of closes before that boundary)`.
+`consecutive_losses` counts trailing closes with `net_pnl < 0` ordered by
+`(exit_at, position_id)`, and any close with `net_pnl >= 0` resets it. The
+equity peak is the maximum of `initial_cash`, realized equity after each
+close, stored `equity_snapshots` and current marked equity. A missing ledger,
+a read error or a non-positive start equity refuses sizing with
+`risk_state_unavailable`. `resolve_open_paper_positions` records an equity
+snapshot after each appended close, and `execute_signal` records one after
+each persisted fill, so the peak survives a restart.
 
 `initial_cash` never resets the paper ledger. The open positions stay open
 across the restart. Startup reconstructs cash as `initial_cash + sum(closed
