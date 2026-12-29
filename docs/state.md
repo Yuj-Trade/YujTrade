@@ -1,8 +1,8 @@
 # State
 
 Baseline: branch `main`, commit `8a0fdf0`.
-Next unit: U02.
-Last commit: 58193b8.
+Next unit: U03.
+Last commit: 5a8383e.
 
 ## Known defects at baseline
 - Short positions reserve no collateral, so equity and cash are inflated.
@@ -43,3 +43,12 @@ Decisions and reasons: recorded in `docs/decisions/U01.md`. Short fills reserve 
 Reference commit: 58193b8
 Remaining work and blockers: none for U01. Out-of-scope findings: none new.
 Next step: U02 Portfolio state from ledger.
+
+### Unit: U02 Portfolio state from ledger
+Status: DONE
+Work done: `services/trading_service.py:rehydrate_paper_positions` now loads open and closed rows from `PaperLedger`, sets cash to `initial_cash + sum(closed.pnl - opened.fee) - sum(open quantity * entry_price + fee)` and realized PnL to `sum(closed.pnl - opened.fee) - sum(open fee)`, restores position `signal_id`, `risk_amount` and `fees_paid`, and assigns the values so restoring twice changes nothing. `execute_signal` sets `order.signal_id` before the fill so live and restored positions match. A ledger read error sets `_paper_positions_error`; `initialize` continues but `execute_signal` refuses entries with `portfolio_state_unavailable`. `PaperTradingEngine.cancel_order` now rolls back a filled or partial order (position removed, cash and realized PnL restored, trade history and fill estimates cleared), so `append_order -> None` leaves cash and positions unchanged. `resolve_position_with_candles` returns `exit_fee`; `resolve_open_paper_positions` stores exit fee in `paper_positions_closed.fee` and funding in `funding` with `pnl` unchanged, and counts only appended closes. `PaperLedger.load_closed_positions` returns `entry_fee` from the joined opened row; old rows are not rewritten. Added `tests/unit/services/test_portfolio_state.py` (empty, open long, open short, mixed, partial fill, closed win, closed loss, funding charged, new fee/funding columns, legacy row reconstruction, restore twice, read-error blocking, resolve once, initial_cash effect), `tests/unit/trading/test_paper_order_rollback.py`, and one rollback test in `tests/unit/services/test_paper_execution.py`. Updated README/CLAUDE test counts to 2889; documented the ledger formulas, `portfolio_state_unavailable` and the `initial_cash` reconstruction effect in `docs/runbook.md`, `docs/architecture.md` and `docs/reference.md`.
+Evidence (tests and results): Test-first: targeted new tests before the fix -> exit 1, `15 failed, 2 passed` (state mismatches, read error, fee/funding columns, append_order rollback, cancel_order rollback); after the fix -> exit 0, `56 passed` on the focused set. Gate 1 `.venv/Scripts/python.exe -m pytest -m "not slow and not ml" -q --basetemp=/tmp/yuj_u02_default_1` -> exit 0, `2889 passed, 5 skipped, 20 deselected` (1012.03s). Gate 2 `.venv/Scripts/python.exe -m pytest -m "not slow and not ml" --cov=domain --cov-report=term-missing --basetemp=/tmp/yuj_u02_cov_1 -q` -> exit 0, `2889 passed, 5 skipped, 20 deselected`, domain `TOTAL 2082 119 94%` (1973.82s). Gate 3 `.venv/Scripts/python.exe -m pytest -m slow -q --basetemp=/tmp/yuj_u02_slow_1` -> exit 0, `20 passed, 2894 deselected` (373.95s; run once because paper trading is outside the risk/signal/data/backtest/modeling list). `ruff check .` exit 0 (`All checks passed!`); `ruff format --check .` exit 0 (`435 files already formatted`); `mypy domain` exit 0 (`Success: no issues found in 19 source files`); docs tests `tests/unit/scripts/test_doc_style.py tests/unit/docs` -> `11 passed`. Golden SHA-256 unchanged (`backtest_baseline` `d17e604f...`, `backtest_cost_v2_baseline` `a533b2ad...`, `signals_baseline` `5fb62233...`).
+Decisions and reasons: recorded in `docs/decisions/U02.md`. The ledger is the sole portfolio source; reconstruction uses `pnl - opened.fee` so old closing rows with funding in `fee` still reconstruct correctly, while new rows split exit fee and funding. Read errors fail closed instead of treating the ledger as empty. `cancel_order` reverses a fill because `append_order` runs after the fill and returns `None` on a duplicate.
+Reference commit: 5a8383e
+Remaining work and blockers: none for U02. Out-of-scope findings: none new.
+Next step: U03 Effective loss limits.
