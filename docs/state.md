@@ -1,8 +1,8 @@
 # State
 
 Baseline: branch `main`, commit `8a0fdf0`.
-Next unit: U04.
-Last commit: 1f85365.
+Next unit: U03.
+Last commit: c0ff664.
 
 ## Known defects at baseline
 - Short positions reserve no collateral, so equity and cash are inflated.
@@ -61,3 +61,12 @@ Decisions and reasons: recorded in `docs/decisions/U03.md`. Risk state is rebuil
 Reference commit: 1f85365
 Remaining work and blockers: none for U03. Out-of-scope findings: none new.
 Next step: U04 Independent review of U01-U03.
+
+### Unit: U04 Independent review of U01-U03
+Status: FAIL (U03 reopened IN_PROGRESS)
+Work done: Reviewed commits `58193b8` (U01), `5a8383e` (U02) and `1f85365` (U03), their tests and ledger/portfolio/risk paths; wrote verdict and reproductions in `docs/decisions/U04.md`. U01 and U02 passed hand recomputation and probes. U03 failed: `PaperLedger.snapshot_equity` adds only directional PnL to `PortfolioManager.cash`, which is already reduced by `quantity * entry_price + fee`, so real snapshots from `_snapshot_equity` are low by each open position's cost basis for both longs and shorts. In a real-path probe (five long positions at 100, marks 200, close one at 130), true equity was `14289.687` but the snapshot written after the close was `10289.188`; after restart at marks 100 true drawdown was `28.0%` (>20% limit) while `_refresh_risk_state` saw peak `10297.187`, drawdown `0.058%` and `size_signal` returned `(10.29118724491244, "ok")`. Second failure: after `load_open_positions` fails during `initialize`, `execute_signal` returns `portfolio_state_unavailable` but `size_signal` still returns `(10.0, "ok")`; `/exchange_execute` calls `size_signal` directly. `test_snapshots_are_written_after_fill_and_resolution` checks only snapshot count/relative order and `test_stored_equity_snapshot_raises_the_peak_after_restart` writes `snapshot_equity(15000.0, [], {})` with no positions, bypassing the real path. Set U03 back to `IN_PROGRESS` and U04 to `BLOCKED` in `docs/plan.md`; no production code changed.
+Evidence (tests and results): Session check: branch `main`, HEAD `37a8128` matches state last commit `1f85365` plus `docs(state): U03`; no bot process (only headroom/graphify tooling python processes); `logs/app.log` mtime unchanged. Dependency targeted rerun from a temporary cwd `.venv/Scripts/python.exe -m pytest ... -q --basetemp=<tmp>` over `test_short_accounting.py`, `test_portfolio.py`, `test_paper_order_rollback.py`, `test_paper_execution.py`, `test_portfolio_state.py`, `test_risk_limits.py`, `test_size_signal.py`, `test_size_signal_async.py` -> exit 0, `83 passed`. Probes in temporary directories: direct snapshot probe showed long and short `portfolio.equity` `9999.9` vs `snapshot_equity` `9899.9` at mark 100 (diff `100.0` cost basis); real `TradingService` drawdown probe output recorded in `docs/decisions/U04.md`; rehydration-failure probe showed `size_signal` `(10.0, "ok")`. Docs tests `tests/unit/scripts/test_doc_style.py tests/unit/docs` from a temporary cwd -> exit 0, `11 passed`; `ruff check .` exit 0 (`All checks passed!`); `ruff format --check .` exit 0 (`436 files already formatted`); `mypy domain` exit 0 (`Success: no issues found in 19 source files`). No production code changed; full default/coverage/slow gates were not rerun for this review.
+Decisions and reasons: recorded in `docs/decisions/U04.md`. Verdict FAIL; U03 reopened because the snapshot formula/call mismatch breaks the U03 drawdown limit through the real snapshot path after restart, and `size_signal` does not fail closed on `_paper_positions_error`. The fix belongs in U03: make snapshot equity match `PortfolioManager.equity` for open positions (or pass adjusted cash), assert real snapshot values in tests, and reject sizing when `_paper_positions_error` is set. U01 and U02 remain DONE.
+Reference commit: c0ff664
+Remaining work and blockers: U03 must fix equity snapshots and sizing fail-closed behavior; U04 re-review is blocked until U03 is DONE again. Out-of-scope findings: none new beyond the two U03 defects.
+Next step: U03 Effective loss limits (fix the two review failures), then re-run U04 Independent review of U01-U03.
